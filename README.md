@@ -276,7 +276,7 @@ $ make dist
 $ cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 $ cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 $ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-10.fc*.$(uname -m).rpm
+$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-11.fc*.$(uname -m).rpm
 ```
 
 The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the
