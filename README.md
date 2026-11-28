@@ -41,7 +41,7 @@ make dist
 cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-sudo dnf install ~/rpmbuild/RPMS/noarch/dms-companion-0.1.0-1.fc*.noarch.rpm
+sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-1.fc*.$(uname -m).rpm
 ```
 
 Untuk Copr, tar + `.spec` di atas cukup diunggah ke project Copr. Belum ada

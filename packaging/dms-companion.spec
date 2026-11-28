@@ -9,7 +9,6 @@ License:        MIT
 URL:            https://github.com/Anifyuli/dms-companion
 Source0:        %{name}-%{version}.tar.gz
 
-BuildArch:      noarch
 BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  jq
