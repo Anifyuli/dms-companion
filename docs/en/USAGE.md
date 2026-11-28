@@ -8,6 +8,20 @@ persistence.
 For the project overview, packaging commands, and safety notes, see the
 [README](../../README.md). This guide focuses on day-to-day operation.
 
+## Install from Copr
+
+```sh
+sudo dnf install 'dnf-command(copr)'
+sudo dnf copr enable anifyuliansyah/dms-companion
+sudo dnf install dms-companion
+```
+
+On EPEL 10, install `epel-release` first. The project publishes `x86_64` and
+`aarch64` packages for Fedora 43, 44, 45 and EPEL 10.
+
+After install, add the Niri binds below, enable the user daemons, and reboot
+once so the pre-greeter Bluetooth unit applies the saved power state.
+
 ## Command map
 
 | Need | Command |
@@ -165,3 +179,12 @@ The binary uses `execvp` to call well-known desktop tools instead of
 reimplementing D-Bus, JSON, or Flatpak clients. Pure decisions live in
 `src/core.c`; process handling lives in `src/main.c`. This split keeps the
 logic testable without a running session.
+
+## Credits
+
+| Logo | Project | Used for |
+| --- | --- | --- |
+| <img src="https://raw.githubusercontent.com/niri-wm/niri/main/docs/wiki/logo/niri-logo.svg" alt="Niri logo" width="96"> | [Niri](https://github.com/niri-wm/niri) | Workspace IPC and keybindings |
+| <img src="https://raw.githubusercontent.com/duxlabs-dev/dux-shell/master/assets/duxlogo.svg" alt="Dux Shell logo" width="96"> | [Dux Shell](https://github.com/duxlabs-dev/dux-shell) | DMS desktop integration |
+
+Logos load from upstream URLs; no image files are bundled in the package.

@@ -7,6 +7,21 @@ workspace wrap-around, sinkronisasi ikon Flatpak, dan persisten daya Bluetooth.
 Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
 [README](../../README.md). Dokumen ini fokus pada pemakaian sehari-hari.
 
+## Instalasi dari Copr
+
+```sh
+sudo dnf install 'dnf-command(copr)'
+sudo dnf copr enable anifyuliansyah/dms-companion
+sudo dnf install dms-companion
+```
+
+Di EPEL 10, pasang `epel-release` terlebih dahulu. Proyek menerbitkan paket
+`x86_64` dan `aarch64` untuk Fedora 43, 44, 45, dan EPEL 10.
+
+Setelah instalasi, tambahkan keybind Niri di bawah, aktifkan daemon user, lalu
+restart sekali agar unit Bluetooth sebelum greeter menerapkan state daya
+terakhir.
+
 ## Peta perintah
 
 | Kebutuhan | Perintah |
@@ -169,3 +184,12 @@ Binary memanggil tool desktop yang sudah ada lewat `execvp`, bukan
 mengimplementasikan ulang klien D-Bus, JSON, atau Flatpak. Logika murni ada di
 `src/core.c`; penanganan proses ada di `src/main.c`. Pemisahan ini membuat
 logika bisa diuji tanpa sesi desktop aktif.
+
+## Kredit
+
+| Logo | Proyek | Digunakan untuk |
+| --- | --- | --- |
+| <img src="https://raw.githubusercontent.com/niri-wm/niri/main/docs/wiki/logo/niri-logo.svg" alt="Logo Niri" width="96"> | [Niri](https://github.com/niri-wm/niri) | IPC workspace dan keybind |
+| <img src="https://raw.githubusercontent.com/duxlabs-dev/dux-shell/master/assets/duxlogo.svg" alt="Logo Dux Shell" width="96"> | [Dux Shell](https://github.com/duxlabs-dev/dux-shell) | Integrasi desktop DMS |
+
+Logo dimuat dari URL upstream; tidak ada file gambar yang dibundel dalam paket.

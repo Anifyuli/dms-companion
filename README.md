@@ -48,6 +48,19 @@ Optional integrations:
 
 ## Quick start
 
+### Fedora / EPEL 10 (Copr)
+
+```sh
+sudo dnf install 'dnf-command(copr)'
+sudo dnf copr enable anifyuliansyah/dms-companion
+sudo dnf install dms-companion
+```
+
+On EPEL 10, install `epel-release` first. Copr publishes `x86_64` and
+`aarch64` packages for Fedora 43, 44, 45 and EPEL 10.
+
+### Build from source
+
 ```sh
 git clone https://github.com/Anifyuli/dms-companion.git
 cd dms-companion
@@ -61,6 +74,16 @@ Install into a staging root:
 ```sh
 make DESTDIR=/tmp/dms-companion-root install
 ```
+
+### Desktop setup
+
+1. Replace legacy script paths in `~/.config/niri/dms/binds.kdl` with
+   `dms-companion workspace next|prev`.
+2. Enable `dms-companion-icons.service` and
+   `dms-companion-bluetooth.service` as described in
+   [systemd units](#systemd-units).
+3. Reboot once so the pre-greeter Bluetooth unit applies the saved power state.
+4. Run `dms-companion flatpak-icons apply` after installing a new Flatpak app.
 
 ## Command reference
 
@@ -187,13 +210,13 @@ make dist
 cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-6.fc*.$(uname -m).rpm
+sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-7.fc*.$(uname -m).rpm
 ```
 
 The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the
-same two architectures. For aarch64 artifacts, build in an aarch64 Copr chroot
-or on an aarch64 host; this repository does not cross-compile or publish
-automatically.
+same two architectures. Published artifacts come from the
+[`anifyuliansyah/dms-companion`](https://copr.fedorainfracloud.org/coprs/anifyuliansyah/dms-companion/)
+Copr project. This workspace does not cross-compile aarch64 packages locally.
 
 ### Arch Linux
 
@@ -237,6 +260,15 @@ tests with stubbed `niri` and `gdbus`.
 rfkill units. It requires root via `pkexec` and should be run once, only when
 the adapter is being re-blocked after reboot. All other commands run as the
 normal user and write only under `XDG_STATE_HOME`.
+
+## Credits
+
+| Logo | Project | Used for |
+| --- | --- | --- |
+| <img src="https://raw.githubusercontent.com/niri-wm/niri/main/docs/wiki/logo/niri-logo.svg" alt="Niri logo" width="96"> | [Niri](https://github.com/niri-wm/niri) | Workspace IPC and keybindings |
+| <img src="https://raw.githubusercontent.com/duxlabs-dev/dux-shell/master/assets/duxlogo.svg" alt="Dux Shell logo" width="96"> | [Dux Shell](https://github.com/duxlabs-dev/dux-shell) | DMS desktop integration |
+
+Logos load from upstream URLs; no image files are bundled in the package.
 
 ## License
 
