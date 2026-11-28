@@ -1,0 +1,139 @@
+# Panduan penggunaan (Bahasa Indonesia)
+
+`dms-companion` adalah satu program C yang dipakai bersama DMS pada sesi Niri.
+Program ini menangani tiga hal kecil yang belum dicakup DMS atau Niri:
+workspace wrap-around, sinkronisasi ikon Flatpak, dan persisten daya Bluetooth.
+
+Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
+[README](../../README.md). Dokumen ini fokus pada pemakaian sehari-hari.
+
+## Peta perintah
+
+| Kebutuhan | Perintah |
+| --- | --- |
+| Fokus workspace berikutnya dengan wrap-around | `dms-companion workspace next` |
+| Fokus workspace sebelumnya dengan wrap-around | `dms-companion workspace prev` |
+| Paksa sinkron ikon sekarang | `dms-companion flatpak-icons apply` |
+| Jalankan pengawas ikon di foreground | `dms-companion flatpak-icons daemon` |
+| Toggle daya Bluetooth dan simpan hasilnya | `dms-companion bluetooth toggle` |
+| Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
+| Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
+
+## Keybind Niri
+
+Ganti path absolut skrip lama di `~/.config/niri/dms/binds.kdl`:
+
+```kdl
+Mod+Page_Down { spawn "dms-companion" "workspace" "next"; }
+Mod+Page_Up    { spawn "dms-companion" "workspace" "prev"; }
+Mod+U          { spawn "dms-companion" "workspace" "next"; }
+Mod+I          { spawn "dms-companion" "workspace" "prev"; }
+
+Mod+WheelScrollDown cooldown-ms=150 { spawn "dms-companion" "workspace" "next"; }
+Mod+WheelScrollUp   cooldown-ms=150 { spawn "dms-companion" "workspace" "prev"; }
+```
+
+Reload Niri setelah mengubah config.
+
+## Daemon
+
+Aktifkan kedua unit user setelah instalasi:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now dms-companion-icons.service
+systemctl --user enable --now dms-companion-bluetooth.service
+```
+
+Cek status dan log:
+
+```sh
+systemctl --user status dms-companion-icons.service
+systemctl --user status dms-companion-bluetooth.service
+journalctl --user -u dms-companion-icons.service -f
+journalctl --user -u dms-companion-bluetooth.service -f
+```
+
+`dms-companion-icons.service` selalu restart. `dms-companion-bluetooth.service`
+hanya restart saat gagal. Keduanya memakai `WantedBy=default.target`.
+
+## Cara kerja sinkron ikon
+
+1. `dms ipc call theme getMode` menentukan `light` atau `dark`.
+2. `dms ipc call settings get iconThemeDark|iconThemeLight` mengambil nama theme.
+3. Daftar aplikasi Flatpak diambil lewat `flatpak list --app --columns=application`.
+4. Tiap aplikasi menjalankan
+   `gsettings set org.gnome.desktop.interface icon-theme THEME`
+   melalui `flatpak run --command=gsettings`.
+5. Pasangan `mode:theme` disimpan di `$XDG_STATE_HOME/dms-flatpak-icons`.
+
+Daemon memantau sinyal portal
+`org.freedesktop.portal.Settings.SettingChanged` untuk
+`org.gnome.desktop.interface color-scheme`. Sinyal berulang untuk mode yang
+sudah diterapkan diabaikan. Nilai `"System Default"` dilewati.
+
+Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
+`dms-companion flatpak-icons apply` setelah menginstal aplikasi baru.
+
+## Cara kerja persisten Bluetooth
+
+Daemon Bluetooth menunggu `hci0`, membaca
+`$XDG_STATE_HOME/bluetooth/power`, lalu menerapkan `true` atau `false`.
+Selanjutnya daemon memantau perubahan `Powered` di BlueZ dan menulisnya
+kembali, sehingga toggle dari control center DMS, Blueman, atau `bluetoothctl`
+tetap tersimpan saat login berikutnya.
+
+`dms-companion bluetooth toggle` membalik daya secara langsung. Saat mengaktifkan
+dan rfkill sedang soft-blocked, perintah memanggil `pkexec` untuk membuka blokir
+dan menghapus blokir tersimpan systemd. Jika `hci0` tidak muncul dalam 15 detik,
+perintah keluar dengan status 1.
+
+`dms-companion bluetooth root-fix` adalah operasi root sekali pakai. Perintah
+ini memask `systemd-rfkill.socket` dan `systemd-rfkill.service`, menetapkan
+`AutoEnable=true` di `/etc/bluetooth/main.conf`, merestart Bluetooth, dan
+membersihkan blokir rfkill tersimpan. Jalankan hanya jika adapter kembali
+terblokir setelah reboot.
+
+## File state dan rollback
+
+| File | Fungsi |
+| --- | --- |
+| `$XDG_STATE_HOME/dms-flatpak-icons` | Pasangan `mode:theme` terakhir |
+| `$XDG_STATE_HOME/bluetooth/power` | Nilai daya adapter terakhir |
+
+Kedua path sama dengan skrip lama. Untuk rollback:
+
+1. Hentikan dan nonaktifkan unit baru.
+2. Kembalikan path skrip lama di binds Niri.
+3. Aktifkan lagi `dms-flatpak-icons.service` dan `bluetooth-state.service`.
+
+Instalasi atau uninstall tidak menimpa file config apa pun.
+
+## Troubleshooting
+
+| Gejala | Yang dicek |
+| --- | --- |
+| Workspace tidak berpindah | `niri msg --json focused-output`, `niri msg --json workspaces`, dan ketersediaan `jq` |
+| Ikon Flatpak tidak berubah | Theme DMS bukan `"System Default"`; hasil `flatpak list --app`; log daemon |
+| Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
+| Daya Bluetooth reset setelah login | Daemon Bluetooth aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
+| Prompt `pkexec` dibatalkan | Toggle keluar status 1; state tidak ditulis |
+| `hci0` tidak pernah muncul | Jalankan `dms-companion bluetooth root-fix` sekali, lalu ulangi toggle |
+
+## Build dan test
+
+```sh
+make
+make test
+```
+
+Test terdiri dari unit test C untuk logika keputusan dan smoke test shell
+dengan stub `niri` dan `gdbus`. Test tidak mengubah state DMS, Flatpak, atau
+Bluetooth yang sebenarnya.
+
+## Alasan desain
+
+Binary memanggil tool desktop yang sudah ada lewat `execvp`, bukan
+mengimplementasikan ulang klien D-Bus, JSON, atau Flatpak. Logika murni ada di
+`src/core.c`; penanganan proses ada di `src/main.c`. Pemisahan ini membuat
+logika bisa diuji tanpa sesi desktop aktif.

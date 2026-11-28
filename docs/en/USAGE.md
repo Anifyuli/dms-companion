@@ -1,0 +1,136 @@
+# Usage guide (English)
+
+`dms-companion` is a single C executable used alongside DMS on a Niri session.
+It handles three small jobs that DMS or Niri do not cover by themselves:
+workspace wrap-around, Flatpak icon-theme mirroring, and Bluetooth power-state
+persistence.
+
+For the project overview, packaging commands, and safety notes, see the
+[README](../../README.md). This guide focuses on day-to-day operation.
+
+## Command map
+
+| Need | Command |
+| --- | --- |
+| Focus next workspace with wrap-around | `dms-companion workspace next` |
+| Focus previous workspace with wrap-around | `dms-companion workspace prev` |
+| Force icon-theme sync now | `dms-companion flatpak-icons apply` |
+| Run the icon watcher in the foreground | `dms-companion flatpak-icons daemon` |
+| Toggle Bluetooth power and save it | `dms-companion bluetooth toggle` |
+| Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
+| Apply the one-time Bluetooth boot fix | `dms-companion bluetooth root-fix` |
+
+## Niri keybindings
+
+Replace the old absolute script paths in `~/.config/niri/dms/binds.kdl`:
+
+```kdl
+Mod+Page_Down { spawn "dms-companion" "workspace" "next"; }
+Mod+Page_Up    { spawn "dms-companion" "workspace" "prev"; }
+Mod+U          { spawn "dms-companion" "workspace" "next"; }
+Mod+I          { spawn "dms-companion" "workspace" "prev"; }
+
+Mod+WheelScrollDown cooldown-ms=150 { spawn "dms-companion" "workspace" "next"; }
+Mod+WheelScrollUp   cooldown-ms=150 { spawn "dms-companion" "workspace" "prev"; }
+```
+
+Reload Niri after editing the config.
+
+## Daemons
+
+Enable both user units after installation:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now dms-companion-icons.service
+systemctl --user enable --now dms-companion-bluetooth.service
+```
+
+Check status and logs:
+
+```sh
+systemctl --user status dms-companion-icons.service
+systemctl --user status dms-companion-bluetooth.service
+journalctl --user -u dms-companion-icons.service -f
+journalctl --user -u dms-companion-bluetooth.service -f
+```
+
+`dms-companion-icons.service` restarts always. `dms-companion-bluetooth.service`
+restarts only on failure. Both are `WantedBy=default.target`.
+
+## How icon synchronization works
+
+1. `dms ipc call theme getMode` determines `light` or `dark`.
+2. `dms ipc call settings get iconThemeDark|iconThemeLight` resolves the theme.
+3. Flatpak applications are listed with `flatpak list --app --columns=application`.
+4. Each application gets `gsettings set org.gnome.desktop.interface icon-theme THEME`
+   through `flatpak run --command=gsettings`.
+5. The `mode:theme` pair is cached in `$XDG_STATE_HOME/dms-flatpak-icons`.
+
+The daemon watches `org.freedesktop.portal.Settings.SettingChanged` for
+`org.gnome.desktop.interface color-scheme`. It ignores repeated signals for a
+mode already applied and skips `"System Default"`.
+
+New Flatpak apps do not inherit the cached result. Run
+`dms-companion flatpak-icons apply` after installing one.
+
+## How Bluetooth persistence works
+
+The Bluetooth daemon waits for `hci0`, reads
+`$XDG_STATE_HOME/bluetooth/power`, and replays `true` or `false`. It then
+watches BlueZ `Powered` changes and writes them back, so toggles from the DMS
+control center, Blueman, or `bluetoothctl` survive the next login.
+
+`dms-companion bluetooth toggle` flips power directly. When enabling power and
+rfkill is soft-blocked, it calls `pkexec` to unblock and clear systemd's saved
+block. If `hci0` does not appear within 15 seconds, the command exits with
+status 1.
+
+`dms-companion bluetooth root-fix` is a one-time root operation. It masks
+`systemd-rfkill.socket` and `systemd-rfkill.service`, sets `AutoEnable=true`
+in `/etc/bluetooth/main.conf`, restarts Bluetooth, and clears saved rfkill
+blocks. Only run it if the adapter is blocked again after reboot.
+
+## State files and rollback
+
+| File | Purpose |
+| --- | --- |
+| `$XDG_STATE_HOME/dms-flatpak-icons` | Last applied `mode:theme` |
+| `$XDG_STATE_HOME/bluetooth/power` | Last adapter power value |
+
+Both paths are identical to the legacy scripts. To roll back:
+
+1. Stop and disable the new units.
+2. Restore the old script paths in Niri binds.
+3. Re-enable `dms-flatpak-icons.service` and `bluetooth-state.service`.
+
+No config files are rewritten by installation or removal.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Workspace cycling does nothing | `niri msg --json focused-output`, `niri msg --json workspaces`, and `jq` availability |
+| Flatpak icons never change | DMS theme value not `"System Default"`; `flatpak list --app` output; daemon logs |
+| Icons change on host but not in one app | That app was installed after the last sync; run `flatpak-icons apply` |
+| Bluetooth state resets after login | Bluetooth daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
+| `pkexec` prompt cancelled | Toggle exits with status 1; no state is written |
+| `hci0` never appears | Run `dms-companion bluetooth root-fix` once, then retry the toggle |
+
+## Build and test
+
+```sh
+make
+make test
+```
+
+The test suite contains C unit tests for decision logic and shell smoke tests
+with stubbed `niri` and `gdbus`. No live DMS, Flatpak, or Bluetooth state is
+modified by the tests.
+
+## Design rationale
+
+The binary uses `execvp` to call well-known desktop tools instead of
+reimplementing D-Bus, JSON, or Flatpak clients. Pure decisions live in
+`src/core.c`; process handling lives in `src/main.c`. This split keeps the
+logic testable without a running session.

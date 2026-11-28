@@ -1,0 +1,189 @@
+.TH DMS-COMPANION 1 "2026-11-28" "dms-companion 0.1.0" "User Commands"
+.SH NAME
+dms-companion \- DMS companion utilities for Niri and Flatpak
+.SH SYNOPSIS
+.B dms-companion
+.B workspace
+.I next|prev
+.br
+.B dms-companion
+.B flatpak-icons
+.I apply|daemon
+.br
+.B dms-companion
+.B bluetooth
+.I toggle|daemon|root-fix
+.SH DESCRIPTION
+.B dms-companion
+is a small C program that supplies missing glue around a Niri + DMS desktop.
+It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
+into Flatpak applications, and remembers BlueZ adapter power state across
+logins.
+.PP
+The program delegates protocol work to existing tools:
+.BR gdbus (1),
+.BR jq (1),
+.BR flatpak (1),
+.BR niri (1),
+and
+.BR dms (1).
+It does not open D-Bus or parse complex JSON on its own.
+.SH COMMANDS
+.TP
+.B workspace next|prev
+Focus the next or previous workspace on the currently focused Niri output.
+The target list is sorted by workspace index and wraps at both ends. Outputs
+with fewer than two workspaces are left unchanged.
+.TP
+.B flatpak-icons apply
+Read the current DMS mode, resolve
+.B iconThemeDark
+or
+.B iconThemeLight
+from
+.B dms ipc call settings get
+, and set that icon theme inside every app returned by
+.BR "flatpak list --app" .
+The value
+.B System Default
+is ignored. Run this again after installing a new Flatpak application.
+.TP
+.B flatpak-icons daemon
+Apply the current theme once, then watch the freedesktop Settings portal for
+.B org.gnome.desktop.interface color-scheme
+changes. A real mode change triggers a fresh DMS lookup and theme application.
+Identical
+.B mode:theme
+pairs are cached in the state file.
+.TP
+.B bluetooth toggle
+Read adapter power from BlueZ, or from the saved state when no adapter exists,
+flip it, unblock rfkill if needed, wait up to 15 seconds for
+.BR hci0 ,
+and save the new value. Root access through
+.BR pkexec (1)
+is requested only for rfkill changes.
+.TP
+.B bluetooth daemon
+Wait for
+.BR hci0 ,
+replay the saved power state, then monitor BlueZ
+.B Powered
+changes and persist them. This captures toggles made by DMS, Blueman, or
+.BR bluetoothctl (1).
+.TP
+.B bluetooth root-fix
+One-time root setup: mask
+.B systemd-rfkill.socket
+and
+.BR systemd-rfkill.service ,
+set
+.B AutoEnable=true
+in
+.BR /etc/bluetooth/main.conf ,
+restart Bluetooth, unblock rfkill, and clear saved rfkill blocks.
+Run once only when the adapter is re-blocked after reboot.
+.SH systemd USER UNITS
+.TP
+.B dms-companion-icons.service
+Runs
+.B dms-companion flatpak-icons daemon
+with
+.B Restart=always .
+.TP
+.B dms-companion-bluetooth.service
+Runs
+.B dms-companion bluetooth daemon
+with
+.B Restart=on-failure .
+.PP
+Enable with:
+.PP
+.nf
+.RS
+systemctl --user daemon-reload
+systemctl --user enable --now dms-companion-icons.service
+systemctl --user enable --now dms-companion-bluetooth.service
+.RE
+.fi
+.SH STATE FILES
+.TP
+.I $XDG_STATE_HOME/dms-flatpak-icons
+Last applied
+.B mode:theme
+pair. Defaults to
+.IR ~/.local/state/dms-flatpak-icons .
+.TP
+.I $XDG_STATE_HOME/bluetooth/power
+Saved adapter power, either
+.B true
+or
+.BR false .
+Defaults to
+.IR ~/.local/state/bluetooth/power .
+.PP
+Both paths match the legacy scripts, so migrating does not reset state.
+.SH ENVIRONMENT
+.TP
+.B XDG_STATE_HOME
+Base directory for state files. When unset,
+.I ~/.local/state
+is used.
+.SH EXIT STATUS
+.TP
+.B 0
+Command completed. Daemon exit is also treated as clean termination.
+.TP
+.B 1
+A required external command failed, no adapter appeared, or root authorization
+was denied.
+.TP
+.B 2
+Usage error.
+.SH EXAMPLES
+Cycle workspaces from
+.IR ~/.config/niri/dms/binds.kdl :
+.PP
+.nf
+.RS
+Mod+Page_Down { spawn "dms-companion" "workspace" "next"; }
+Mod+Page_Up    { spawn "dms-companion" "workspace" "prev"; }
+.RE
+.fi
+.PP
+Re-apply icon themes after installing a Flatpak app:
+.PP
+.nf
+.RS
+dms-companion flatpak-icons apply
+.RE
+.fi
+.PP
+Run both daemons manually for debugging:
+.PP
+.nf
+.RS
+dms-companion flatpak-icons daemon
+dms-companion bluetooth daemon
+.RE
+.fi
+.SH FILES
+.TP
+.I /usr/bin/dms-companion
+Installed executable.
+.TP
+.I /usr/lib/systemd/user/dms-companion-icons.service
+Icon synchronization user unit.
+.TP
+.I /usr/lib/systemd/user/dms-companion-bluetooth.service
+Bluetooth state user unit.
+.SH SEE ALSO
+.BR dms (1),
+.BR niri (1),
+.BR flatpak (1),
+.BR gdbus (1),
+.BR jq (1),
+.BR pkexec (1),
+.BR systemctl (1)
+.SH AUTHOR
+Anifyuliansyah <anifyuli007@outlook.co.id>

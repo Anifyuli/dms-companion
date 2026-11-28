@@ -1,20 +1,136 @@
 # dms-companion
 
-Satu program C + dua daemon systemd user untuk menambal bagian yang belum ada
-di setup DMS + Niri: workspace wrap-around, sinkron ikon Flatpak saat DMS
-berganti light/dark, dan persistensi power state Bluetooth.
+`dms-companion` is a small C program that fills the gaps around a Niri + DMS
+desktop: wrap-around workspace cycling, Flatpak icon-theme synchronization on
+light/dark switches, and Bluetooth adapter power-state persistence.
 
-Perintah:
+It ships as one executable and two optional systemd user daemons. Existing
+state files are reused, so switching from the old scripts does not reset your
+theme or Bluetooth state.
 
+## Why it exists
+
+DMS already drives most desktop settings, but three behaviors needed glue:
+
+- Niri has no native wrap-around for `focus-workspace-down/up`.
+- Flatpak apps keep their own GSettings database, so host icon-theme changes
+  from DMS never reach them.
+- BlueZ auto-enables the adapter at boot, but the user's last on/off choice is
+  lost unless it is saved and replayed after login.
+
+## Features
+
+| Feature | Command | Daemon |
+| --- | --- | --- |
+| Cycle workspaces on the focused output, with wrap-around | `dms-companion workspace next\|prev` | no |
+| Apply one icon theme inside every installed Flatpak app | `dms-companion flatpak-icons apply` | no |
+| Mirror DMS light/dark icon themes into Flatpak apps | `dms-companion flatpak-icons daemon` | `dms-companion-icons.service` |
+| Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
+| Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
+| One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
+
+## Requirements
+
+Runtime dependencies:
+
+- `glib2` for `gdbus`
+- `jq` for reading Niri's JSON output
+- `coreutils` for `timeout`
+- `polkit` for `pkexec`
+
+Optional integrations:
+
+- `dms` — reads `theme getMode` and `settings get iconThemeDark|Light`
+- `niri` — workspace commands
+- `flatpak` — applies the icon theme inside each app
+- `papirus-icon-theme` — theme files referenced by DMS
+
+## Quick start
+
+```sh
+git clone https://github.com/Anifyuli/dms-companion.git
+cd dms-companion
+make
+make test
+./build/dms-companion --help
 ```
+
+Install into a staging root:
+
+```sh
+make DESTDIR=/tmp/dms-companion-root install
+```
+
+## Command reference
+
+```text
 dms-companion workspace next|prev
 dms-companion flatpak-icons apply|daemon
 dms-companion bluetooth toggle|daemon|root-fix
 ```
 
-## Skrip lama -> perintah baru
+### `workspace next|prev`
 
-| Skrip lama di `~/.local/bin` | Pengganti |
+Reads `niri msg --json focused-output`, collects workspaces for that output,
+and focuses the next/previous index. At the end of the list it wraps to the
+first index, and vice versa. Single-workspace outputs are a no-op.
+
+Bind it in `~/.config/niri/dms/binds.kdl`:
+
+```kdl
+Mod+Page_Down { spawn "dms-companion" "workspace" "next"; }
+Mod+Page_Up    { spawn "dms-companion" "workspace" "prev"; }
+```
+
+### `flatpak-icons apply`
+
+Reads the current DMS mode, resolves the matching `iconThemeDark` or
+`iconThemeLight` value, and runs `gsettings` inside every app listed by
+`flatpak list --app`. Skips `"System Default"`. Re-run after installing a new
+Flatpak app.
+
+### `flatpak-icons daemon`
+
+Applies the current theme once, then watches the freedesktop Settings portal
+for `org.gnome.desktop.interface color-scheme` changes. On a real mode change
+it re-reads DMS and applies the new theme. Identical `mode:theme` pairs are
+cached, so repeated signals do not loop.
+
+### `bluetooth toggle`
+
+Reads current adapter power (or the saved state when `hci0` is absent), flips
+it, unblocks rfkill if needed, waits up to 15 seconds for the adapter, and
+writes the result to the state file. `pkexec` is used only for rfkill work.
+
+### `bluetooth daemon`
+
+Waits for `hci0`, replays the saved state, then monitors BlueZ `Powered`
+changes made by DMS, Blueman, or `bluetoothctl` and records them.
+
+### `bluetooth root-fix`
+
+One-time root setup. It masks `systemd-rfkill.socket` and
+`systemd-rfkill.service`, enables `AutoEnable=true` in
+`/etc/bluetooth/main.conf`, restarts Bluetooth, and clears saved rfkill
+blocks. Run it once; it prompts through `pkexec`.
+
+## systemd user daemons
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now dms-companion-icons.service
+systemctl --user enable --now dms-companion-bluetooth.service
+```
+
+`dms-companion-icons.service` restarts always; `dms-companion-bluetooth.service`
+restarts on failure. Package scriptlets enable user-unit installation/removal
+on RPM systems. Arch users enable units manually after install.
+
+## Migration from the legacy scripts
+
+Replace the absolute paths in Niri binds and drop-in units:
+
+| Old script in `~/.local/bin` | Replacement |
 | --- | --- |
 | `niri-cycle-workspace.sh` | `dms-companion workspace next\|prev` |
 | `papirus-flatpak.sh` | `dms-companion flatpak-icons apply` |
@@ -23,51 +139,84 @@ dms-companion bluetooth toggle|daemon|root-fix
 | `bluetooth-toggle.sh` | `dms-companion bluetooth toggle` |
 | `bluetooth-root-fix.sh` | `dms-companion bluetooth root-fix` |
 
-State lama tetap dipakai, jadi tidak ada reset:
-`~/.local/state/dms-flatpak-icons` dan `~/.local/state/bluetooth/power`.
+Then disable the old services:
 
-## Build & test
-
-```
-make
-make test
-make DESTDIR=/tmp/dms-companion-root install
+```sh
+systemctl --user disable --now dms-flatpak-icons.service bluetooth-state.service
 ```
 
-## Install RPM (Fedora)
+Installation does not edit your Niri or DMS config and does not delete the old
+scripts. Rollback is a bind-path change plus re-enabling the old units.
 
-```
+## State files
+
+| Path | Contents |
+| --- | --- |
+| `$XDG_STATE_HOME/dms-flatpak-icons` or `~/.local/state/dms-flatpak-icons` | last applied `mode:theme` pair |
+| `$XDG_STATE_HOME/bluetooth/power` or `~/.local/state/bluetooth/power` | `true` or `false` |
+
+Paths match the legacy scripts, so existing state is preserved. Use
+`dms-companion flatpak-icons apply` after installing a new Flatpak app even if
+the cache is unchanged.
+
+## Packaging
+
+### Fedora / RPM
+
+```sh
 make dist
 cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-1.fc*.$(uname -m).rpm
+sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-2.fc*.$(uname -m).rpm
 ```
 
-Untuk Copr, tar + `.spec` di atas cukup diunggah ke project Copr. Belum ada
-publish otomatis dari repo ini.
+The spec file is Copr-ready: upload the source tarball and `.spec` to a Copr
+project. This repository does not publish automatically.
 
-## Install Arch
+### Arch Linux
 
-```
+```sh
 make dist
-# letakkan dms-companion-0.1.0.tar.gz di folder PKGBUILD, lalu:
-sha256sum dms-companion-0.1.0.tar.gz  # isi sha256sums di PKGBUILD
+# Put dms-companion-0.1.0.tar.gz next to packaging/PKGBUILD.
+sha256sum dms-companion-0.1.0.tar.gz   # fill sha256sums in the PKGBUILD
+cp packaging/PKGBUILD .
 makepkg -si
 ```
 
-## Migrasi dari skrip lama (setelah install)
+`sha256sums` is intentionally `SKIP` for local tarball builds. Set the real
+hash before publishing to the AUR.
 
+## Documentation
+
+- `man/dms-companion.1` — installed man page
+- `docs/en/USAGE.md` — English usage and troubleshooting guide
+- `docs/id/PANDUAN.md` — Indonesian usage and troubleshooting guide
+
+Render the man page without installing:
+
+```sh
+man ./man/dms-companion.1
 ```
-systemctl --user daemon-reload
-systemctl --user disable --now dms-flatpak-icons.service bluetooth-state.service
-systemctl --user enable --now dms-companion-icons.service dms-companion-bluetooth.service
-```
 
-Lalu ganti path absolute di `~/.config/niri/dms/binds.kdl` dari
-`/home/<user>/.local/bin/niri-cycle-workspace.sh` menjadi `dms-companion workspace next`
-atau `dms-companion workspace prev`.
+## Design notes
 
-Root fix Bluetooth hanya perlu sekali: `dms-companion bluetooth root-fix`.
+The program is written in C and orchestrates existing desktop tools through
+`execvp`. It does not implement its own D-Bus, JSON, or Flatpak client. That
+keeps the binary small and delegates protocol handling to `gdbus`, `jq`, and
+`flatpak`, which are already present on the target desktops.
 
-Tidak dikirim: perubahan config Niri/DMS, penghapusan skrip lama, publish Copr.
+Pure decision logic lives in `src/core.c` and is unit-tested separately from
+process spawning. External command paths are covered by small shell smoke
+tests with stubbed `niri` and `gdbus`.
+
+## Safety notes
+
+`bluetooth root-fix` changes system Bluetooth configuration and masks systemd
+rfkill units. It requires root via `pkexec` and should be run once, only when
+the adapter is being re-blocked after reboot. All other commands run as the
+normal user and write only under `XDG_STATE_HOME`.
+
+## License
+
+MIT. See `LICENSE`.
