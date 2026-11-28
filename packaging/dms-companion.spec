@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri and Flatpak
 
 License:        MIT
@@ -68,6 +68,9 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-5
+- Skip cleanly when no saved Bluetooth state exists
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-4
 - Apply newest saved Bluetooth power before the greeter starts
 - Enable the early unit on upgrades from previous releases

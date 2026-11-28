@@ -606,8 +606,8 @@ static int bluetooth_apply_saved(void)
     bool has_adapter = false;
 
     if (!dms_find_newest_state_file("/home", path, sizeof(path))) {
-        fputs("dms-companion: no saved Bluetooth state found in /home\n", stderr);
-        return 1;
+        puts("no saved Bluetooth state found; skipped");
+        return 0;
     }
     file = fopen(path, "r");
     if (file) {

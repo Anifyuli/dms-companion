@@ -100,8 +100,9 @@ cached, so repeated signals do not loop.
 ### `bluetooth apply-saved`
 
 Finds the newest `/home/*/.local/state/bluetooth/power`, waits up to 15 seconds
-for `hci0`, and applies its `true` or `false` value through BlueZ. This command
-is meant for the root system unit and runs before the greeter, not after login.
+for `hci0`, and applies its `true` or `false` value through BlueZ. With no state
+file it exits 0 without changes. This command is meant for the root system unit
+and runs before the greeter, not after login.
 
 ### `bluetooth toggle`
 
@@ -186,7 +187,7 @@ make dist
 cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-4.fc*.$(uname -m).rpm
+sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-5.fc*.$(uname -m).rpm
 ```
 
 The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the

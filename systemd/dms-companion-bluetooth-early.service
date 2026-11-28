@@ -3,7 +3,6 @@ Description=Apply saved Bluetooth power before greeter
 After=bluetooth.service
 Wants=bluetooth.service
 Before=greetd.service display-manager.service
-ConditionPathExistsGlob=/home/*/.local/state/bluetooth/power
 
 [Service]
 Type=oneshot
