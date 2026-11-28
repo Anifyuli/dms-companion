@@ -94,9 +94,10 @@ New Flatpak apps do not inherit the cached result. Run
 ## How Bluetooth persistence works
 
 Before the greeter, the root unit calls `apply-saved`. It picks the newest
-regular `/home/*/.local/state/bluetooth/power`, waits up to 15 seconds for
-`hci0`, and applies `true` or `false` through BlueZ. This closes the gap where
-the adapter followed the previous session's value until a user logged in.
+regular `/home/*/.local/state/bluetooth/power`, waits until BlueZ reports
+adapter power, and applies `true` or `false` with up to five retries. This
+closes the gap where the adapter followed the previous session's value until a
+user logged in.
 
 After login, the Bluetooth user daemon still reads
 `$XDG_STATE_HOME/bluetooth/power` and replays the value. It then watches BlueZ

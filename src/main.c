@@ -116,10 +116,12 @@ static void open_null(int target_fd, int flags)
     }
 }
 
-static int run_command(const char *const argv[], const char *input, Buffer *output)
+static int run_command(const char *const argv[], const char *input, Buffer *output,
+                       Buffer *error)
 {
     int in_pipe[2] = {-1, -1};
     int out_pipe[2] = {-1, -1};
+    int err_pipe[2] = {-1, -1};
     pid_t pid;
     int status = 0;
 
@@ -136,6 +138,15 @@ static int run_command(const char *const argv[], const char *input, Buffer *outp
         }
         return -1;
     }
+    if (error && pipe(err_pipe) < 0) {
+        close(out_pipe[0]);
+        close(out_pipe[1]);
+        if (input) {
+            close(in_pipe[0]);
+            close(in_pipe[1]);
+        }
+        return -1;
+    }
 
     pid = fork();
     if (pid < 0) {
@@ -145,6 +156,10 @@ static int run_command(const char *const argv[], const char *input, Buffer *outp
         }
         close(out_pipe[0]);
         close(out_pipe[1]);
+        if (error) {
+            close(err_pipe[0]);
+            close(err_pipe[1]);
+        }
         return -1;
     }
     if (pid == 0) {
@@ -162,7 +177,13 @@ static int run_command(const char *const argv[], const char *input, Buffer *outp
             open_null(STDOUT_FILENO, O_WRONLY);
         }
         close(out_pipe[1]);
-        open_null(STDERR_FILENO, O_WRONLY);
+        if (error) {
+            close(err_pipe[0]);
+            dup2(err_pipe[1], STDERR_FILENO);
+            close(err_pipe[1]);
+        } else {
+            open_null(STDERR_FILENO, O_WRONLY);
+        }
         execvp(argv[0], (char *const *)argv);
         _exit(127);
     }
@@ -182,6 +203,9 @@ static int run_command(const char *const argv[], const char *input, Buffer *outp
         close(in_pipe[1]);
     }
     close(out_pipe[1]);
+    if (error) {
+        close(err_pipe[1]);
+    }
     if (output) {
         char chunk[LINE_MAX_LEN];
         ssize_t count;
@@ -190,6 +214,14 @@ static int run_command(const char *const argv[], const char *input, Buffer *outp
         }
     }
     close(out_pipe[0]);
+    if (error) {
+        char chunk[LINE_MAX_LEN];
+        ssize_t count;
+        while ((count = read(err_pipe[0], chunk, sizeof(chunk))) > 0) {
+            buffer_append(error, chunk, (size_t)count);
+        }
+        close(err_pipe[0]);
+    }
     waitpid(pid, &status, 0);
     if (WIFEXITED(status)) {
         return WEXITSTATUS(status);
@@ -340,7 +372,7 @@ static DmsMode current_dms_mode(void)
     char value[128] = "";
     DmsMode mode = DMS_MODE_DARK;
 
-    if (run_command(argv, NULL, &output) == 0) {
+    if (run_command(argv, NULL, &output, NULL) == 0) {
         dms_parse_value(output.data, value, sizeof(value));
     }
     buffer_free(&output);
@@ -355,7 +387,7 @@ static bool dms_icon_theme(DmsMode mode, char *out, size_t len)
     const char *key = mode == DMS_MODE_LIGHT ? "iconThemeLight" : "iconThemeDark";
     const char *argv[] = {"dms", "ipc", "call", "settings", "get", key, NULL};
     Buffer output = {0};
-    bool found = run_command(argv, NULL, &output) == 0;
+    bool found = run_command(argv, NULL, &output, NULL) == 0;
 
     dms_parse_value(found ? output.data : "", out, len);
     buffer_free(&output);
@@ -371,7 +403,7 @@ static bool apply_flatpak_theme(const char *theme)
     char *app;
     bool found = false;
 
-    if (run_command(list, NULL, &output) != 0) {
+    if (run_command(list, NULL, &output, NULL) != 0) {
         fputs("dms-companion: cannot list Flatpak apps\n", stderr);
         buffer_free(&output);
         return false;
@@ -382,7 +414,7 @@ static bool apply_flatpak_theme(const char *theme)
         const char *argv[] = {"timeout", "90", "flatpak", "run", "--command=gsettings",
                               app,      "set",  "org.gnome.desktop.interface",
                               "icon-theme", theme, NULL};
-        int status = run_command(argv, NULL, NULL);
+        int status = run_command(argv, NULL, NULL, NULL);
         printf("%s: %s\n", app, status == 0 ? theme : "skipped");
         found = true;
     }
@@ -464,8 +496,8 @@ static int workspace_cycle(const char *direction)
     int target = 0;
     int status = 1;
 
-    if (run_command(output_cmd, NULL, &raw) != 0 ||
-        run_command(name_filter, raw.data, &parsed_name) != 0) {
+    if (run_command(output_cmd, NULL, &raw, NULL) != 0 ||
+        run_command(name_filter, raw.data, &parsed_name, NULL) != 0) {
         goto done;
     }
     dms_parse_value(parsed_name.data, output, sizeof(output));
@@ -474,11 +506,11 @@ static int workspace_cycle(const char *direction)
     }
 
     buffer_free(&raw);
-    if (run_command(workspaces_cmd, NULL, &raw) != 0) {
+    if (run_command(workspaces_cmd, NULL, &raw, NULL) != 0) {
         goto done;
     }
     filter_cmd[4] = output;
-    if (run_command(filter_cmd, raw.data, &parsed_list) != 0) {
+    if (run_command(filter_cmd, raw.data, &parsed_list, NULL) != 0) {
         goto done;
     }
 
@@ -509,7 +541,7 @@ static int workspace_cycle(const char *direction)
     char target_arg[32];
     snprintf(target_arg, sizeof(target_arg), "%d", target);
     const char *focus_cmd[] = {"niri", "msg", "action", "focus-workspace", target_arg, NULL};
-    run_command(focus_cmd, NULL, NULL);
+    run_command(focus_cmd, NULL, NULL, NULL);
     status = 0;
 
 done:
@@ -529,7 +561,7 @@ static bool bt_adapter(char *out, size_t len)
     long best = -1;
     bool found = false;
 
-    if (run_command(argv, NULL, &output) == 0 && output.data) {
+    if (run_command(argv, NULL, &output, NULL) == 0 && output.data) {
         cursor = output.data;
         while ((cursor = strstr(cursor, needle))) {
             char *end;
@@ -560,7 +592,7 @@ static bool bt_powered(const char *adapter, char *out, size_t len)
     Buffer output = {0};
     bool found = false;
 
-    if (run_command(argv, NULL, &output) == 0 && output.data) {
+    if (run_command(argv, NULL, &output, NULL) == 0 && output.data) {
         if (strstr(output.data, "true")) {
             snprintf(out, len, "true");
             found = true;
@@ -580,20 +612,45 @@ static int bt_set_powered(const char *adapter, const char *value)
                           "org.freedesktop.DBus.Properties.Set", "org.bluez.Adapter1",
                           "Powered", value, NULL};
     char argument[32];
+    char message[512] = "";
+    Buffer error = {0};
+    int status;
+
     snprintf(argument, sizeof(argument), "<%s>", value);
     argv[11] = argument;
-    return run_command(argv, NULL, NULL);
+    status = run_command(argv, NULL, NULL, &error);
+    if (status != 0 && error.data) {
+        dms_parse_value(error.data, message, sizeof(message));
+    }
+    if (*message) {
+        fprintf(stderr, "dms-companion: BlueZ Set failed: %s\n", message);
+    }
+    buffer_free(&error);
+    return status;
 }
 
 static int pkexec_script(const char *script)
 {
     const char *argv[] = {"pkexec", "bash", "-c", script, NULL};
-    return run_command(argv, NULL, NULL) == 0;
+    return run_command(argv, NULL, NULL, NULL) == 0;
 }
 
 static int bluetooth_root_fix(void)
 {
     return pkexec_script(ROOT_FIX_SCRIPT) ? 0 : 1;
+}
+
+static bool bt_wait_ready(char *adapter, size_t len)
+{
+    char current[8] = "";
+
+    for (int i = 0; i < 15 && !stopped; i++) {
+        if (bt_adapter(adapter, len) && bt_powered(adapter, current, sizeof(current))) {
+            return true;
+        }
+        sleep(1);
+    }
+    return false;
 }
 
 static int bluetooth_apply_saved(void)
@@ -602,8 +659,9 @@ static int bluetooth_apply_saved(void)
     char adapter[64] = "";
     char raw[32] = "";
     char value[8] = "";
+    char current[8] = "";
     FILE *file;
-    bool has_adapter = false;
+    bool applied = false;
 
     if (!dms_find_newest_state_file("/home", path, sizeof(path))) {
         puts("no saved Bluetooth state found; skipped");
@@ -621,18 +679,19 @@ static int bluetooth_apply_saved(void)
         return 1;
     }
 
-    for (int i = 0; i < 15 && !stopped; i++) {
-        has_adapter = bt_adapter(adapter, sizeof(adapter));
-        if (has_adapter) {
+    if (!bt_wait_ready(adapter, sizeof(adapter))) {
+        fputs("dms-companion: Bluetooth adapter was not ready\n", stderr);
+        return 1;
+    }
+    for (int attempt = 0; attempt < 5 && !stopped; attempt++) {
+        if (bt_set_powered(adapter, value) == 0 &&
+            bt_powered(adapter, current, sizeof(current)) && strcmp(current, value) == 0) {
+            applied = true;
             break;
         }
         sleep(1);
     }
-    if (!has_adapter) {
-        fputs("dms-companion: Bluetooth adapter did not appear\n", stderr);
-        return 1;
-    }
-    if (bt_set_powered(adapter, value) != 0) {
+    if (!applied) {
         fputs("dms-companion: cannot apply saved Bluetooth state\n", stderr);
         return 1;
     }

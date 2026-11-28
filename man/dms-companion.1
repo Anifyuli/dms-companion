@@ -59,13 +59,12 @@ pairs are cached in the state file.
 .B bluetooth apply-saved
 Find the newest regular
 .I /home/*/.local/state/bluetooth/power
-file, wait up to 15 seconds for
-.BR hci0 ,
-and apply its
+file, wait until BlueZ reports adapter power, then apply its
 .B true
 or
 .B false
-value through BlueZ. With no state file, it exits successfully without changes.
+value through BlueZ with up to five retries. With no state file, it exits
+successfully without changes.
 Intended for the root system unit that runs before the greeter.
 .TP
 .B bluetooth toggle

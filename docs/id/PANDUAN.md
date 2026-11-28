@@ -97,9 +97,9 @@ Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
 
 Sebelum greeter, unit root memanggil `apply-saved`. Perintah ini memilih file
 `/home/*/.local/state/bluetooth/power` terbaru yang berupa file biasa, menunggu
-`hci0` maksimal 15 detik, lalu menerapkan `true` atau `false` lewat BlueZ. Ini
-menutup celah ketika adapter masih mengikuti nilai sesi sebelumnya sampai user
-login.
+BlueZ melaporkan daya adapter, lalu menerapkan `true` atau `false` dengan maksimal
+lima kali percobaan. Ini menutup celah ketika adapter masih mengikuti nilai sesi
+sebelumnya sampai user login.
 
 Setelah login, daemon Bluetooth user tetap membaca
 `$XDG_STATE_HOME/bluetooth/power` dan menerapkan nilainya. Selanjutnya daemon

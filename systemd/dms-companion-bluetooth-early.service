@@ -8,7 +8,7 @@ Before=greetd.service display-manager.service
 Type=oneshot
 ExecStart=/usr/bin/dms-companion bluetooth apply-saved
 RemainAfterExit=yes
-TimeoutStartSec=30s
+TimeoutStartSec=60s
 
 [Install]
 WantedBy=multi-user.target
