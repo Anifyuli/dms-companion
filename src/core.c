@@ -169,6 +169,135 @@ bool dms_should_apply(const char *cached, DmsMode mode, const char *theme, bool 
     return strcmp(cached ? cached : "", expected) != 0;
 }
 
+static const char *dms_find_before(const char *start, const char *end, const char *needle)
+{
+    const char *found = strstr(start, needle);
+
+    return found && found < end ? found : NULL;
+}
+
+static const char *dms_find_last_before(const char *start, const char *end, const char *needle)
+{
+    const char *last = NULL;
+    const char *cursor = start;
+    size_t len = strlen(needle);
+
+    while ((cursor = dms_find_before(cursor, end, needle)) != NULL) {
+        last = cursor;
+        cursor += len;
+    }
+    return last;
+}
+
+static char *dms_replace_range(const char *xml, const char *start, const char *end,
+                               const char *replacement)
+{
+    size_t prefix = (size_t)(start - xml);
+    size_t kept = strlen(xml) - (size_t)(end - start);
+    char *result = malloc(prefix + kept + strlen(replacement) + 1);
+
+    if (!result) {
+        return NULL;
+    }
+    memcpy(result, xml, prefix);
+    strcpy(result + prefix, replacement);
+    strcat(result, end);
+    return result;
+}
+
+static bool dms_safe_style(const char *style)
+{
+    const unsigned char *cursor;
+
+    if (!style || !*style) {
+        return false;
+    }
+    for (cursor = (const unsigned char *)style; *cursor; cursor++) {
+        if (!isalnum(*cursor) && *cursor != '_') {
+            return false;
+        }
+    }
+    return true;
+}
+
+const char *dms_libreoffice_symbol_style(DmsMode mode)
+{
+    if (mode == DMS_MODE_LIGHT) {
+        return "papirus";
+    }
+    if (mode == DMS_MODE_DARK) {
+        return "papirus_dark";
+    }
+    return "";
+}
+
+char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
+{
+    static const char *path = "oor:path=\"/org.openoffice.Office.Common/Misc\"";
+    char prop[512];
+    char item[768];
+    const char *path_at;
+    const char *item_start;
+    const char *item_end;
+    const char *cursor;
+    const char *prop_start = NULL;
+
+    if (!xml || !dms_safe_style(style)) {
+        return NULL;
+    }
+    snprintf(prop, sizeof(prop),
+             "<prop oor:name=\"SymbolStyle\" oor:op=\"fuse\"><value>%s</value></prop>", style);
+    snprintf(item, sizeof(item), "<item %s>%s</item>\n", path, prop);
+
+    path_at = strstr(xml, path);
+    if (path_at) {
+        item_start = dms_find_last_before(xml, path_at, "<item");
+        item_end = strstr(path_at, "</item>");
+        if (item_end) {
+            item_end += strlen("</item>");
+        }
+        if (item_start && item_end) {
+            cursor = item_start;
+            while ((cursor = dms_find_before(cursor, item_end, "<prop")) != NULL) {
+                const char *head = strstr(cursor, ">");
+                const char *name = strstr(cursor, "oor:name=\"SymbolStyle\"");
+                if (head && name && name < head && name < item_end) {
+                    prop_start = cursor;
+                    break;
+                }
+                cursor += strlen("<prop");
+            }
+            if (prop_start) {
+                const char *prop_end = strstr(prop_start, "</prop>");
+                if (prop_end) {
+                    prop_end += strlen("</prop>");
+                    return dms_replace_range(xml, prop_start, prop_end, prop);
+                }
+            }
+            return dms_replace_range(xml, item_end, item_end, prop);
+        }
+    }
+
+    cursor = strstr(xml, "</oor:items>");
+    if (cursor) {
+        return dms_replace_range(xml, cursor, cursor, item);
+    }
+    if (!*xml) {
+        size_t len = strlen(item) + 160;
+        char *fresh = malloc(len);
+        if (!fresh) {
+            return NULL;
+        }
+        snprintf(fresh, len,
+                 "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                 "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\">\n"
+                 "%s</oor:items>\n",
+                 item);
+        return fresh;
+    }
+    return NULL;
+}
+
 bool dms_find_newest_state_file(const char *root, char *out, size_t len)
 {
     DIR *dir;

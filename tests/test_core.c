@@ -97,6 +97,57 @@ static void test_should_apply(void)
     CHECK(dms_should_apply("dark:Papirus-Dark", DMS_MODE_DARK, "Papirus-Dark", true));
 }
 
+static void test_libreoffice_style(void)
+{
+    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_LIGHT), "papirus") == 0);
+    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_DARK), "papirus_dark") == 0);
+    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_NONE), "") == 0);
+
+    CHECK(!dms_should_apply("dark:papirus_dark", DMS_MODE_DARK, "papirus_dark", false));
+    CHECK(dms_should_apply("dark:papirus", DMS_MODE_DARK, "papirus_dark", false));
+    CHECK(dms_should_apply("light:papirus", DMS_MODE_LIGHT, "papirus", true));
+}
+
+static void test_libreoffice_xcu_patch(void)
+{
+    const char *base =
+        "<?xml version=\"1.0\"?>\n"
+        "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\">\n"
+        "<item oor:path=\"/org.openoffice.Office.Common/Misc\"><prop "
+        "oor:name=\"SymbolStyle\" oor:op=\"fuse\"><value>colibre</value></prop></item>\n"
+        "</oor:items>\n";
+    char *patched = dms_libreoffice_patch_xcu(base, "papirus_dark");
+    char *second;
+    char *count;
+
+    CHECK(patched != NULL);
+    if (!patched) {
+        return;
+    }
+    CHECK(strstr(patched, "<value>papirus_dark</value>") != NULL);
+    CHECK(strstr(patched, "colibre") == NULL);
+    count = patched;
+    int occurrences = 0;
+    while ((count = strstr(count, "oor:name=\"SymbolStyle\"")) != NULL) {
+        occurrences++;
+        count += strlen("oor:name=\"SymbolStyle\"");
+    }
+    CHECK(occurrences == 1);
+
+    second = dms_libreoffice_patch_xcu(
+        "<?xml version=\"1.0\"?>\n"
+        "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\">\n"
+        "</oor:items>\n",
+        "papirus");
+    CHECK(second != NULL);
+    if (second) {
+        CHECK(strstr(second, "oor:name=\"SymbolStyle\"") != NULL);
+        CHECK(strstr(second, "<value>papirus</value>") != NULL);
+        free(second);
+    }
+    free(patched);
+}
+
 static void make_dirs(const char *path)
 {
     char copy[PATH_MAX];
@@ -165,6 +216,8 @@ int main(void)
     test_workspaces();
     test_flatpak_apps();
     test_should_apply();
+    test_libreoffice_style();
+    test_libreoffice_xcu_patch();
     test_newest_state_file();
 
     if (failures) {

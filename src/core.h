@@ -27,6 +27,8 @@ bool dms_workspace_target(const Workspace *list, size_t count, const char *direc
 
 char *dms_next_app(char **cursor);
 bool dms_should_apply(const char *cached, DmsMode mode, const char *theme, bool force);
+const char *dms_libreoffice_symbol_style(DmsMode mode);
+char *dms_libreoffice_patch_xcu(const char *xml, const char *style);
 bool dms_find_newest_state_file(const char *root, char *out, size_t len);
 
 #endif
