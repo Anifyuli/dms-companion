@@ -10,11 +10,13 @@ scripts does not reset your theme or Bluetooth state.
 
 ## Why it exists
 
-DMS already drives most desktop settings, but three behaviors needed glue:
+DMS already drives most desktop settings, but four behaviors needed glue:
 
 - Niri has no native wrap-around for `focus-workspace-down/up`.
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
   from DMS never reach them.
+- LibreOffice's `Automatic` icon mode uses hardcoded light/dark pairs and does
+  not switch Papirus variants.
 - BlueZ auto-enables the adapter at boot, but the user's last on/off choice is
   lost unless it is saved and replayed before the greeter starts.
 
@@ -25,6 +27,8 @@ DMS already drives most desktop settings, but three behaviors needed glue:
 | Cycle workspaces on the focused output, with wrap-around | `dms-companion workspace next\|prev` | no |
 | Apply one icon theme inside every installed Flatpak app | `dms-companion flatpak-icons apply` | no |
 | Mirror DMS light/dark icon themes into Flatpak apps | `dms-companion flatpak-icons daemon` | `dms-companion-icons.service` |
+| Apply Papirus light/dark style in native LibreOffice | `dms-companion libreoffice-icons apply` | no |
+| Mirror DMS light/dark mode into LibreOffice Papirus icons | `dms-companion libreoffice-icons daemon` | `dms-companion-libreoffice-icons.service` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` | `dms-companion-bluetooth-early.service` |
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
@@ -45,6 +49,8 @@ Optional integrations:
 - `niri` — workspace commands
 - `flatpak` — applies the icon theme inside each app
 - `papirus-icon-theme` — theme files referenced by DMS
+- `libreoffice` — native LibreOffice icon sync
+- `libreoffice-icon-theme-papirus` — Papirus variants for LibreOffice
 
 ## Quick start
 
@@ -92,6 +98,7 @@ $ make DESTDIR=/tmp/dms-companion-root install
 ```text
 dms-companion workspace next|prev
 dms-companion flatpak-icons apply|daemon
+dms-companion libreoffice-icons apply|daemon
 dms-companion bluetooth apply-saved|toggle|daemon|root-fix
 ```
 
@@ -121,6 +128,26 @@ Applies the current theme once, then watches the freedesktop Settings portal
 for `org.gnome.desktop.interface color-scheme` changes. On a real mode change
 it re-reads DMS and applies the new theme. Identical `mode:theme` pairs are
 cached, so repeated signals do not loop.
+
+### `libreoffice-icons apply`
+
+Reads the current DMS mode and sets LibreOffice's `SymbolStyle` to `papirus`
+for light mode or `papirus_dark` for dark mode. It edits only the
+`org.openoffice.Office.Common/Misc` property in the active user profile.
+If LibreOffice is running, the change is queued until all `soffice.bin`
+processes exit, so LibreOffice cannot overwrite it on shutdown. `apply` waits
+up to 60 seconds for that exit; the daemon continues waiting in the background.
+
+Native LibreOffice is supported. LibreOffice and the Papirus icon theme package
+are optional; when `soffice` is not found, the command exits cleanly without
+changing state.
+
+### `libreoffice-icons daemon`
+
+Applies the current style once, then watches the freedesktop Settings portal
+for `color-scheme` changes. It also checks every five seconds so a queued
+change lands shortly after LibreOffice exits. Repeated signals for an already
+applied `mode:style` pair are ignored.
 
 ### `bluetooth apply-saved`
 
@@ -162,12 +189,14 @@ User daemons start after login:
 ```sh
 $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
+$ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
-`dms-companion-icons.service` restarts always; `dms-companion-bluetooth.service`
-restarts on failure. Package scriptlets enable user-unit installation/removal
-on RPM systems. Arch users enable user units manually after install.
+`dms-companion-icons.service` and `dms-companion-libreoffice-icons.service`
+restart always; `dms-companion-bluetooth.service` restarts on failure. Package
+scriptlets enable user-unit installation/removal on RPM systems. Arch users
+enable user units manually after install.
 
 ## Migration from the legacy scripts
 
@@ -196,6 +225,8 @@ scripts. Rollback is a bind-path change plus re-enabling the old units.
 | Path | Contents |
 | --- | --- |
 | `$XDG_STATE_HOME/dms-flatpak-icons` or `~/.local/state/dms-flatpak-icons` | last applied `mode:theme` pair |
+| `$XDG_STATE_HOME/dms-libreoffice-icons` or `~/.local/state/dms-libreoffice-icons` | last applied `mode:style` pair |
+| `$XDG_STATE_HOME/dms-libreoffice-icons.pending` or `~/.local/state/dms-libreoffice-icons.pending` | style waiting for LibreOffice to exit |
 | `$XDG_STATE_HOME/bluetooth/power` or `~/.local/state/bluetooth/power` | `true` or `false` |
 
 Paths match the legacy scripts, so existing state is preserved. The pre-greeter
@@ -212,7 +243,7 @@ $ make dist
 $ cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 $ cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 $ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-7.fc*.$(uname -m).rpm
+$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-8.fc*.$(uname -m).rpm
 ```
 
 The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the
@@ -257,15 +288,18 @@ keeps the binary small and delegates protocol handling to `gdbus`, `jq`, and
 `flatpak`, which are already present on the target desktops.
 
 Pure decision logic lives in `src/core.c` and is unit-tested separately from
-process spawning. External command paths are covered by small shell smoke
-tests with stubbed `niri` and `gdbus`.
+process spawning. That includes LibreOffice variant mapping and atomic XCU
+property patching. External command paths are covered by small shell smoke
+tests with stubbed `niri`, `dms`, `soffice`, and `gdbus`.
 
 ## Safety notes
 
 `bluetooth root-fix` changes system Bluetooth configuration and masks systemd
 rfkill units. It requires root via `pkexec` and should be run once, only when
 the adapter is being re-blocked after reboot. All other commands run as the
-normal user and write only under `XDG_STATE_HOME`.
+normal user. They write under `XDG_STATE_HOME`; `libreoffice-icons` also writes
+the `SymbolStyle` property in the active LibreOffice user profile when
+LibreOffice is closed.
 
 ## Credits
 

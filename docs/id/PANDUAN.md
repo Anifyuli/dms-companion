@@ -1,8 +1,9 @@
 # Panduan penggunaan (Bahasa Indonesia)
 
 `dms-companion` adalah satu program C yang dipakai bersama DMS pada sesi Niri.
-Program ini menangani tiga hal kecil yang belum dicakup DMS atau Niri:
-workspace wrap-around, sinkronisasi ikon Flatpak, dan persisten daya Bluetooth.
+Program ini menangani empat hal kecil yang belum dicakup DMS atau Niri:
+workspace wrap-around, sinkronisasi ikon Flatpak, sinkronisasi ikon Papirus
+LibreOffice, dan persisten daya Bluetooth.
 
 Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
 [README](../../README.md). Dokumen ini fokus pada pemakaian sehari-hari.
@@ -31,7 +32,9 @@ terakhir.
 | Fokus workspace berikutnya dengan wrap-around | `dms-companion workspace next` |
 | Fokus workspace sebelumnya dengan wrap-around | `dms-companion workspace prev` |
 | Paksa sinkron ikon sekarang | `dms-companion flatpak-icons apply` |
-| Jalankan pengawas ikon di foreground | `dms-companion flatpak-icons daemon` |
+| Jalankan pengawas ikon Flatpak di foreground | `dms-companion flatpak-icons daemon` |
+| Terapkan gaya Papirus LibreOffice sekarang | `dms-companion libreoffice-icons apply` |
+| Jalankan pengawas ikon LibreOffice | `dms-companion libreoffice-icons daemon` |
 | Terapkan state Bluetooth terbaru sebelum greeter | `dms-companion bluetooth apply-saved` |
 | Toggle daya Bluetooth dan simpan hasilnya | `dms-companion bluetooth toggle` |
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
@@ -72,11 +75,12 @@ $ systemctl status dms-companion-bluetooth-early.service
 $ journalctl -u dms-companion-bluetooth-early.service
 ```
 
-Aktifkan kedua unit user setelah instalasi:
+Aktifkan unit user setelah instalasi:
 
 ```sh
 $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
+$ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
@@ -84,13 +88,16 @@ Cek status dan log:
 
 ```sh
 $ systemctl --user status dms-companion-icons.service
+$ systemctl --user status dms-companion-libreoffice-icons.service
 $ systemctl --user status dms-companion-bluetooth.service
 $ journalctl --user -u dms-companion-icons.service -f
+$ journalctl --user -u dms-companion-libreoffice-icons.service -f
 $ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
-`dms-companion-icons.service` selalu restart. `dms-companion-bluetooth.service`
-hanya restart saat gagal. Keduanya memakai `WantedBy=default.target`.
+`dms-companion-icons.service` dan `dms-companion-libreoffice-icons.service`
+selalu restart. `dms-companion-bluetooth.service` hanya restart saat gagal.
+Ketiganya memakai `WantedBy=default.target`.
 
 ## Cara kerja sinkron ikon
 
@@ -109,6 +116,29 @@ sudah diterapkan diabaikan. Nilai `"System Default"` dilewati.
 
 Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
 `dms-companion flatpak-icons apply` setelah menginstal aplikasi baru.
+
+## Cara kerja sinkron ikon LibreOffice
+
+1. `dms ipc call theme getMode` menentukan `light` atau `dark`.
+2. Mode light memetakan ke `SymbolStyle=papirus`; mode dark ke `papirus_dark`.
+3. Companion memindai `/proc` mencari proses `soffice.bin`.
+4. Saat LibreOffice tertutup, properti `SymbolStyle` diganti secara atomik di
+   `$XDG_CONFIG_HOME/libreoffice/4/user/registrymodifications.xcu`, atau
+   `~/.config/libreoffice/4/user/registrymodifications.xcu` jika
+   `XDG_CONFIG_HOME` tidak disetel.
+5. Saat LibreOffice berjalan, companion menulis
+   `$XDG_STATE_HOME/dms-libreoffice-icons.pending` dan mencoba lagi setelah
+   aplikasi keluar, supaya profil tidak ditimpa saat shutdown.
+6. Pasangan `mode:style` yang berhasil disimpan di
+   `$XDG_STATE_HOME/dms-libreoffice-icons`.
+
+Mode `Automatic` bawaan LibreOffice hanya mengenal pasangan terang/gelap
+hardcoded miliknya. Mode itu tidak mengganti varian Papirus karena tema ikon
+belum punya metadata light/dark yang dikenal LibreOffice. Companion mengisi
+kekurangan ini. Yang didukung adalah LibreOffice native, bukan Flatpak.
+
+Jika `soffice` tidak ada di `PATH`, perintah keluar tanpa mengubah state.
+LibreOffice dan `libreoffice-icon-theme-papirus` bersifat opsional.
 
 ## Cara kerja persisten Bluetooth
 
@@ -140,9 +170,11 @@ terblokir setelah reboot.
 | File | Fungsi |
 | --- | --- |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Pasangan `mode:theme` terakhir |
+| `$XDG_STATE_HOME/dms-libreoffice-icons` | Pasangan `mode:style` terakhir |
+| `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Gaya yang menunggu LibreOffice keluar |
 | `$XDG_STATE_HOME/bluetooth/power` | Nilai daya adapter terakhir |
 
-Kedua path sama dengan skrip lama. Untuk rollback:
+Path Flatpak dan Bluetooth sama dengan skrip lama. Untuk rollback:
 
 1. Hentikan dan nonaktifkan unit baru.
 2. Kembalikan path skrip lama di binds Niri.
@@ -157,6 +189,8 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Workspace tidak berpindah | `niri msg --json focused-output`, `niri msg --json workspaces`, dan ketersediaan `jq` |
 | Ikon Flatpak tidak berubah | Theme DMS bukan `"System Default"`; hasil `flatpak list --app`; log daemon |
 | Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
+| Ikon LibreOffice tidak pernah berubah | `soffice` terpasang; `libreoffice-icon-theme-papirus` terpasang; `dms-companion-libreoffice-icons.service` aktif; cek `registrymodifications.xcu` |
+| Ikon LibreOffice berubah setelah aplikasi ditutup | Memang demikian: perubahan profil ditunda saat `soffice.bin` masih berjalan |
 | Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |
 | Daya Bluetooth reset setelah login | Daemon Bluetooth user aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
 | Prompt `pkexec` dibatalkan | Toggle keluar status 1; state tidak ditulis |
@@ -170,8 +204,8 @@ $ make test
 ```
 
 Test terdiri dari unit test C untuk logika keputusan dan smoke test shell
-dengan stub `niri` dan `gdbus`. Test tidak mengubah state DMS, Flatpak, atau
-Bluetooth yang sebenarnya.
+dengan stub `niri`, `dms`, `soffice`, dan `gdbus`. Test tidak mengubah state
+DMS, Flatpak, LibreOffice, atau Bluetooth yang sebenarnya.
 
 ## Arsitektur yang didukung
 

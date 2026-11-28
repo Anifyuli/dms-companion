@@ -11,14 +11,19 @@ dms-companion \- DMS companion utilities for Niri and Flatpak
 .I apply|daemon
 .br
 .B dms-companion
+.B libreoffice-icons
+.I apply|daemon
+.br
+.B dms-companion
 .B bluetooth
 .I apply-saved|toggle|daemon|root-fix
 .SH DESCRIPTION
 .B dms-companion
 is a small C program that supplies missing glue around a Niri + DMS desktop.
 It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
-into Flatpak applications, and remembers BlueZ adapter power state before the
-greeter and across logins.
+into Flatpak applications, switches LibreOffice Papirus icon variants with the
+same mode, and remembers BlueZ adapter power state before the greeter and
+across logins.
 .PP
 The program delegates protocol work to existing tools:
 .BR gdbus (1),
@@ -55,6 +60,29 @@ changes. A real mode change triggers a fresh DMS lookup and theme application.
 Identical
 .B mode:theme
 pairs are cached in the state file.
+.TP
+.B libreoffice-icons apply
+Read the current DMS mode and set the LibreOffice user profile
+.B SymbolStyle
+to
+.B papirus
+for light mode or
+.B papirus_dark
+for dark mode. Native LibreOffice is supported.
+When
+.B soffice.bin
+is running, the change is queued until LibreOffice exits; this command waits
+up to 60 seconds for that exit. When
+.B soffice
+is not installed, it exits cleanly without changing state.
+.TP
+.B libreoffice-icons daemon
+Apply the current style once, watch the freedesktop Settings portal for
+.B color-scheme
+changes, and check every five seconds for queued changes that can be applied
+after LibreOffice exits. Identical
+.B mode:style
+pairs are cached.
 .TP
 .B bluetooth apply-saved
 Find the newest regular
@@ -113,6 +141,12 @@ Runs
 with
 .B Restart=always .
 .TP
+.B dms-companion-libreoffice-icons.service
+Runs
+.B dms-companion libreoffice-icons daemon
+with
+.B Restart=always .
+.TP
 .B dms-companion-bluetooth.service
 Runs
 .B dms-companion bluetooth daemon
@@ -133,6 +167,7 @@ Enable user units with:
 .RS
 systemctl --user daemon-reload
 systemctl --user enable --now dms-companion-icons.service
+systemctl --user enable --now dms-companion-libreoffice-icons.service
 systemctl --user enable --now dms-companion-bluetooth.service
 .RE
 .fi
@@ -143,6 +178,16 @@ Last applied
 .B mode:theme
 pair. Defaults to
 .IR ~/.local/state/dms-flatpak-icons .
+.TP
+.I $XDG_STATE_HOME/dms-libreoffice-icons
+Last applied
+.B mode:style
+pair. Defaults to
+.IR ~/.local/state/dms-libreoffice-icons .
+.TP
+.I $XDG_STATE_HOME/dms-libreoffice-icons.pending
+Style queued while LibreOffice is running. Defaults to
+.IR ~/.local/state/dms-libreoffice-icons.pending .
 .TP
 .I $XDG_STATE_HOME/bluetooth/power
 Saved adapter power, either
