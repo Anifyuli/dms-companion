@@ -2,8 +2,8 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        7%{?dist}
-Summary:        C CLI and user daemons for DMS, Niri and Flatpak
+Release:        8%{?dist}
+Summary:        C CLI and user daemons for DMS, Niri, Flatpak and LibreOffice
 
 License:        MIT
 URL:            https://github.com/Anifyuli/dms-companion
@@ -26,9 +26,9 @@ ExclusiveArch:  x86_64 aarch64
 %description
 A small C program that adds the missing glue around DMS on Niri:
 wrap-around workspace cycling, Flatpak icon theme sync on light/dark
-switches, and Bluetooth power state persistence. Ships as one CLI plus
-two systemd user daemons and one system unit that restores Bluetooth power
-before the greeter starts.
+switches, LibreOffice Papirus icon sync, and Bluetooth power state
+persistence. Ships as one CLI plus three systemd user daemons and one
+system unit that restores Bluetooth power before the greeter starts.
 
 %prep
 %autosetup -n %{name}-%{version}
@@ -43,24 +43,25 @@ before the greeter starts.
 %{__make} test
 
 %post
-%systemd_user_post dms-companion-icons.service dms-companion-bluetooth.service
+%systemd_user_post dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service
 %systemd_post dms-companion-bluetooth-early.service
 if [ $1 -ge 2 ] && [ -x %{_bindir}/systemctl ]; then
     %{_bindir}/systemctl preset dms-companion-bluetooth-early.service >/dev/null 2>&1 || :
 fi
 
 %preun
-%systemd_user_preun dms-companion-icons.service dms-companion-bluetooth.service
+%systemd_user_preun dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service
 %systemd_preun dms-companion-bluetooth-early.service
 
 %postun
-%systemd_user_postun_with_restart dms-companion-icons.service dms-companion-bluetooth.service
+%systemd_user_postun_with_restart dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service
 %systemd_postun dms-companion-bluetooth-early.service
 
 %files
 %license %{_datadir}/licenses/%{name}/LICENSE
 %{_bindir}/dms-companion
 %{_userunitdir}/dms-companion-icons.service
+%{_userunitdir}/dms-companion-libreoffice-icons.service
 %{_userunitdir}/dms-companion-bluetooth.service
 %{_unitdir}/dms-companion-bluetooth-early.service
 %{_presetdir}/50-dms-companion.preset
@@ -68,6 +69,10 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-8
+- Sync LibreOffice Papirus icon variants with DMS light/dark mode
+- Defer changes until LibreOffice exits to avoid profile overwrite
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-7
 - Document Copr installation and remote project credits
 - Publish x86_64 and aarch64 builds for Fedora 43-45 and EPEL 10

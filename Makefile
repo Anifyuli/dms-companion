@@ -32,6 +32,8 @@ install: $(BIN)
 	install -Dm755 $(BIN) $(DESTDIR)$(PREFIX)/bin/dms-companion
 	install -Dm644 systemd/dms-companion-icons.service \
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-icons.service
+	install -Dm644 systemd/dms-companion-libreoffice-icons.service \
+		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-libreoffice-icons.service
 	install -Dm644 systemd/dms-companion-bluetooth.service \
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-bluetooth.service
 	install -Dm644 systemd/dms-companion-bluetooth-early.service \
