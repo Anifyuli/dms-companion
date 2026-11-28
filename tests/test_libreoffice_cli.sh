@@ -44,6 +44,8 @@ cat >"$xcu" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry">
 <item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Appearance"><prop oor:name="ApplicationAppearance" oor:op="fuse"><value>0</value></prop></item>
+<item oor:path="/org.openoffice.Office.UI/ColorScheme"><prop oor:name="CurrentColorScheme" oor:op="fuse"><value>COLOR_SCHEME_LIBREOFFICE_AUTOMATIC</value></prop></item>
 </oor:items>
 EOF
 
@@ -57,8 +59,21 @@ export PATH="$tmp/bin:$PATH"
 export DMS_TEST_MODE_FILE="$tmp/mode"
 export DMS_TEST_SIGNALS="$tmp/signals"
 
+assert_appearance() {
+    grep -qF "<prop oor:name=\"ApplicationAppearance\" oor:op=\"fuse\"><value>$1</value></prop>" "$xcu"
+    grep -qF "<prop oor:name=\"CurrentColorScheme\" oor:op=\"fuse\"><value>$2</value></prop>" "$xcu"
+    if [ "$1" = 2 ]; then
+        grep -qF "<prop oor:name=\"UseOnlyWhiteDocBackground\" oor:op=\"fuse\"><value>false</value></prop>" "$xcu"
+        grep -qF "/$2/WindowColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>3289135</value></prop>" "$xcu"
+    else
+        grep -qF "<prop oor:name=\"UseOnlyWhiteDocBackground\" oor:op=\"fuse\"><value>true</value></prop>" "$xcu"
+        grep -qF "/$2/WindowColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
+    fi
+}
+
 "$bin" libreoffice-icons apply
 grep -q '<value>papirus_dark</value>' "$xcu"
+assert_appearance 2 COLOR_SCHEME_LIBREOFFICE_DARK
 if grep -q '</item><prop' "$xcu"; then
     printf '%s\n' 'SymbolStyle must stay inside the Misc item' >&2
     exit 1
@@ -67,14 +82,17 @@ fi
 printf '%s\n' light >"$tmp/mode"
 "$bin" libreoffice-icons apply
 grep -q '<value>papirus</value>' "$xcu"
+assert_appearance 1 COLOR_SCHEME_LIBREOFFICE_LIGHT
 
 printf '%s\n' 'family=colibre' >"$config"
 printf '%s\n' dark >"$tmp/mode"
 "$bin" libreoffice-icons apply
 grep -q '<value>colibre_dark</value>' "$xcu"
+assert_appearance 2 COLOR_SCHEME_LIBREOFFICE_DARK
 printf '%s\n' light >"$tmp/mode"
 "$bin" libreoffice-icons apply
 grep -q '<value>colibre</value>' "$xcu"
+assert_appearance 1 COLOR_SCHEME_LIBREOFFICE_LIGHT
 
 printf '%s\n' 'family=bogus' >"$config"
 printf '%s\n' dark >"$tmp/mode"
@@ -83,10 +101,11 @@ grep -q '<value>papirus_dark</value>' "$xcu"
 
 : >"$config"
 printf '%s\n' dark >"$tmp/mode"
-printf '%s\n' 'dark:papirus_dark' >"$tmp/state/dms-libreoffice-icons"
+printf '%s\n' 'dark:papirus_dark:theme-v2' >"$tmp/state/dms-libreoffice-icons"
 sed -i 's/<value>papirus_dark<\/value>/<value>colibre<\/value>/' "$xcu"
 "$bin" libreoffice-icons daemon
 grep -q '<value>papirus</value>' "$xcu"
+assert_appearance 1 COLOR_SCHEME_LIBREOFFICE_LIGHT
 
 cat >"$xcu" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -99,6 +118,7 @@ printf '%s\n' 'family=colibre' >"$config"
 printf '%s\n' dark >"$tmp/mode"
 "$bin" libreoffice-icons apply
 grep -q '<value>colibre_dark</value>' "$xcu"
+assert_appearance 2 COLOR_SCHEME_LIBREOFFICE_DARK
 if grep -q 'papirus' "$xcu"; then
     printf '%s\n' 'old SymbolStyle must be replaced in its own Misc item' >&2
     exit 1

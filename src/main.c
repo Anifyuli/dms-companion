@@ -568,6 +568,7 @@ static bool write_libreoffice_style(DmsMode mode, const char *style)
 {
     char *path = libreoffice_xcu_path();
     char *xml;
+    char *icon_patched;
     char *patched;
 
     if (!path) {
@@ -575,15 +576,23 @@ static bool write_libreoffice_style(DmsMode mode, const char *style)
         return false;
     }
     xml = read_state(path);
-    patched = dms_libreoffice_patch_xcu(xml, style);
+    icon_patched = dms_libreoffice_patch_xcu(xml, style);
     free(xml);
-    if (!patched) {
+    if (!icon_patched) {
         fputs("dms-companion: cannot patch LibreOffice configuration\n", stderr);
         free(path);
         return false;
     }
+    patched = dms_libreoffice_patch_xcu_appearance(icon_patched, mode);
+    free(icon_patched);
+    if (!patched) {
+        fputs("dms-companion: cannot patch LibreOffice appearance\n", stderr);
+        free(path);
+        return false;
+    }
     write_state(path, patched);
-    printf("DMS mode=%s -> LibreOffice icon style=%s\n", dms_mode_name(mode), style);
+    printf("DMS mode=%s -> LibreOffice icon style=%s, theme=%s\n",
+           dms_mode_name(mode), style, dms_mode_name(mode));
     free(patched);
     free(path);
     return true;
@@ -594,7 +603,8 @@ static bool sync_libreoffice_icons(bool force, bool wait)
     DmsMode mode = current_dms_mode();
     const char *family = libreoffice_configured_family();
     const char *style = dms_libreoffice_symbol_style(mode, family);
-    char expected[128];
+    char style_key[256];
+    char expected[320];
     char *cache_path;
     char *pending_path;
     char *cached;
@@ -609,16 +619,18 @@ static bool sync_libreoffice_icons(bool force, bool wait)
         puts("LibreOffice not installed; skipped");
         return false;
     }
-    snprintf(expected, sizeof(expected), "%s:%s", dms_mode_name(mode), style);
+    snprintf(style_key, sizeof(style_key), "%s:theme-v2", style);
+    snprintf(expected, sizeof(expected), "%s:%s", dms_mode_name(mode), style_key);
     cache_path = state_path("dms-libreoffice-icons");
     pending_path = state_path("dms-libreoffice-icons.pending");
     cached = read_state(cache_path);
     pending = read_state(pending_path);
-    needs = dms_should_apply(cached, mode, style, force) || *pending;
+    needs = dms_should_apply(cached, mode, style_key, force) || *pending;
 
     if (needs && libreoffice_running()) {
         write_state(pending_path, expected);
-        printf("LibreOffice running; icon style deferred until exit: %s\n", style);
+        printf("LibreOffice running; icon and theme changes deferred until exit: %s\n",
+               dms_mode_name(mode));
         if (!wait || !wait_for_libreoffice_close(60)) {
             goto done;
         }

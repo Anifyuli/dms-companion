@@ -317,6 +317,7 @@ const char *dms_libreoffice_symbol_style(DmsMode mode, const char *family)
 }
 
 static bool dms_libreoffice_item_prop(const char *xml, const char *path_at,
+                                      const char *prop_name,
                                       const char **start, const char **end)
 {
     const char *item_start = dms_find_last_before(xml, path_at, "<item");
@@ -330,7 +331,7 @@ static bool dms_libreoffice_item_prop(const char *xml, const char *path_at,
     cursor = item_start;
     while ((cursor = dms_find_before(cursor, item_end, "<prop")) != NULL) {
         const char *head = strstr(cursor, ">");
-        const char *name = strstr(cursor, "oor:name=\"SymbolStyle\"");
+        const char *name = strstr(cursor, prop_name);
 
         if (head && name && name < head && name < item_end) {
             const char *prop_end = strstr(cursor, "</prop>");
@@ -346,9 +347,9 @@ static bool dms_libreoffice_item_prop(const char *xml, const char *path_at,
     return false;
 }
 
-char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
+static char *dms_patch_xcu_prop(const char *xml, const char *path,
+                                const char *prop_name, const char *value)
 {
-    static const char *path = "oor:path=\"/org.openoffice.Office.Common/Misc\"";
     char prop[512];
     char item[768];
     const char *limit;
@@ -360,11 +361,11 @@ char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
     char *result;
     bool replaced = false;
 
-    if (!xml || !dms_safe_style(style)) {
+    if (!xml || !path || !prop_name || !dms_safe_style(value)) {
         return NULL;
     }
-    snprintf(prop, sizeof(prop),
-             "<prop oor:name=\"SymbolStyle\" oor:op=\"fuse\"><value>%s</value></prop>", style);
+    snprintf(prop, sizeof(prop), "<prop %s oor:op=\"fuse\"><value>%s</value></prop>",
+             prop_name, value);
     snprintf(item, sizeof(item), "<item %s>%s</item>\n", path, prop);
 
     result = malloc(strlen(xml) + 1);
@@ -373,11 +374,11 @@ char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
     }
     strcpy(result, xml);
 
-    /* Replace every existing SymbolStyle, including duplicates in later Misc items. */
+    /* Replace every existing entry, including duplicates in later items. */
     limit = xml + strlen(xml);
     while ((path_at = dms_find_last_before(xml, limit, path)) != NULL) {
         item_start = dms_find_last_before(xml, path_at, "<item");
-        if (dms_libreoffice_item_prop(xml, path_at, &prop_start, &prop_end)) {
+        if (dms_libreoffice_item_prop(xml, path_at, prop_name, &prop_start, &prop_end)) {
             char *next = dms_replace_range(result, result + (prop_start - xml),
                                            result + (prop_end - xml), prop);
 
@@ -433,6 +434,122 @@ char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
     }
     free(result);
     return NULL;
+}
+
+char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
+{
+    static const char *path = "oor:path=\"/org.openoffice.Office.Common/Misc\"";
+    static const char *prop = "oor:name=\"SymbolStyle\"";
+
+    if (!dms_safe_style(style)) {
+        return NULL;
+    }
+    return dms_patch_xcu_prop(xml, path, prop, style);
+}
+
+struct LibreOfficeColor {
+    const char *name;
+    unsigned int dark;
+    unsigned int light;
+};
+
+/*
+ * Built-in light/dark schemes leave these colors unset, so LibreOffice falls
+ * back to native GTK settings and can render a light UI while DMS is dark.
+ * Explicit values make the requested mode independent of the desktop theme.
+ */
+static const struct LibreOfficeColor libreoffice_colors[] = {
+    { "WindowColor", 0x32302f, 0xffffff },
+    { "WindowTextColor", 0xddc7a1, 0x1b1b1b },
+    { "BaseColor", 0x1b1b1b, 0xffffff },
+    { "ButtonColor", 0x45403d, 0xf0f0f0 },
+    { "ButtonTextColor", 0xddc7a1, 0x1b1b1b },
+    { "AccentColor", 0x7daea3, 0x7daea3 },
+    { "DisabledColor", 0x3c3836, 0xe0e0e0 },
+    { "DisabledTextColor", 0x928374, 0x6c6c6c },
+    { "ShadeColor", 0x1b1b1b, 0xd0d0d0 },
+    { "SeparatorColor", 0x504945, 0xd0d0d0 },
+    { "FaceColor", 0x45403d, 0xf0f0f0 },
+    { "ActiveColor", 0x7daea3, 0x7daea3 },
+    { "ActiveTextColor", 0x1b1b1b, 0x1b1b1b },
+    { "ActiveBorderColor", 0x7daea3, 0x7daea3 },
+    { "FieldColor", 0x1b1b1b, 0xffffff },
+    { "MenuBarColor", 0x32302f, 0xf0f0f0 },
+    { "MenuBarTextColor", 0xddc7a1, 0x1b1b1b },
+    { "MenuBarHighlightColor", 0x7daea3, 0x7daea3 },
+    { "MenuBarHighlightTextColor", 0x1b1b1b, 0x1b1b1b },
+    { "MenuColor", 0x32302f, 0xffffff },
+    { "MenuTextColor", 0xddc7a1, 0x1b1b1b },
+    { "MenuHighlightColor", 0x7daea3, 0x7daea3 },
+    { "MenuHighlightTextColor", 0x1b1b1b, 0x1b1b1b },
+    { "MenuBorderColor", 0x504945, 0xd0d0d0 },
+    { "InactiveColor", 0x32302f, 0xf0f0f0 },
+    { "InactiveTextColor", 0x928374, 0x6c6c6c },
+    { "InactiveBorderColor", 0x504945, 0xd0d0d0 },
+    { "DocColor", 0x1b1b1b, 0xffffff },
+    { "AppBackground", 0x1b1b1b, 0xffffff },
+    { "FontColor", 0xddc7a1, 0x1b1b1b },
+    { "DocBoundaries", 0x504945, 0xc0c0c0 },
+    { "TableBoundaries", 0x504945, 0xc0c0c0 },
+    { "Links", 0x83beec, 0x315069 },
+    { "LinksVisited", 0xbcbbdb, 0x5a3a78 },
+    { NULL, 0, 0 }
+};
+
+char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode)
+{
+    static const char *appearance_path =
+        "oor:path=\"/org.openoffice.Office.Common/Appearance\"";
+    static const char *appearance_prop = "oor:name=\"ApplicationAppearance\"";
+    static const char *scheme_path = "oor:path=\"/org.openoffice.Office.UI/ColorScheme\"";
+    static const char *scheme_prop = "oor:name=\"CurrentColorScheme\"";
+    const char *appearance;
+    const char *scheme;
+    const char *white_doc;
+    char *patched;
+    char *result;
+
+    if (!xml || (mode != DMS_MODE_LIGHT && mode != DMS_MODE_DARK)) {
+        return NULL;
+    }
+    appearance = mode == DMS_MODE_LIGHT ? "1" : "2";
+    scheme = mode == DMS_MODE_LIGHT ? "COLOR_SCHEME_LIBREOFFICE_LIGHT"
+                                    : "COLOR_SCHEME_LIBREOFFICE_DARK";
+    white_doc = mode == DMS_MODE_LIGHT ? "true" : "false";
+    patched = dms_patch_xcu_prop(xml, appearance_path, appearance_prop, appearance);
+    if (!patched) {
+        return NULL;
+    }
+    result = dms_patch_xcu_prop(patched, scheme_path, scheme_prop, scheme);
+    free(patched);
+    if (!result) {
+        return NULL;
+    }
+    patched = result;
+    result = dms_patch_xcu_prop(patched, appearance_path,
+                                "oor:name=\"UseOnlyWhiteDocBackground\"", white_doc);
+    free(patched);
+    if (!result) {
+        return NULL;
+    }
+    for (size_t i = 0; libreoffice_colors[i].name; i++) {
+        char path[512];
+        char value[16];
+
+        snprintf(path, sizeof(path),
+                 "oor:path=\"/org.openoffice.Office.UI/ColorScheme/ColorSchemes/%s/%s\"",
+                 scheme, libreoffice_colors[i].name);
+        snprintf(value, sizeof(value), "%u", mode == DMS_MODE_LIGHT
+                                            ? libreoffice_colors[i].light
+                                            : libreoffice_colors[i].dark);
+        patched = result;
+        result = dms_patch_xcu_prop(patched, path, "oor:name=\"Color\"", value);
+        free(patched);
+        if (!result) {
+            return NULL;
+        }
+    }
+    return result;
 }
 
 bool dms_find_newest_state_file(const char *root, char *out, size_t len)

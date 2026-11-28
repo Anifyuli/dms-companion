@@ -22,8 +22,8 @@ dms-companion \- DMS companion utilities for Niri and Flatpak
 is a small C program that supplies missing glue around a Niri + DMS desktop.
 It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
 into Flatpak applications, switches LibreOffice icon variants from the
-configured family with the same mode, and remembers BlueZ adapter power state
-before the greeter and across logins.
+configured family and LibreOffice appearance with the same mode, and remembers
+BlueZ adapter power state before the greeter and across logins.
 .PP
 The program delegates protocol work to existing tools:
 .BR gdbus (1),
@@ -62,12 +62,20 @@ Identical
 pairs are cached in the state file.
 .TP
 .B libreoffice-icons apply
-Read the current DMS mode and the configured icon family, then set the
-LibreOffice user profile
+Read the current DMS mode and the configured icon family, then atomically patch
+the LibreOffice user profile.
 .B SymbolStyle
-to the family style for light mode or its
+gets the family style for light mode or its
 .B _dark
-variant for dark mode. Supported families are
+variant for dark mode.
+.B ApplicationAppearance
+becomes 1 for light or 2 for dark, and
+.B CurrentColorScheme
+becomes
+.B COLOR_SCHEME_LIBREOFFICE_LIGHT
+or
+.BR COLOR_SCHEME_LIBREOFFICE_DARK .
+Supported families are
 .BR papirus ,
 .BR colibre ,
 .BR breeze ,
@@ -75,21 +83,25 @@ and
 .BR sifr .
 The default is
 .BR papirus .
-Native LibreOffice is supported.
+Explicit values are used instead of Automatic because desktop detection can
+stay light while DMS is dark. UI and document colors in the selected scheme are
+written explicitly for the same reason. Native LibreOffice is supported.
 When
 .B soffice.bin
-is running, the change is queued until LibreOffice exits; this command waits
+is running, all changes are queued until LibreOffice exits; this command waits
 up to 60 seconds for that exit. When
 .B soffice
-is not installed, it exits cleanly without changing state.
+is not installed, it exits cleanly without changing state. Close and reopen
+LibreOffice after a switch so the new appearance is rendered.
 .TP
 .B libreoffice-icons daemon
-Apply the current style once, watch the freedesktop Settings portal for
+Apply the current icon style, appearance, and color scheme once, watch the
+freedesktop Settings portal for
 .B color-scheme
 changes, and check every five seconds for queued changes and family config
 changes that can be applied after LibreOffice exits. Identical
-.B mode:style
-pairs are cached.
+.B mode:style:theme-v2
+states are cached.
 .TP
 .B bluetooth apply-saved
 Find the newest regular
@@ -199,12 +211,12 @@ pair. Defaults to
 .TP
 .I $XDG_STATE_HOME/dms-libreoffice-icons
 Last applied
-.B mode:style
-pair. Defaults to
+.B mode:style:theme-v2
+state. Defaults to
 .IR ~/.local/state/dms-libreoffice-icons .
 .TP
 .I $XDG_STATE_HOME/dms-libreoffice-icons.pending
-Style queued while LibreOffice is running. Defaults to
+Icon and theme change queued while LibreOffice is running. Defaults to
 .IR ~/.local/state/dms-libreoffice-icons.pending .
 .TP
 .I $XDG_STATE_HOME/bluetooth/power

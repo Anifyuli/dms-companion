@@ -3,7 +3,7 @@
 `dms-companion` is a single C executable used alongside DMS on a Niri session.
 It handles four small jobs that DMS or Niri do not cover by themselves:
 workspace wrap-around, Flatpak icon-theme mirroring, configurable LibreOffice
-icon sync, and Bluetooth power-state persistence.
+icon and theme sync, and Bluetooth power-state persistence.
 
 For the project overview, packaging commands, and safety notes, see the
 [README](../../README.md). This guide focuses on day-to-day operation.
@@ -32,8 +32,8 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Focus previous workspace with wrap-around | `dms-companion workspace prev` |
 | Force icon-theme sync now | `dms-companion flatpak-icons apply` |
 | Run the Flatpak icon watcher in the foreground | `dms-companion flatpak-icons daemon` |
-| Apply configured LibreOffice icon style now | `dms-companion libreoffice-icons apply` |
-| Run the LibreOffice icon watcher | `dms-companion libreoffice-icons daemon` |
+| Apply configured LibreOffice icons and theme now | `dms-companion libreoffice-icons apply` |
+| Run the LibreOffice icon and theme watcher | `dms-companion libreoffice-icons daemon` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` |
 | Toggle Bluetooth power and save it | `dms-companion bluetooth toggle` |
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
@@ -113,20 +113,27 @@ mode already applied and skips `"System Default"`.
 New Flatpak apps do not inherit the cached result. Run
 `dms-companion flatpak-icons apply` after installing one.
 
-## How LibreOffice icon synchronization works
+## How LibreOffice icon and theme synchronization works
 
 1. `dms ipc call theme getMode` determines `light` or `dark`.
 2. The optional family config selects `papirus`, `colibre`, `breeze`, or `sifr`.
 3. Light maps to the family style; dark maps to its `_dark` variant.
-4. The companion scans `/proc` for `soffice.bin`.
-5. With LibreOffice closed, it atomically replaces the `SymbolStyle` property in
+4. Appearance is set explicitly: `ApplicationAppearance` is `1` for light or
+   `2` for dark, and `CurrentColorScheme` is
+   `COLOR_SCHEME_LIBREOFFICE_LIGHT` or `COLOR_SCHEME_LIBREOFFICE_DARK`.
+   Explicit UI and document colors are written into the selected scheme because
+   built-in schemes leave them automatic and can inherit a light GTK theme.
+5. The companion scans `/proc` for `soffice.bin`.
+6. With LibreOffice closed, it atomically replaces `SymbolStyle`,
+   `ApplicationAppearance`, `CurrentColorScheme`,
+   `UseOnlyWhiteDocBackground`, and the scheme colors in
    `$XDG_CONFIG_HOME/libreoffice/4/user/registrymodifications.xcu`, or
    `~/.config/libreoffice/4/user/registrymodifications.xcu` when
    `XDG_CONFIG_HOME` is unset.
-6. With LibreOffice running, it writes
+7. With LibreOffice running, it writes
    `$XDG_STATE_HOME/dms-libreoffice-icons.pending` and retries after exit, so
    LibreOffice cannot overwrite the profile on shutdown.
-7. The applied `mode:style` pair is cached in
+8. The applied `mode:style:theme-v2` state is cached in
    `$XDG_STATE_HOME/dms-libreoffice-icons`.
 
 ### Choosing the icon family
@@ -153,13 +160,17 @@ back to `papirus`. The daemon re-reads the file every five seconds, so a family
 change lands shortly after editing it. Install the matching LibreOffice icon
 theme package for the selected family.
 
-LibreOffice's built-in `Automatic` icon mode only knows its own hardcoded
-light/dark pairs. It does not switch Papirus variants because that icon theme
-has no light/dark metadata recognized by LibreOffice. This companion supplies
-the missing toggle. Native LibreOffice is supported; Flatpak LibreOffice is not.
+LibreOffice's built-in `Automatic` mode only knows its own hardcoded light/dark
+pairs. It does not switch Papirus variants because that icon theme has no
+light/dark metadata recognized by LibreOffice. Its appearance detection can
+also stay light when DMS is dark, for example when a static GTK settings file
+still says `gtk-application-prefer-dark-theme=false`. This companion writes
+explicit light/dark values instead of relying on that detection. Native
+LibreOffice is supported; Flatpak LibreOffice is not.
 
 If `soffice` is not on `PATH`, the command exits cleanly without writing state.
 LibreOffice and the selected icon theme package are optional dependencies.
+Close and reopen LibreOffice after a switch so the new appearance is rendered.
 
 ## How Bluetooth persistence works
 
@@ -190,8 +201,8 @@ blocks. Only run it if the adapter is blocked again after reboot.
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Optional LibreOffice icon family |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Last applied `mode:theme` |
-| `$XDG_STATE_HOME/dms-libreoffice-icons` | Last applied `mode:style` |
-| `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Style waiting for LibreOffice exit |
+| `$XDG_STATE_HOME/dms-libreoffice-icons` | Last applied `mode:style:theme-v2` |
+| `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Icon/theme change waiting for LibreOffice exit |
 | `$XDG_STATE_HOME/bluetooth/power` | Last adapter power value |
 
 The Flatpak and Bluetooth paths are identical to the legacy scripts. To roll back:
@@ -209,9 +220,10 @@ No config files are rewritten by installation or removal.
 | Workspace cycling does nothing | `niri msg --json focused-output`, `niri msg --json workspaces`, and `jq` availability |
 | Flatpak icons never change | DMS theme value not `"System Default"`; `flatpak list --app` output; daemon logs |
 | Icons change on host but not in one app | That app was installed after the last sync; run `flatpak-icons apply` |
-| LibreOffice icons never change | `soffice` is installed; the icon theme for the selected family is installed; `dms-companion-libreoffice-icons.service` is enabled; check `registrymodifications.xcu` |
+| LibreOffice icons or theme never change | `soffice` is installed; the icon theme for the selected family is installed; `dms-companion-libreoffice-icons.service` is enabled; check `registrymodifications.xcu` for `SymbolStyle`, `ApplicationAppearance`, and `CurrentColorScheme` |
+| LibreOffice stays light in dark mode | Check `ApplicationAppearance=2` and `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
 | LibreOffice uses the wrong family | Check `family=` in `~/.config/dms-companion/libreoffice-icons.conf`; unknown values fall back to `papirus` |
-| LibreOffice icons change after closing the app | Expected: profile edits are deferred while `soffice.bin` is running |
+| LibreOffice icons or theme change after closing the app | Expected: profile edits are deferred while `soffice.bin` is running |
 | Bluetooth state is wrong at the greeter | Early system unit enabled; newest `/home/*/.local/state/bluetooth/power` contains `true` or `false`; check `journalctl -u dms-companion-bluetooth-early.service` |
 | Bluetooth state resets after login | Bluetooth user daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
 | `pkexec` prompt cancelled | Toggle exits with status 1; no state is written |
