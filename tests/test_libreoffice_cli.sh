@@ -40,7 +40,7 @@ xcu="$tmp/home/.config/libreoffice/4/user/registrymodifications.xcu"
 cat >"$xcu" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry">
-<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="SymbolStyle" oor:op="fuse"><value>colibre</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item>
 </oor:items>
 EOF
 
@@ -56,6 +56,10 @@ export DMS_TEST_SIGNALS="$tmp/signals"
 
 "$bin" libreoffice-icons apply
 grep -q '<value>papirus_dark</value>' "$xcu"
+if grep -q '</item><prop' "$xcu"; then
+    printf '%s\n' 'SymbolStyle must stay inside the Misc item' >&2
+    exit 1
+fi
 
 printf '%s\n' light >"$tmp/mode"
 "$bin" libreoffice-icons apply

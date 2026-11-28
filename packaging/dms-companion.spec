@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak and LibreOffice
 
 License:        MIT
@@ -69,6 +69,9 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-9
+- Keep inserted SymbolStyle inside the Misc registry item
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-8
 - Sync LibreOffice Papirus icon variants with DMS light/dark mode
 - Defer changes until LibreOffice exits to avoid profile overwrite

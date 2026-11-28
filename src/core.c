@@ -274,6 +274,7 @@ char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
                     return dms_replace_range(xml, prop_start, prop_end, prop);
                 }
             }
+            item_end -= strlen("</item>");
             return dms_replace_range(xml, item_end, item_end, prop);
         }
     }
