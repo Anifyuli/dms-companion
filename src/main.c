@@ -1,0 +1,745 @@
+#define _POSIX_C_SOURCE 200809L
+
+#include "core.h"
+
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#define LINE_MAX_LEN 4096
+#define MAX_WORKSPACES 256
+
+static volatile sig_atomic_t stopped = 0;
+static pid_t active_monitor = -1;
+
+static const char *ROOT_FIX_SCRIPT =
+    "set -e\n"
+    "systemctl mask systemd-rfkill.socket systemd-rfkill.service\n"
+    "sed -i 's/^#AutoEnable=.*/AutoEnable=true/; s/^AutoEnable=.*/AutoEnable=true/' "
+    "/etc/bluetooth/main.conf\n"
+    "systemctl restart bluetooth\n"
+    "rfkill unblock bluetooth\n"
+    "for f in /var/lib/systemd/rfkill/*bluetooth*; do\n"
+    "    [ -f \"$f\" ] && printf '0\\n' > \"$f\" || true\n"
+    "done\n";
+
+static const char *UNBLOCK_SCRIPT =
+    "set -e\n"
+    "if rfkill list bluetooth 2>/dev/null | grep -q 'Soft blocked: yes'; then\n"
+    "    rfkill unblock bluetooth || exit 1\n"
+    "fi\n"
+    "for f in /var/lib/systemd/rfkill/*bluetooth*; do\n"
+    "    [ -f \"$f\" ] && printf '0\\n' > \"$f\" || true\n"
+    "done\n";
+
+typedef struct {
+    char *data;
+    size_t len;
+    size_t cap;
+} Buffer;
+
+static void *xmalloc(size_t size)
+{
+    void *ptr = malloc(size);
+    if (!ptr) {
+        fputs("dms-companion: out of memory\n", stderr);
+        exit(1);
+    }
+    return ptr;
+}
+
+static void buffer_append(Buffer *buf, const char *src, size_t len)
+{
+    if (buf->len + len + 1 > buf->cap) {
+        size_t cap = buf->cap ? buf->cap : 256;
+        while (cap < buf->len + len + 1) {
+            cap *= 2;
+        }
+        buf->data = realloc(buf->data, cap);
+        if (!buf->data) {
+            fputs("dms-companion: out of memory\n", stderr);
+            exit(1);
+        }
+        buf->cap = cap;
+    }
+    memcpy(buf->data + buf->len, src, len);
+    buf->len += len;
+    buf->data[buf->len] = '\0';
+}
+
+static void buffer_puts(Buffer *buf, const char *text)
+{
+    buffer_append(buf, text, strlen(text));
+}
+
+static void buffer_free(Buffer *buf)
+{
+    free(buf->data);
+    buf->data = NULL;
+    buf->len = buf->cap = 0;
+}
+
+static char *buffer_take(Buffer *buf)
+{
+    char *data = buf->data;
+    buf->data = NULL;
+    buf->len = buf->cap = 0;
+    return data;
+}
+
+static void on_sigterm(int sig)
+{
+    (void)sig;
+    stopped = 1;
+    if (active_monitor > 0) {
+        kill(active_monitor, SIGTERM);
+    }
+}
+
+static void open_null(int target_fd, int flags)
+{
+    int fd = open("/dev/null", flags);
+    if (fd >= 0) {
+        if (fd != target_fd) {
+            dup2(fd, target_fd);
+            close(fd);
+        }
+    }
+}
+
+static int run_command(const char *const argv[], const char *input, Buffer *output)
+{
+    int in_pipe[2] = {-1, -1};
+    int out_pipe[2] = {-1, -1};
+    pid_t pid;
+    int status = 0;
+
+    if (!argv || !argv[0]) {
+        return -1;
+    }
+    if (input && pipe(in_pipe) < 0) {
+        return -1;
+    }
+    if (pipe(out_pipe) < 0) {
+        if (input) {
+            close(in_pipe[0]);
+            close(in_pipe[1]);
+        }
+        return -1;
+    }
+
+    pid = fork();
+    if (pid < 0) {
+        if (input) {
+            close(in_pipe[0]);
+            close(in_pipe[1]);
+        }
+        close(out_pipe[0]);
+        close(out_pipe[1]);
+        return -1;
+    }
+    if (pid == 0) {
+        if (input) {
+            close(in_pipe[1]);
+            dup2(in_pipe[0], STDIN_FILENO);
+            close(in_pipe[0]);
+        } else {
+            open_null(STDIN_FILENO, O_RDONLY);
+        }
+        close(out_pipe[0]);
+        if (output) {
+            dup2(out_pipe[1], STDOUT_FILENO);
+        } else {
+            open_null(STDOUT_FILENO, O_WRONLY);
+        }
+        close(out_pipe[1]);
+        open_null(STDERR_FILENO, O_WRONLY);
+        execvp(argv[0], (char *const *)argv);
+        _exit(127);
+    }
+
+    if (input) {
+        close(in_pipe[0]);
+        const char *cursor = input;
+        size_t remaining = strlen(input);
+        while (remaining) {
+            ssize_t written = write(in_pipe[1], cursor, remaining);
+            if (written <= 0) {
+                break;
+            }
+            cursor += written;
+            remaining -= (size_t)written;
+        }
+        close(in_pipe[1]);
+    }
+    close(out_pipe[1]);
+    if (output) {
+        char chunk[LINE_MAX_LEN];
+        ssize_t count;
+        while ((count = read(out_pipe[0], chunk, sizeof(chunk))) > 0) {
+            buffer_append(output, chunk, (size_t)count);
+        }
+    }
+    close(out_pipe[0]);
+    waitpid(pid, &status, 0);
+    if (WIFEXITED(status)) {
+        return WEXITSTATUS(status);
+    }
+    return 128 + WTERMSIG(status);
+}
+
+static int monitor_start(const char *const argv[], pid_t *pid, FILE **stream)
+{
+    int fds[2];
+
+    if (!argv || !argv[0] || pipe(fds) < 0) {
+        return -1;
+    }
+    *pid = fork();
+    if (*pid < 0) {
+        close(fds[0]);
+        close(fds[1]);
+        return -1;
+    }
+    if (*pid == 0) {
+        open_null(STDIN_FILENO, O_RDONLY);
+        dup2(fds[1], STDOUT_FILENO);
+        close(fds[1]);
+        open_null(STDERR_FILENO, O_WRONLY);
+        execvp(argv[0], (char *const *)argv);
+        _exit(127);
+    }
+    close(fds[1]);
+    *stream = fdopen(fds[0], "r");
+    if (!*stream) {
+        close(fds[0]);
+        kill(*pid, SIGTERM);
+        waitpid(*pid, NULL, 0);
+        return -1;
+    }
+    active_monitor = *pid;
+    return 0;
+}
+
+static void monitor_stop(pid_t pid, FILE *stream)
+{
+    active_monitor = -1;
+    if (stream) {
+        fclose(stream);
+    }
+    if (pid > 0) {
+        kill(pid, SIGTERM);
+        waitpid(pid, NULL, 0);
+    }
+}
+
+static char *state_path(const char *name)
+{
+    const char *root = getenv("XDG_STATE_HOME");
+    Buffer path = {0};
+
+    if (root && *root) {
+        buffer_puts(&path, root);
+    } else {
+        const char *home = getenv("HOME");
+        buffer_puts(&path, home && *home ? home : ".");
+        buffer_puts(&path, "/.local/state");
+    }
+    buffer_puts(&path, "/");
+    buffer_puts(&path, name);
+    return buffer_take(&path);
+}
+
+static void mkdir_p(const char *path)
+{
+    char copy[PATH_MAX];
+    char *cursor;
+
+    if (strlen(path) >= sizeof(copy)) {
+        return;
+    }
+    strcpy(copy, path);
+    for (cursor = copy + 1; *cursor; cursor++) {
+        if (*cursor == '/') {
+            *cursor = '\0';
+            mkdir(copy, 0700);
+            *cursor = '/';
+        }
+    }
+    mkdir(copy, 0700);
+}
+
+static char *read_state(const char *path)
+{
+    Buffer content = {0};
+    char chunk[LINE_MAX_LEN];
+    FILE *file = fopen(path, "r");
+    size_t len;
+
+    if (!file) {
+        char *empty = xmalloc(1);
+        empty[0] = '\0';
+        return empty;
+    }
+    while ((len = fread(chunk, 1, sizeof(chunk), file)) > 0) {
+        buffer_append(&content, chunk, len);
+    }
+    fclose(file);
+    while (content.len && isspace((unsigned char)content.data[content.len - 1])) {
+        content.data[--content.len] = '\0';
+    }
+    if (!content.data) {
+        char *empty = xmalloc(1);
+        empty[0] = '\0';
+        return empty;
+    }
+    return buffer_take(&content);
+}
+
+static void write_state(const char *path, const char *value)
+{
+    char dir[PATH_MAX];
+    char *tmp;
+    char *slash;
+    FILE *file;
+
+    if (strlen(path) >= sizeof(dir)) {
+        return;
+    }
+    strcpy(dir, path);
+    slash = strrchr(dir, '/');
+    if (slash && slash != dir) {
+        *slash = '\0';
+        mkdir_p(dir);
+    }
+
+    tmp = xmalloc(strlen(path) + 5);
+    sprintf(tmp, "%s.tmp", path);
+    file = fopen(tmp, "w");
+    if (file) {
+        fprintf(file, "%s\n", value);
+        fclose(file);
+        rename(tmp, path);
+    }
+    free(tmp);
+}
+
+static DmsMode current_dms_mode(void)
+{
+    const char *argv[] = {"dms", "ipc", "call", "theme", "getMode", NULL};
+    Buffer output = {0};
+    char value[128] = "";
+    DmsMode mode = DMS_MODE_DARK;
+
+    if (run_command(argv, NULL, &output) == 0) {
+        dms_parse_value(output.data, value, sizeof(value));
+    }
+    buffer_free(&output);
+    if (strcmp(value, "light") == 0) {
+        mode = DMS_MODE_LIGHT;
+    }
+    return mode;
+}
+
+static bool dms_icon_theme(DmsMode mode, char *out, size_t len)
+{
+    const char *key = mode == DMS_MODE_LIGHT ? "iconThemeLight" : "iconThemeDark";
+    const char *argv[] = {"dms", "ipc", "call", "settings", "get", key, NULL};
+    Buffer output = {0};
+    bool found = run_command(argv, NULL, &output) == 0;
+
+    dms_parse_value(found ? output.data : "", out, len);
+    buffer_free(&output);
+    return found;
+}
+
+static bool apply_flatpak_theme(const char *theme)
+{
+    const char *list[] = {"flatpak", "list", "--app", "--columns=application", NULL};
+    Buffer output = {0};
+    char *text;
+    char *cursor;
+    char *app;
+    bool found = false;
+
+    if (run_command(list, NULL, &output) != 0) {
+        fputs("dms-companion: cannot list Flatpak apps\n", stderr);
+        buffer_free(&output);
+        return false;
+    }
+    text = buffer_take(&output);
+    cursor = text;
+    while ((app = dms_next_app(&cursor))) {
+        const char *argv[] = {"timeout", "90", "flatpak", "run", "--command=gsettings",
+                              app,      "set",  "org.gnome.desktop.interface",
+                              "icon-theme", theme, NULL};
+        int status = run_command(argv, NULL, NULL);
+        printf("%s: %s\n", app, status == 0 ? theme : "skipped");
+        found = true;
+    }
+    if (!found) {
+        puts("no Flatpak apps installed");
+    }
+    free(text);
+    return true;
+}
+
+static void sync_flatpak_icons(bool force)
+{
+    DmsMode mode = current_dms_mode();
+    char theme[256] = "";
+    char key[320];
+    char *path;
+    char *cached;
+
+    if (!dms_icon_theme(mode, theme, sizeof(theme)) || !*theme ||
+        strcmp(theme, "System Default") == 0) {
+        return;
+    }
+    path = state_path("dms-flatpak-icons");
+    cached = read_state(path);
+    if (!dms_should_apply(cached, mode, theme, force)) {
+        free(cached);
+        free(path);
+        return;
+    }
+    printf("DMS mode=%s theme=%s -> Flatpak\n", dms_mode_name(mode), theme);
+    if (apply_flatpak_theme(theme)) {
+        snprintf(key, sizeof(key), "%s:%s", dms_mode_name(mode), theme);
+        write_state(path, key);
+    }
+    free(cached);
+    free(path);
+}
+
+static void watch_flatpak_icons(void)
+{
+    const char *argv[] = {"gdbus", "monitor", "--session", "--dest",
+                          "org.freedesktop.portal.Desktop", NULL};
+    DmsMode current = current_dms_mode();
+    pid_t pid;
+    FILE *stream;
+    char line[LINE_MAX_LEN];
+
+    sync_flatpak_icons(false);
+    if (monitor_start(argv, &pid, &stream) < 0) {
+        fputs("dms-companion: cannot start gdbus monitor\n", stderr);
+        return;
+    }
+    while (!stopped && fgets(line, sizeof(line), stream)) {
+        DmsMode mode = dms_parse_color_scheme(line);
+        if (mode != DMS_MODE_NONE && mode != current) {
+            current = mode;
+            sync_flatpak_icons(false);
+        }
+    }
+    monitor_stop(pid, stream);
+}
+
+static int workspace_cycle(const char *direction)
+{
+    const char *output_cmd[] = {"niri", "msg", "--json", "focused-output", NULL};
+    const char *name_filter[] = {"jq", "-r", ".name // empty", NULL};
+    const char *workspaces_cmd[] = {"niri", "msg", "--json", "workspaces", NULL};
+    const char *workspace_filter =
+        ".[] | select(.output == $o) | \"\\(.idx)\\t\\(.is_focused)\"";
+    const char *filter_cmd[] = {"jq", "-r", "--arg", "o", "", workspace_filter, NULL};
+    Buffer raw = {0};
+    Buffer parsed_name = {0};
+    Buffer parsed_list = {0};
+    Workspace list[MAX_WORKSPACES];
+    size_t count = 0;
+    char output[128] = "";
+    char *cursor;
+    char *line;
+    int target = 0;
+    int status = 1;
+
+    if (run_command(output_cmd, NULL, &raw) != 0 ||
+        run_command(name_filter, raw.data, &parsed_name) != 0) {
+        goto done;
+    }
+    dms_parse_value(parsed_name.data, output, sizeof(output));
+    if (!*output) {
+        goto done;
+    }
+
+    buffer_free(&raw);
+    if (run_command(workspaces_cmd, NULL, &raw) != 0) {
+        goto done;
+    }
+    filter_cmd[4] = output;
+    if (run_command(filter_cmd, raw.data, &parsed_list) != 0) {
+        goto done;
+    }
+
+    cursor = parsed_list.data;
+    while (cursor && *cursor && count < MAX_WORKSPACES) {
+        char *newline = strchr(cursor, '\n');
+        char *tab;
+        if (newline) {
+            *newline = '\0';
+        }
+        line = cursor;
+        cursor = newline ? newline + 1 : NULL;
+        tab = strchr(line, '\t');
+        if (!tab) {
+            continue;
+        }
+        *tab = '\0';
+        list[count].idx = atoi(line);
+        list[count].output = output;
+        list[count].focused = strcmp(tab + 1, "true") == 0;
+        count++;
+    }
+
+    if (!dms_workspace_target(list, count, direction, &target)) {
+        status = 0;
+        goto done;
+    }
+    char target_arg[32];
+    snprintf(target_arg, sizeof(target_arg), "%d", target);
+    const char *focus_cmd[] = {"niri", "msg", "action", "focus-workspace", target_arg, NULL};
+    run_command(focus_cmd, NULL, NULL);
+    status = 0;
+
+done:
+    buffer_free(&raw);
+    buffer_free(&parsed_name);
+    buffer_free(&parsed_list);
+    return status;
+}
+
+static bool bt_adapter(char *out, size_t len)
+{
+    const char *argv[] = {"gdbus", "introspect", "--system", "--dest", "org.bluez",
+                          "--object-path", "/org/bluez", "--recurse", NULL};
+    Buffer output = {0};
+    const char *needle = "/org/bluez/hci";
+    const char *cursor;
+    long best = -1;
+    bool found = false;
+
+    if (run_command(argv, NULL, &output) == 0 && output.data) {
+        cursor = output.data;
+        while ((cursor = strstr(cursor, needle))) {
+            char *end;
+            long number;
+            cursor += strlen(needle);
+            number = strtol(cursor, &end, 10);
+            if (end != cursor && (best < 0 || number < best)) {
+                best = number;
+            }
+            cursor = end > cursor ? end : cursor + 1;
+        }
+    }
+    buffer_free(&output);
+    if (best < 0) {
+        return false;
+    }
+    snprintf(out, len, "/org/bluez/hci%ld", best);
+    found = true;
+    return found;
+}
+
+static bool bt_powered(const char *adapter, char *out, size_t len)
+{
+    const char *argv[] = {"gdbus", "call", "--system", "--dest", "org.bluez",
+                          "--object-path", adapter, "--method",
+                          "org.freedesktop.DBus.Properties.Get", "org.bluez.Adapter1",
+                          "Powered", NULL};
+    Buffer output = {0};
+    bool found = false;
+
+    if (run_command(argv, NULL, &output) == 0 && output.data) {
+        if (strstr(output.data, "true")) {
+            snprintf(out, len, "true");
+            found = true;
+        } else if (strstr(output.data, "false")) {
+            snprintf(out, len, "false");
+            found = true;
+        }
+    }
+    buffer_free(&output);
+    return found;
+}
+
+static void bt_set_powered(const char *adapter, const char *value)
+{
+    const char *argv[] = {"gdbus", "call", "--system", "--dest", "org.bluez",
+                          "--object-path", adapter, "--method",
+                          "org.freedesktop.DBus.Properties.Set", "org.bluez.Adapter1",
+                          "Powered", value, NULL};
+    char argument[32];
+    snprintf(argument, sizeof(argument), "<%s>", value);
+    argv[10] = argument;
+    run_command(argv, NULL, NULL);
+}
+
+static int pkexec_script(const char *script)
+{
+    const char *argv[] = {"pkexec", "bash", "-c", script, NULL};
+    return run_command(argv, NULL, NULL) == 0;
+}
+
+static int bluetooth_root_fix(void)
+{
+    return pkexec_script(ROOT_FIX_SCRIPT) ? 0 : 1;
+}
+
+static int bluetooth_toggle(void)
+{
+    char adapter[64] = "";
+    char current[8] = "";
+    char desired[8];
+    char *path;
+    char *saved;
+    bool has_adapter = bt_adapter(adapter, sizeof(adapter));
+
+    path = state_path("bluetooth/power");
+    saved = read_state(path);
+    if (has_adapter) {
+        bt_powered(adapter, current, sizeof(current));
+    } else {
+        snprintf(current, sizeof(current), "%s", saved);
+    }
+    if (strcmp(current, "true") != 0 && strcmp(current, "false") != 0) {
+        snprintf(current, sizeof(current), "false");
+    }
+    snprintf(desired, sizeof(desired), "%s", strcmp(current, "true") == 0 ? "false" : "true");
+
+    if (strcmp(desired, "true") == 0) {
+        if (!pkexec_script(UNBLOCK_SCRIPT)) {
+            free(saved);
+            free(path);
+            return 1;
+        }
+        for (int i = 0; i < 15 && !stopped; i++) {
+            has_adapter = bt_adapter(adapter, sizeof(adapter));
+            if (has_adapter) {
+                break;
+            }
+            sleep(1);
+        }
+        if (!has_adapter) {
+            fputs("hci0 tidak muncul setelah unblock\n", stderr);
+            free(saved);
+            free(path);
+            return 1;
+        }
+        bt_set_powered(adapter, "true");
+    } else if (has_adapter) {
+        bt_set_powered(adapter, "false");
+    }
+
+    write_state(path, desired);
+    puts(desired);
+    free(saved);
+    free(path);
+    return 0;
+}
+
+static void watch_bluetooth(void)
+{
+    char adapter[64];
+    char current[8];
+    char *path;
+    char *saved;
+    const char *argv[] = {"gdbus", "monitor", "--system", "--dest", "org.bluez", NULL};
+    pid_t pid;
+    FILE *stream;
+    char line[LINE_MAX_LEN];
+
+    while (!stopped && !bt_adapter(adapter, sizeof(adapter))) {
+        sleep(1);
+    }
+    if (stopped) {
+        return;
+    }
+
+    path = state_path("bluetooth/power");
+    saved = read_state(path);
+    if (strcmp(saved, "true") == 0 || strcmp(saved, "false") == 0) {
+        bt_set_powered(adapter, saved);
+    } else if (bt_powered(adapter, current, sizeof(current))) {
+        write_state(path, current);
+    }
+    free(saved);
+
+    if (monitor_start(argv, &pid, &stream) < 0) {
+        fputs("dms-companion: cannot start gdbus monitor\n", stderr);
+        free(path);
+        return;
+    }
+    while (!stopped && fgets(line, sizeof(line), stream)) {
+        if (!strstr(line, "Powered")) {
+            continue;
+        }
+        if (bt_adapter(adapter, sizeof(adapter)) &&
+            bt_powered(adapter, current, sizeof(current))) {
+            write_state(path, current);
+        }
+    }
+    monitor_stop(pid, stream);
+    free(path);
+}
+
+static void usage(FILE *stream)
+{
+    fputs("usage: dms-companion workspace next|prev\n"
+          "       dms-companion flatpak-icons apply|daemon\n"
+          "       dms-companion bluetooth toggle|daemon|root-fix\n",
+          stream);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2 && strcmp(argv[1], "--help") == 0) {
+        usage(stdout);
+        return 0;
+    }
+    if (argc < 3) {
+        usage(stderr);
+        return 2;
+    }
+
+    signal(SIGPIPE, SIG_IGN);
+    signal(SIGTERM, on_sigterm);
+
+    if (strcmp(argv[1], "workspace") == 0) {
+        return workspace_cycle(argv[2]);
+    }
+    if (strcmp(argv[1], "flatpak-icons") == 0) {
+        if (strcmp(argv[2], "apply") == 0) {
+            sync_flatpak_icons(true);
+            return 0;
+        }
+        if (strcmp(argv[2], "daemon") == 0) {
+            watch_flatpak_icons();
+            return 0;
+        }
+    }
+    if (strcmp(argv[1], "bluetooth") == 0) {
+        if (strcmp(argv[2], "toggle") == 0) {
+            return bluetooth_toggle();
+        }
+        if (strcmp(argv[2], "root-fix") == 0) {
+            return bluetooth_root_fix();
+        }
+        if (strcmp(argv[2], "daemon") == 0) {
+            watch_bluetooth();
+            return 0;
+        }
+    }
+    usage(stderr);
+    return 2;
+}
