@@ -1,0 +1,33 @@
+pkgname=dms-companion
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='C CLI and user daemons that fill gaps between DMS, Niri and Flatpak'
+arch=('any')
+url='https://github.com/Anifyuli/dms-companion'
+license=('MIT')
+depends=('glib2' 'jq' 'coreutils')
+makedepends=('gcc' 'make')
+optdepends=(
+  'dms: read light/dark mode and icon theme settings'
+  'niri: workspace cycling commands'
+  'flatpak: apply icon theme inside Flatpak apps'
+  'papirus-icon-theme: default icon themes used by DMS'
+)
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  make
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  make test
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" PREFIX=/usr install
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
