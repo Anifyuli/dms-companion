@@ -3,6 +3,7 @@
 #include "core.h"
 
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -10,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/select.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -477,6 +479,210 @@ static void watch_flatpak_icons(void)
     monitor_stop(pid, stream);
 }
 
+static char *libreoffice_xcu_path(void)
+{
+    const char *base = getenv("XDG_CONFIG_HOME");
+    const char *prefix = "";
+    char *path;
+    int len;
+
+    if (base && *base) {
+        prefix = "";
+    } else {
+        base = getenv("HOME");
+        prefix = "/.config";
+    }
+    if (!base || !*base) {
+        return NULL;
+    }
+    len = snprintf(NULL, 0, "%s%s/libreoffice/4/user/registrymodifications.xcu", base, prefix);
+    if (len < 0) {
+        return NULL;
+    }
+    path = xmalloc((size_t)len + 1);
+    snprintf(path, (size_t)len + 1, "%s%s/libreoffice/4/user/registrymodifications.xcu", base,
+             prefix);
+    return path;
+}
+
+static bool libreoffice_installed(void)
+{
+    const char *argv[] = {"sh", "-c", "command -v soffice >/dev/null 2>&1", NULL};
+    return run_command(argv, NULL, NULL, NULL) == 0;
+}
+
+static bool libreoffice_running(void)
+{
+    static const char *name = "soffice.bin";
+    DIR *dir = opendir("/proc");
+    struct dirent *entry;
+    bool found = false;
+
+    if (!dir) {
+        return false;
+    }
+    while ((entry = readdir(dir))) {
+        char path[PATH_MAX];
+        char comm[64] = "";
+        FILE *file;
+
+        if (snprintf(path, sizeof(path), "/proc/%s/comm", entry->d_name) >=
+            (int)sizeof(path)) {
+            continue;
+        }
+        file = fopen(path, "r");
+        if (!file) {
+            continue;
+        }
+        if (fgets(comm, sizeof(comm), file) && strncmp(comm, name, strlen(name)) == 0) {
+            found = true;
+        }
+        fclose(file);
+        if (found) {
+            break;
+        }
+    }
+    closedir(dir);
+    return found;
+}
+
+static bool wait_for_libreoffice_close(int seconds)
+{
+    for (int i = 0; i < seconds && !stopped; i++) {
+        if (!libreoffice_running()) {
+            return true;
+        }
+        sleep(1);
+    }
+    return !stopped && !libreoffice_running();
+}
+
+static bool write_libreoffice_style(DmsMode mode, const char *style)
+{
+    char *path = libreoffice_xcu_path();
+    char *xml;
+    char *patched;
+
+    if (!path) {
+        fputs("dms-companion: cannot resolve LibreOffice profile path\n", stderr);
+        return false;
+    }
+    xml = read_state(path);
+    patched = dms_libreoffice_patch_xcu(xml, style);
+    free(xml);
+    if (!patched) {
+        fputs("dms-companion: cannot patch LibreOffice configuration\n", stderr);
+        free(path);
+        return false;
+    }
+    write_state(path, patched);
+    printf("DMS mode=%s -> LibreOffice icon style=%s\n", dms_mode_name(mode), style);
+    free(patched);
+    free(path);
+    return true;
+}
+
+static bool sync_libreoffice_icons(bool force, bool wait)
+{
+    DmsMode mode = current_dms_mode();
+    const char *style = dms_libreoffice_symbol_style(mode);
+    char expected[128];
+    char *cache_path;
+    char *pending_path;
+    char *cached;
+    char *pending;
+    bool needs;
+    bool ok = false;
+
+    if (!*style) {
+        return false;
+    }
+    if (!libreoffice_installed()) {
+        puts("LibreOffice not installed; skipped");
+        return false;
+    }
+    snprintf(expected, sizeof(expected), "%s:%s", dms_mode_name(mode), style);
+    cache_path = state_path("dms-libreoffice-icons");
+    pending_path = state_path("dms-libreoffice-icons.pending");
+    cached = read_state(cache_path);
+    pending = read_state(pending_path);
+    needs = dms_should_apply(cached, mode, style, force) || *pending;
+
+    if (needs && libreoffice_running()) {
+        write_state(pending_path, expected);
+        printf("LibreOffice running; icon style deferred until exit: %s\n", style);
+        if (!wait || !wait_for_libreoffice_close(60)) {
+            goto done;
+        }
+    }
+    if (needs && write_libreoffice_style(mode, style)) {
+        write_state(cache_path, expected);
+        unlink(pending_path);
+        ok = true;
+    } else if (!needs) {
+        ok = true;
+    }
+
+done:
+    free(cached);
+    free(pending);
+    free(cache_path);
+    free(pending_path);
+    return ok;
+}
+
+static void watch_libreoffice_icons(void)
+{
+    const char *argv[] = {"gdbus", "monitor", "--session", "--dest",
+                          "org.freedesktop.portal.Desktop", NULL};
+    DmsMode current;
+    pid_t pid;
+    FILE *stream;
+    char line[LINE_MAX_LEN];
+
+    current = current_dms_mode();
+    sync_libreoffice_icons(false, false);
+    if (monitor_start(argv, &pid, &stream) < 0) {
+        fputs("dms-companion: cannot start gdbus monitor\n", stderr);
+        return;
+    }
+    while (!stopped) {
+        fd_set readfds;
+        struct timeval timeout;
+        int fd = fileno(stream);
+        int ready;
+        DmsMode mode;
+
+        if (fd < 0) {
+            break;
+        }
+        FD_ZERO(&readfds);
+        FD_SET(fd, &readfds);
+        timeout.tv_sec = 5;
+        timeout.tv_usec = 0;
+        ready = select(fd + 1, &readfds, NULL, NULL, &timeout);
+        if (ready < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            break;
+        }
+        if (ready == 0) {
+            sync_libreoffice_icons(false, false);
+            continue;
+        }
+        if (!fgets(line, sizeof(line), stream)) {
+            break;
+        }
+        mode = dms_parse_color_scheme(line);
+        if (mode != DMS_MODE_NONE && mode != current) {
+            current = mode;
+            sync_libreoffice_icons(false, false);
+        }
+    }
+    monitor_stop(pid, stream);
+}
+
 static int workspace_cycle(const char *direction)
 {
     const char *output_cmd[] = {"niri", "msg", "--json", "focused-output", NULL};
@@ -800,6 +1006,7 @@ static void usage(FILE *stream)
 {
     fputs("usage: dms-companion workspace next|prev\n"
           "       dms-companion flatpak-icons apply|daemon\n"
+          "       dms-companion libreoffice-icons apply|daemon\n"
           "       dms-companion bluetooth apply-saved|toggle|daemon|root-fix\n",
           stream);
 }
@@ -830,6 +1037,15 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[2], "daemon") == 0) {
             watch_flatpak_icons();
+            return 0;
+        }
+    }
+    if (strcmp(argv[1], "libreoffice-icons") == 0) {
+        if (strcmp(argv[2], "apply") == 0) {
+            return sync_libreoffice_icons(true, true) ? 0 : 1;
+        }
+        if (strcmp(argv[2], "daemon") == 0) {
+            watch_libreoffice_icons();
             return 0;
         }
     }
