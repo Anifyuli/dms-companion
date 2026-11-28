@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri and Flatpak
 
 License:        MIT
@@ -35,8 +35,6 @@ two systemd user daemons.
 
 %install
 %make_install PREFIX=%{_prefix}
-install -Dm644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
-install -Dm644 README.md %{buildroot}%{_datadir}/doc/%{name}/README.md
 
 %check
 %{__make} test
@@ -52,11 +50,15 @@ install -Dm644 README.md %{buildroot}%{_datadir}/doc/%{name}/README.md
 
 %files
 %license %{_datadir}/licenses/%{name}/LICENSE
-%doc %{_datadir}/doc/%{name}/README.md
 %{_bindir}/dms-companion
 %{_userunitdir}/dms-companion-icons.service
 %{_userunitdir}/dms-companion-bluetooth.service
+%{_mandir}/man1/dms-companion.1*
+%{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-2
+- Add man page and English/Indonesian documentation
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-1
 - Initial C packaging

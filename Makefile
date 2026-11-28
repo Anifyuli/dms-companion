@@ -33,6 +33,16 @@ install: $(BIN)
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-icons.service
 	install -Dm644 systemd/dms-companion-bluetooth.service \
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-bluetooth.service
+	install -Dm644 man/dms-companion.1 \
+		$(DESTDIR)$(PREFIX)/share/man/man1/dms-companion.1
+	install -Dm644 README.md \
+		$(DESTDIR)$(PREFIX)/share/doc/dms-companion/README.md
+	install -Dm644 docs/en/USAGE.md \
+		$(DESTDIR)$(PREFIX)/share/doc/dms-companion/en/USAGE.md
+	install -Dm644 docs/id/PANDUAN.md \
+		$(DESTDIR)$(PREFIX)/share/doc/dms-companion/id/PANDUAN.md
+	install -Dm644 LICENSE \
+		$(DESTDIR)$(PREFIX)/share/licenses/dms-companion/LICENSE
 
 dist:
 	git archive --prefix=dms-companion-$(VERSION)/ -o dms-companion-$(VERSION).tar.gz HEAD

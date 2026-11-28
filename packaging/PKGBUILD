@@ -1,6 +1,6 @@
 pkgname=dms-companion
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='C CLI and user daemons that fill gaps between DMS, Niri and Flatpak'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Anifyuli/dms-companion'
@@ -29,5 +29,4 @@ check() {
 package() {
   cd "$pkgname-$pkgver"
   make DESTDIR="$pkgdir" PREFIX=/usr install
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
