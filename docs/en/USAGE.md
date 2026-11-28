@@ -16,6 +16,7 @@ For the project overview, packaging commands, and safety notes, see the
 | Focus previous workspace with wrap-around | `dms-companion workspace prev` |
 | Force icon-theme sync now | `dms-companion flatpak-icons apply` |
 | Run the icon watcher in the foreground | `dms-companion flatpak-icons daemon` |
+| Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` |
 | Toggle Bluetooth power and save it | `dms-companion bluetooth toggle` |
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
 | Apply the one-time Bluetooth boot fix | `dms-companion bluetooth root-fix` |
@@ -36,7 +37,23 @@ Mod+WheelScrollUp   cooldown-ms=150 { spawn "dms-companion" "workspace" "prev"; 
 
 Reload Niri after editing the config.
 
-## Daemons
+## System unit and user daemons
+
+`dms-companion-bluetooth-early.service` is a root oneshot ordered after
+`bluetooth.service` and before `greetd.service`/`display-manager.service`. It
+runs `dms-companion bluetooth apply-saved`, so the newest saved power value is
+applied before the greeter appears. RPM enables it through a preset; on Arch:
+
+```sh
+sudo systemctl enable dms-companion-bluetooth-early.service
+```
+
+Check it with:
+
+```sh
+systemctl status dms-companion-bluetooth-early.service
+journalctl -u dms-companion-bluetooth-early.service
+```
 
 Enable both user units after installation:
 
@@ -76,10 +93,15 @@ New Flatpak apps do not inherit the cached result. Run
 
 ## How Bluetooth persistence works
 
-The Bluetooth daemon waits for `hci0`, reads
-`$XDG_STATE_HOME/bluetooth/power`, and replays `true` or `false`. It then
-watches BlueZ `Powered` changes and writes them back, so toggles from the DMS
-control center, Blueman, or `bluetoothctl` survive the next login.
+Before the greeter, the root unit calls `apply-saved`. It picks the newest
+regular `/home/*/.local/state/bluetooth/power`, waits up to 15 seconds for
+`hci0`, and applies `true` or `false` through BlueZ. This closes the gap where
+the adapter followed the previous session's value until a user logged in.
+
+After login, the Bluetooth user daemon still reads
+`$XDG_STATE_HOME/bluetooth/power` and replays the value. It then watches BlueZ
+`Powered` changes and writes them back, so toggles from the DMS control center,
+Blueman, or `bluetoothctl` survive the next login.
 
 `dms-companion bluetooth toggle` flips power directly. When enabling power and
 rfkill is soft-blocked, it calls `pkexec` to unblock and clear systemd's saved
@@ -113,7 +135,8 @@ No config files are rewritten by installation or removal.
 | Workspace cycling does nothing | `niri msg --json focused-output`, `niri msg --json workspaces`, and `jq` availability |
 | Flatpak icons never change | DMS theme value not `"System Default"`; `flatpak list --app` output; daemon logs |
 | Icons change on host but not in one app | That app was installed after the last sync; run `flatpak-icons apply` |
-| Bluetooth state resets after login | Bluetooth daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
+| Bluetooth state is wrong at the greeter | Early system unit enabled; newest `/home/*/.local/state/bluetooth/power` contains `true` or `false`; check `journalctl -u dms-companion-bluetooth-early.service` |
+| Bluetooth state resets after login | Bluetooth user daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
 | `pkexec` prompt cancelled | Toggle exits with status 1; no state is written |
 | `hci0` never appears | Run `dms-companion bluetooth root-fix` once, then retry the toggle |
 

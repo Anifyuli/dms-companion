@@ -1,9 +1,14 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "core.h"
 
 #include <ctype.h>
+#include <dirent.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 void dms_parse_value(const char *text, char *out, size_t len)
 {
@@ -162,4 +167,46 @@ bool dms_should_apply(const char *cached, DmsMode mode, const char *theme, bool 
     }
     snprintf(expected, sizeof(expected), "%s:%s", dms_mode_name(mode), theme ? theme : "");
     return strcmp(cached ? cached : "", expected) != 0;
+}
+
+bool dms_find_newest_state_file(const char *root, char *out, size_t len)
+{
+    DIR *dir;
+    struct dirent *entry;
+    struct stat newest;
+    bool found = false;
+
+    if (!root || !out || len == 0) {
+        return false;
+    }
+    dir = opendir(root);
+    if (!dir) {
+        return false;
+    }
+
+    while ((entry = readdir(dir))) {
+        char path[PATH_MAX];
+        struct stat info;
+        const char *name = entry->d_name;
+
+        if (name[0] == '.') {
+            continue;
+        }
+        if (snprintf(path, sizeof(path), "%s/%s/.local/state/bluetooth/power", root, name) >=
+            (int)sizeof(path)) {
+            continue;
+        }
+        if (lstat(path, &info) != 0 || !S_ISREG(info.st_mode) || strlen(path) >= len) {
+            continue;
+        }
+        if (!found || info.st_mtim.tv_sec > newest.st_mtim.tv_sec ||
+            (info.st_mtim.tv_sec == newest.st_mtim.tv_sec &&
+             info.st_mtim.tv_nsec > newest.st_mtim.tv_nsec)) {
+            newest = info;
+            snprintf(out, len, "%s", path);
+            found = true;
+        }
+    }
+    closedir(dir);
+    return found;
 }

@@ -1,5 +1,13 @@
+#define _POSIX_C_SOURCE 200809L
+
+#include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
 
 #include "core.h"
 
@@ -89,6 +97,67 @@ static void test_should_apply(void)
     CHECK(dms_should_apply("dark:Papirus-Dark", DMS_MODE_DARK, "Papirus-Dark", true));
 }
 
+static void make_dirs(const char *path)
+{
+    char copy[PATH_MAX];
+    char *cursor;
+
+    snprintf(copy, sizeof(copy), "%s", path);
+    for (cursor = copy + 1; *cursor; cursor++) {
+        if (*cursor == '/') {
+            *cursor = '\0';
+            mkdir(copy, 0700);
+            *cursor = '/';
+        }
+    }
+    mkdir(copy, 0700);
+}
+
+static void write_state(const char *path, const char *value, time_t stamp)
+{
+    FILE *file = fopen(path, "w");
+    struct timespec times[2];
+
+    CHECK(file != NULL);
+    if (!file) {
+        return;
+    }
+    fputs(value, file);
+    fclose(file);
+    times[0].tv_sec = times[1].tv_sec = stamp;
+    times[0].tv_nsec = times[1].tv_nsec = 0;
+    utimensat(AT_FDCWD, path, times, 0);
+}
+
+static void test_newest_state_file(void)
+{
+    char root[] = "/tmp/dms-companion-core-XXXXXX";
+    char *base = mkdtemp(root);
+    char old_path[PATH_MAX];
+    char new_path[PATH_MAX];
+    char found[PATH_MAX];
+    char cleanup[PATH_MAX + 32];
+
+    CHECK(base != NULL);
+    if (!base) {
+        return;
+    }
+    snprintf(old_path, sizeof(old_path), "%s/alpha/.local/state/bluetooth", base);
+    snprintf(new_path, sizeof(new_path), "%s/beta/.local/state/bluetooth", base);
+    make_dirs(old_path);
+    make_dirs(new_path);
+    strcat(old_path, "/power");
+    strcat(new_path, "/power");
+    write_state(old_path, "true", 1000);
+    write_state(new_path, "false", 2000);
+
+    CHECK(dms_find_newest_state_file(base, found, sizeof(found)));
+    CHECK(strstr(found, "beta") != NULL);
+
+    snprintf(cleanup, sizeof(cleanup), "rm -rf '%s'", base);
+    system(cleanup);
+}
+
 int main(void)
 {
     test_parse_dms_value();
@@ -96,6 +165,7 @@ int main(void)
     test_workspaces();
     test_flatpak_apps();
     test_should_apply();
+    test_newest_state_file();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

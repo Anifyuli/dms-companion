@@ -12,13 +12,13 @@ dms-companion \- DMS companion utilities for Niri and Flatpak
 .br
 .B dms-companion
 .B bluetooth
-.I toggle|daemon|root-fix
+.I apply-saved|toggle|daemon|root-fix
 .SH DESCRIPTION
 .B dms-companion
 is a small C program that supplies missing glue around a Niri + DMS desktop.
 It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
-into Flatpak applications, and remembers BlueZ adapter power state across
-logins.
+into Flatpak applications, and remembers BlueZ adapter power state before the
+greeter and across logins.
 .PP
 The program delegates protocol work to existing tools:
 .BR gdbus (1),
@@ -56,6 +56,18 @@ Identical
 .B mode:theme
 pairs are cached in the state file.
 .TP
+.B bluetooth apply-saved
+Find the newest regular
+.I /home/*/.local/state/bluetooth/power
+file, wait up to 15 seconds for
+.BR hci0 ,
+and apply its
+.B true
+or
+.B false
+value through BlueZ. Intended for the root system unit that runs before the
+greeter.
+.TP
 .B bluetooth toggle
 Read adapter power from BlueZ, or from the saved state when no adapter exists,
 flip it, unblock rfkill if needed, wait up to 15 seconds for
@@ -83,7 +95,18 @@ in
 .BR /etc/bluetooth/main.conf ,
 restart Bluetooth, unblock rfkill, and clear saved rfkill blocks.
 Run once only when the adapter is re-blocked after reboot.
-.SH systemd USER UNITS
+.SH systemd UNITS
+.TP
+.B dms-companion-bluetooth-early.service
+System oneshot that runs as root after
+.B bluetooth.service
+and before
+.B greetd.service
+and
+.BR display-manager.service .
+It executes
+.B dms-companion bluetooth apply-saved
+so the saved power state is active before the greeter appears.
 .TP
 .B dms-companion-icons.service
 Runs
@@ -97,7 +120,15 @@ Runs
 with
 .B Restart=on-failure .
 .PP
-Enable with:
+RPM enables the system unit through a preset. On Arch, enable it with:
+.PP
+.nf
+.RS
+sudo systemctl enable dms-companion-bluetooth-early.service
+.RE
+.fi
+.PP
+Enable user units with:
 .PP
 .nf
 .RS
@@ -122,7 +153,10 @@ or
 Defaults to
 .IR ~/.local/state/bluetooth/power .
 .PP
-Both paths match the legacy scripts, so migrating does not reset state.
+Both paths match the legacy scripts, so migrating does not reset state. The
+pre-greeter unit reads the newest regular
+.I /home/*/.local/state/bluetooth/power
+file directly.
 .SH ENVIRONMENT
 .TP
 .B XDG_STATE_HOME
@@ -135,8 +169,8 @@ is used.
 Command completed. Daemon exit is also treated as clean termination.
 .TP
 .B 1
-A required external command failed, no adapter appeared, or root authorization
-was denied.
+A required external command failed, no saved state was found, no adapter
+appeared, or root authorization was denied.
 .TP
 .B 2
 Usage error.
@@ -171,6 +205,12 @@ dms-companion bluetooth daemon
 .TP
 .I /usr/bin/dms-companion
 Installed executable.
+.TP
+.I /usr/lib/systemd/system/dms-companion-bluetooth-early.service
+Pre-greeter Bluetooth restore unit.
+.TP
+.I /usr/lib/systemd/system-preset/50-dms-companion.preset
+Preset that enables the system unit on RPM installations.
 .TP
 .I /usr/lib/systemd/user/dms-companion-icons.service
 Icon synchronization user unit.

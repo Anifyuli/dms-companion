@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri and Flatpak
 
 License:        MIT
@@ -27,7 +27,8 @@ ExclusiveArch:  x86_64 aarch64
 A small C program that adds the missing glue around DMS on Niri:
 wrap-around workspace cycling, Flatpak icon theme sync on light/dark
 switches, and Bluetooth power state persistence. Ships as one CLI plus
-two systemd user daemons.
+two systemd user daemons and one system unit that restores Bluetooth power
+before the greeter starts.
 
 %prep
 %autosetup -n %{name}-%{version}
@@ -43,22 +44,30 @@ two systemd user daemons.
 
 %post
 %systemd_user_post dms-companion-icons.service dms-companion-bluetooth.service
+%systemd_post dms-companion-bluetooth-early.service
 
 %preun
 %systemd_user_preun dms-companion-icons.service dms-companion-bluetooth.service
+%systemd_preun dms-companion-bluetooth-early.service
 
 %postun
 %systemd_user_postun_with_restart dms-companion-icons.service dms-companion-bluetooth.service
+%systemd_postun dms-companion-bluetooth-early.service
 
 %files
 %license %{_datadir}/licenses/%{name}/LICENSE
 %{_bindir}/dms-companion
 %{_userunitdir}/dms-companion-icons.service
 %{_userunitdir}/dms-companion-bluetooth.service
+%{_unitdir}/dms-companion-bluetooth-early.service
+%{_presetdir}/50-dms-companion.preset
 %{_mandir}/man1/dms-companion.1*
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-4
+- Apply newest saved Bluetooth power before the greeter starts
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-3
 - Flush daemon stdout to the journal
 - Declare x86_64 and aarch64 build architectures

@@ -4,9 +4,9 @@
 desktop: wrap-around workspace cycling, Flatpak icon-theme synchronization on
 light/dark switches, and Bluetooth adapter power-state persistence.
 
-It ships as one executable and two optional systemd user daemons. Existing
-state files are reused, so switching from the old scripts does not reset your
-theme or Bluetooth state.
+It ships as one executable, two optional systemd user daemons, and one systemd
+system oneshot. Existing state files are reused, so switching from the old
+scripts does not reset your theme or Bluetooth state.
 
 ## Why it exists
 
@@ -16,7 +16,7 @@ DMS already drives most desktop settings, but three behaviors needed glue:
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
   from DMS never reach them.
 - BlueZ auto-enables the adapter at boot, but the user's last on/off choice is
-  lost unless it is saved and replayed after login.
+  lost unless it is saved and replayed before the greeter starts.
 
 ## Features
 
@@ -25,6 +25,7 @@ DMS already drives most desktop settings, but three behaviors needed glue:
 | Cycle workspaces on the focused output, with wrap-around | `dms-companion workspace next\|prev` | no |
 | Apply one icon theme inside every installed Flatpak app | `dms-companion flatpak-icons apply` | no |
 | Mirror DMS light/dark icon themes into Flatpak apps | `dms-companion flatpak-icons daemon` | `dms-companion-icons.service` |
+| Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` | `dms-companion-bluetooth-early.service` |
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
 | One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
@@ -66,7 +67,7 @@ make DESTDIR=/tmp/dms-companion-root install
 ```text
 dms-companion workspace next|prev
 dms-companion flatpak-icons apply|daemon
-dms-companion bluetooth toggle|daemon|root-fix
+dms-companion bluetooth apply-saved|toggle|daemon|root-fix
 ```
 
 ### `workspace next|prev`
@@ -96,6 +97,12 @@ for `org.gnome.desktop.interface color-scheme` changes. On a real mode change
 it re-reads DMS and applies the new theme. Identical `mode:theme` pairs are
 cached, so repeated signals do not loop.
 
+### `bluetooth apply-saved`
+
+Finds the newest `/home/*/.local/state/bluetooth/power`, waits up to 15 seconds
+for `hci0`, and applies its `true` or `false` value through BlueZ. This command
+is meant for the root system unit and runs before the greeter, not after login.
+
 ### `bluetooth toggle`
 
 Reads current adapter power (or the saved state when `hci0` is absent), flips
@@ -114,7 +121,17 @@ One-time root setup. It masks `systemd-rfkill.socket` and
 `/etc/bluetooth/main.conf`, restarts Bluetooth, and clears saved rfkill
 blocks. Run it once; it prompts through `pkexec`.
 
-## systemd user daemons
+## systemd units
+
+The system oneshot runs as root before `greetd.service` and
+`display-manager.service`, after `bluetooth.service`. RPM preset scriptlets
+enable it automatically. On Arch, enable it manually:
+
+```sh
+sudo systemctl enable dms-companion-bluetooth-early.service
+```
+
+User daemons start after login:
 
 ```sh
 systemctl --user daemon-reload
@@ -124,7 +141,7 @@ systemctl --user enable --now dms-companion-bluetooth.service
 
 `dms-companion-icons.service` restarts always; `dms-companion-bluetooth.service`
 restarts on failure. Package scriptlets enable user-unit installation/removal
-on RPM systems. Arch users enable units manually after install.
+on RPM systems. Arch users enable user units manually after install.
 
 ## Migration from the legacy scripts
 
@@ -155,9 +172,10 @@ scripts. Rollback is a bind-path change plus re-enabling the old units.
 | `$XDG_STATE_HOME/dms-flatpak-icons` or `~/.local/state/dms-flatpak-icons` | last applied `mode:theme` pair |
 | `$XDG_STATE_HOME/bluetooth/power` or `~/.local/state/bluetooth/power` | `true` or `false` |
 
-Paths match the legacy scripts, so existing state is preserved. Use
-`dms-companion flatpak-icons apply` after installing a new Flatpak app even if
-the cache is unchanged.
+Paths match the legacy scripts, so existing state is preserved. The pre-greeter
+unit reads the newest regular `power` file directly under `/home/*/.local/state`,
+so the last actively used account wins. Use `dms-companion flatpak-icons apply`
+after installing a new Flatpak app even if the cache is unchanged.
 
 ## Packaging
 
@@ -168,7 +186,7 @@ make dist
 cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-3.fc*.$(uname -m).rpm
+sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-4.fc*.$(uname -m).rpm
 ```
 
 The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the

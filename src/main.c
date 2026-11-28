@@ -573,7 +573,7 @@ static bool bt_powered(const char *adapter, char *out, size_t len)
     return found;
 }
 
-static void bt_set_powered(const char *adapter, const char *value)
+static int bt_set_powered(const char *adapter, const char *value)
 {
     const char *argv[] = {"gdbus", "call", "--system", "--dest", "org.bluez",
                           "--object-path", adapter, "--method",
@@ -582,7 +582,7 @@ static void bt_set_powered(const char *adapter, const char *value)
     char argument[32];
     snprintf(argument, sizeof(argument), "<%s>", value);
     argv[11] = argument;
-    run_command(argv, NULL, NULL);
+    return run_command(argv, NULL, NULL);
 }
 
 static int pkexec_script(const char *script)
@@ -594,6 +594,50 @@ static int pkexec_script(const char *script)
 static int bluetooth_root_fix(void)
 {
     return pkexec_script(ROOT_FIX_SCRIPT) ? 0 : 1;
+}
+
+static int bluetooth_apply_saved(void)
+{
+    char path[PATH_MAX] = "";
+    char adapter[64] = "";
+    char raw[32] = "";
+    char value[8] = "";
+    FILE *file;
+    bool has_adapter = false;
+
+    if (!dms_find_newest_state_file("/home", path, sizeof(path))) {
+        fputs("dms-companion: no saved Bluetooth state found in /home\n", stderr);
+        return 1;
+    }
+    file = fopen(path, "r");
+    if (file) {
+        if (fgets(raw, sizeof(raw), file)) {
+            dms_parse_value(raw, value, sizeof(value));
+        }
+        fclose(file);
+    }
+    if (strcmp(value, "true") != 0 && strcmp(value, "false") != 0) {
+        fprintf(stderr, "dms-companion: invalid Bluetooth state in %s\n", path);
+        return 1;
+    }
+
+    for (int i = 0; i < 15 && !stopped; i++) {
+        has_adapter = bt_adapter(adapter, sizeof(adapter));
+        if (has_adapter) {
+            break;
+        }
+        sleep(1);
+    }
+    if (!has_adapter) {
+        fputs("dms-companion: Bluetooth adapter did not appear\n", stderr);
+        return 1;
+    }
+    if (bt_set_powered(adapter, value) != 0) {
+        fputs("dms-companion: cannot apply saved Bluetooth state\n", stderr);
+        return 1;
+    }
+    printf("applied saved Bluetooth power=%s\n", value);
+    return 0;
 }
 
 static int bluetooth_toggle(void)
@@ -697,7 +741,7 @@ static void usage(FILE *stream)
 {
     fputs("usage: dms-companion workspace next|prev\n"
           "       dms-companion flatpak-icons apply|daemon\n"
-          "       dms-companion bluetooth toggle|daemon|root-fix\n",
+          "       dms-companion bluetooth apply-saved|toggle|daemon|root-fix\n",
           stream);
 }
 
@@ -731,6 +775,9 @@ int main(int argc, char **argv)
         }
     }
     if (strcmp(argv[1], "bluetooth") == 0) {
+        if (strcmp(argv[2], "apply-saved") == 0) {
+            return bluetooth_apply_saved();
+        }
         if (strcmp(argv[2], "toggle") == 0) {
             return bluetooth_toggle();
         }

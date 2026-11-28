@@ -33,6 +33,10 @@ install: $(BIN)
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-icons.service
 	install -Dm644 systemd/dms-companion-bluetooth.service \
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-bluetooth.service
+	install -Dm644 systemd/dms-companion-bluetooth-early.service \
+		$(DESTDIR)$(PREFIX)/lib/systemd/system/dms-companion-bluetooth-early.service
+	install -Dm644 systemd/system-preset/50-dms-companion.preset \
+		$(DESTDIR)$(PREFIX)/lib/systemd/system-preset/50-dms-companion.preset
 	install -Dm644 man/dms-companion.1 \
 		$(DESTDIR)$(PREFIX)/share/man/man1/dms-companion.1
 	install -Dm644 README.md \

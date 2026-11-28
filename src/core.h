@@ -27,5 +27,6 @@ bool dms_workspace_target(const Workspace *list, size_t count, const char *direc
 
 char *dms_next_app(char **cursor);
 bool dms_should_apply(const char *cached, DmsMode mode, const char *theme, bool force);
+bool dms_find_newest_state_file(const char *root, char *out, size_t len);
 
 #endif

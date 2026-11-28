@@ -15,6 +15,7 @@ Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
 | Fokus workspace sebelumnya dengan wrap-around | `dms-companion workspace prev` |
 | Paksa sinkron ikon sekarang | `dms-companion flatpak-icons apply` |
 | Jalankan pengawas ikon di foreground | `dms-companion flatpak-icons daemon` |
+| Terapkan state Bluetooth terbaru sebelum greeter | `dms-companion bluetooth apply-saved` |
 | Toggle daya Bluetooth dan simpan hasilnya | `dms-companion bluetooth toggle` |
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
 | Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
@@ -35,7 +36,24 @@ Mod+WheelScrollUp   cooldown-ms=150 { spawn "dms-companion" "workspace" "prev"; 
 
 Reload Niri setelah mengubah config.
 
-## Daemon
+## Unit sistem dan daemon user
+
+`dms-companion-bluetooth-early.service` adalah oneshot root yang dijalankan
+setelah `bluetooth.service` dan sebelum `greetd.service` /
+`display-manager.service`. Unit ini memanggil
+`dms-companion bluetooth apply-saved`, sehingga nilai daya terbaru diterapkan
+sebelum greeter muncul. RPM mengaktifkannya lewat preset; di Arch:
+
+```sh
+sudo systemctl enable dms-companion-bluetooth-early.service
+```
+
+Cek status dan log:
+
+```sh
+systemctl status dms-companion-bluetooth-early.service
+journalctl -u dms-companion-bluetooth-early.service
+```
 
 Aktifkan kedua unit user setelah instalasi:
 
@@ -77,11 +95,17 @@ Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
 
 ## Cara kerja persisten Bluetooth
 
-Daemon Bluetooth menunggu `hci0`, membaca
-`$XDG_STATE_HOME/bluetooth/power`, lalu menerapkan `true` atau `false`.
-Selanjutnya daemon memantau perubahan `Powered` di BlueZ dan menulisnya
-kembali, sehingga toggle dari control center DMS, Blueman, atau `bluetoothctl`
-tetap tersimpan saat login berikutnya.
+Sebelum greeter, unit root memanggil `apply-saved`. Perintah ini memilih file
+`/home/*/.local/state/bluetooth/power` terbaru yang berupa file biasa, menunggu
+`hci0` maksimal 15 detik, lalu menerapkan `true` atau `false` lewat BlueZ. Ini
+menutup celah ketika adapter masih mengikuti nilai sesi sebelumnya sampai user
+login.
+
+Setelah login, daemon Bluetooth user tetap membaca
+`$XDG_STATE_HOME/bluetooth/power` dan menerapkan nilainya. Selanjutnya daemon
+memantau perubahan `Powered` di BlueZ dan menulisnya kembali, sehingga toggle
+dari control center DMS, Blueman, atau `bluetoothctl` tetap tersimpan saat login
+berikutnya.
 
 `dms-companion bluetooth toggle` membalik daya secara langsung. Saat mengaktifkan
 dan rfkill sedang soft-blocked, perintah memanggil `pkexec` untuk membuka blokir
@@ -116,7 +140,8 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Workspace tidak berpindah | `niri msg --json focused-output`, `niri msg --json workspaces`, dan ketersediaan `jq` |
 | Ikon Flatpak tidak berubah | Theme DMS bukan `"System Default"`; hasil `flatpak list --app`; log daemon |
 | Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
-| Daya Bluetooth reset setelah login | Daemon Bluetooth aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
+| Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |
+| Daya Bluetooth reset setelah login | Daemon Bluetooth user aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
 | Prompt `pkexec` dibatalkan | Toggle keluar status 1; state tidak ditulis |
 | `hci0` tidak pernah muncul | Jalankan `dms-companion bluetooth root-fix` sekali, lalu ulangi toggle |
 
