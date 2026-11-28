@@ -48,12 +48,14 @@ Optional integrations:
 
 ## Quick start
 
+Commands use `$` for a normal-user shell; root actions go through `sudo`.
+
 ### Fedora / EPEL 10 (Copr)
 
 ```sh
-sudo dnf install 'dnf-command(copr)'
-sudo dnf copr enable anifyuliansyah/dms-companion
-sudo dnf install dms-companion
+$ sudo dnf install 'dnf-command(copr)'
+$ sudo dnf copr enable anifyuliansyah/dms-companion
+$ sudo dnf install dms-companion
 ```
 
 On EPEL 10, install `epel-release` first. Copr publishes `x86_64` and
@@ -62,17 +64,17 @@ On EPEL 10, install `epel-release` first. Copr publishes `x86_64` and
 ### Build from source
 
 ```sh
-git clone https://github.com/Anifyuli/dms-companion.git
-cd dms-companion
-make
-make test
-./build/dms-companion --help
+$ git clone https://github.com/Anifyuli/dms-companion.git
+$ cd dms-companion
+$ make
+$ make test
+$ ./build/dms-companion --help
 ```
 
 Install into a staging root:
 
 ```sh
-make DESTDIR=/tmp/dms-companion-root install
+$ make DESTDIR=/tmp/dms-companion-root install
 ```
 
 ### Desktop setup
@@ -152,15 +154,15 @@ The system oneshot runs as root before `greetd.service` and
 enable it automatically. On Arch, enable it manually:
 
 ```sh
-sudo systemctl enable dms-companion-bluetooth-early.service
+$ sudo systemctl enable dms-companion-bluetooth-early.service
 ```
 
 User daemons start after login:
 
 ```sh
-systemctl --user daemon-reload
-systemctl --user enable --now dms-companion-icons.service
-systemctl --user enable --now dms-companion-bluetooth.service
+$ systemctl --user daemon-reload
+$ systemctl --user enable --now dms-companion-icons.service
+$ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
 `dms-companion-icons.service` restarts always; `dms-companion-bluetooth.service`
@@ -183,7 +185,7 @@ Replace the absolute paths in Niri binds and drop-in units:
 Then disable the old services:
 
 ```sh
-systemctl --user disable --now dms-flatpak-icons.service bluetooth-state.service
+$ systemctl --user disable --now dms-flatpak-icons.service bluetooth-state.service
 ```
 
 Installation does not edit your Niri or DMS config and does not delete the old
@@ -206,11 +208,11 @@ after installing a new Flatpak app even if the cache is unchanged.
 ### Fedora / RPM
 
 ```sh
-make dist
-cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
-cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
-rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-7.fc*.$(uname -m).rpm
+$ make dist
+$ cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
+$ cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
+$ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
+$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-7.fc*.$(uname -m).rpm
 ```
 
 The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the
@@ -221,11 +223,15 @@ Copr project. This workspace does not cross-compile aarch64 packages locally.
 ### Arch Linux
 
 ```sh
-make dist
-# Put dms-companion-0.1.0.tar.gz next to packaging/PKGBUILD.
-sha256sum dms-companion-0.1.0.tar.gz   # fill sha256sums in the PKGBUILD
-cp packaging/PKGBUILD .
-makepkg -si
+$ make dist
+```
+
+Put `dms-companion-0.1.0.tar.gz` next to `packaging/PKGBUILD`, then:
+
+```sh
+$ sha256sum dms-companion-0.1.0.tar.gz   # fill sha256sums in the PKGBUILD
+$ cp packaging/PKGBUILD .
+$ makepkg -si
 ```
 
 `sha256sums` is intentionally `SKIP` for local tarball builds. Set the real
@@ -240,7 +246,7 @@ hash before publishing to the AUR.
 Render the man page without installing:
 
 ```sh
-man ./man/dms-companion.1
+$ man ./man/dms-companion.1
 ```
 
 ## Design notes

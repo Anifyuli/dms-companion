@@ -8,12 +8,14 @@ persistence.
 For the project overview, packaging commands, and safety notes, see the
 [README](../../README.md). This guide focuses on day-to-day operation.
 
+Commands use `$` for a normal-user shell; root actions go through `sudo`.
+
 ## Install from Copr
 
 ```sh
-sudo dnf install 'dnf-command(copr)'
-sudo dnf copr enable anifyuliansyah/dms-companion
-sudo dnf install dms-companion
+$ sudo dnf install 'dnf-command(copr)'
+$ sudo dnf copr enable anifyuliansyah/dms-companion
+$ sudo dnf install dms-companion
 ```
 
 On EPEL 10, install `epel-release` first. The project publishes `x86_64` and
@@ -59,31 +61,31 @@ runs `dms-companion bluetooth apply-saved`, so the newest saved power value is
 applied before the greeter appears. RPM enables it through a preset; on Arch:
 
 ```sh
-sudo systemctl enable dms-companion-bluetooth-early.service
+$ sudo systemctl enable dms-companion-bluetooth-early.service
 ```
 
 Check it with:
 
 ```sh
-systemctl status dms-companion-bluetooth-early.service
-journalctl -u dms-companion-bluetooth-early.service
+$ systemctl status dms-companion-bluetooth-early.service
+$ journalctl -u dms-companion-bluetooth-early.service
 ```
 
 Enable both user units after installation:
 
 ```sh
-systemctl --user daemon-reload
-systemctl --user enable --now dms-companion-icons.service
-systemctl --user enable --now dms-companion-bluetooth.service
+$ systemctl --user daemon-reload
+$ systemctl --user enable --now dms-companion-icons.service
+$ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
 Check status and logs:
 
 ```sh
-systemctl --user status dms-companion-icons.service
-systemctl --user status dms-companion-bluetooth.service
-journalctl --user -u dms-companion-icons.service -f
-journalctl --user -u dms-companion-bluetooth.service -f
+$ systemctl --user status dms-companion-icons.service
+$ systemctl --user status dms-companion-bluetooth.service
+$ journalctl --user -u dms-companion-icons.service -f
+$ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
 `dms-companion-icons.service` restarts always. `dms-companion-bluetooth.service`
@@ -158,8 +160,8 @@ No config files are rewritten by installation or removal.
 ## Build and test
 
 ```sh
-make
-make test
+$ make
+$ make test
 ```
 
 The test suite contains C unit tests for decision logic and shell smoke tests

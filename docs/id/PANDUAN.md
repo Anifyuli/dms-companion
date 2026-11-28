@@ -7,12 +7,14 @@ workspace wrap-around, sinkronisasi ikon Flatpak, dan persisten daya Bluetooth.
 Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
 [README](../../README.md). Dokumen ini fokus pada pemakaian sehari-hari.
 
+Perintah memakai `$` untuk shell user biasa; aksi root lewat `sudo`.
+
 ## Instalasi dari Copr
 
 ```sh
-sudo dnf install 'dnf-command(copr)'
-sudo dnf copr enable anifyuliansyah/dms-companion
-sudo dnf install dms-companion
+$ sudo dnf install 'dnf-command(copr)'
+$ sudo dnf copr enable anifyuliansyah/dms-companion
+$ sudo dnf install dms-companion
 ```
 
 Di EPEL 10, pasang `epel-release` terlebih dahulu. Proyek menerbitkan paket
@@ -60,31 +62,31 @@ setelah `bluetooth.service` dan sebelum `greetd.service` /
 sebelum greeter muncul. RPM mengaktifkannya lewat preset; di Arch:
 
 ```sh
-sudo systemctl enable dms-companion-bluetooth-early.service
+$ sudo systemctl enable dms-companion-bluetooth-early.service
 ```
 
 Cek status dan log:
 
 ```sh
-systemctl status dms-companion-bluetooth-early.service
-journalctl -u dms-companion-bluetooth-early.service
+$ systemctl status dms-companion-bluetooth-early.service
+$ journalctl -u dms-companion-bluetooth-early.service
 ```
 
 Aktifkan kedua unit user setelah instalasi:
 
 ```sh
-systemctl --user daemon-reload
-systemctl --user enable --now dms-companion-icons.service
-systemctl --user enable --now dms-companion-bluetooth.service
+$ systemctl --user daemon-reload
+$ systemctl --user enable --now dms-companion-icons.service
+$ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
 Cek status dan log:
 
 ```sh
-systemctl --user status dms-companion-icons.service
-systemctl --user status dms-companion-bluetooth.service
-journalctl --user -u dms-companion-icons.service -f
-journalctl --user -u dms-companion-bluetooth.service -f
+$ systemctl --user status dms-companion-icons.service
+$ systemctl --user status dms-companion-bluetooth.service
+$ journalctl --user -u dms-companion-icons.service -f
+$ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
 `dms-companion-icons.service` selalu restart. `dms-companion-bluetooth.service`
@@ -163,8 +165,8 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 ## Build dan test
 
 ```sh
-make
-make test
+$ make
+$ make test
 ```
 
 Test terdiri dari unit test C untuk logika keputusan dan smoke test shell
