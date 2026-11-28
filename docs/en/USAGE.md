@@ -123,8 +123,9 @@ New Flatpak apps do not inherit the cached result. Run
    `COLOR_SCHEME_LIBREOFFICE_LIGHT` or `COLOR_SCHEME_LIBREOFFICE_DARK`.
    Explicit UI colors are written into the selected scheme because built-in
    schemes leave them automatic and can inherit a light GTK theme. The document
-   colors stay white and `UseOnlyWhiteDocBackground` is enabled in both modes,
-   so only the application chrome follows DMS.
+   colors stay white and `UseOnlyWhiteDocBackground` is enabled in both modes.
+   In dark mode `BaseColor` stays white so the ruler matches the paper, while
+   `AppBackground` stays dark behind the page.
 5. The companion scans `/proc` for `soffice.bin`.
 6. With LibreOffice closed, it atomically replaces `SymbolStyle`,
    `ApplicationAppearance`, `CurrentColorScheme`,
@@ -139,8 +140,7 @@ New Flatpak apps do not inherit the cached result. Run
    `$XDG_STATE_HOME/dms-libreoffice-icons`.
 9. The daemon revalidates the profile every five seconds. If LibreOffice drops
    `Light`/`Dark` values when it rewrites `registrymodifications.xcu`, they are
-   reapplied after it exits. `AppBackground` stays white in both modes, so the
-   area behind the page follows the paper rather than the dark chrome.
+   reapplied after it exits.
 
 ### Choosing the icon family
 
@@ -228,7 +228,8 @@ No config files are rewritten by installation or removal.
 | Icons change on host but not in one app | That app was installed after the last sync; run `flatpak-icons apply` |
 | LibreOffice icons or theme never change | `soffice` is installed; the icon theme for the selected family is installed; `dms-companion-libreoffice-icons.service` is enabled; check `registrymodifications.xcu` for `SymbolStyle`, `ApplicationAppearance`, and `CurrentColorScheme` |
 | LibreOffice stays light in dark mode | Check `ApplicationAppearance=2` and `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
-| Document paper or area behind it turns dark | Check `LibreOfficeTheme=1`, `UseOnlyWhiteDocBackground=true`, and `DocColor`/`AppBackground` `Light`/`Dark` values of `16777215` under `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
+| Document paper or ruler turns dark in dark mode | Check `LibreOfficeTheme=1`, `UseOnlyWhiteDocBackground=true`, and `DocColor`/`BaseColor` `Light`/`Dark` values of `16777215` under `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
+| Area behind the page turns white in dark mode | Check `AppBackground` `Light`/`Dark` value of `3289135` under `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
 | LibreOffice uses the wrong family | Check `family=` in `~/.config/dms-companion/libreoffice-icons.conf`; unknown values fall back to `papirus` |
 | LibreOffice icons or theme change after closing the app | Expected: profile edits are deferred while `soffice.bin` is running |
 | Bluetooth state is wrong at the greeter | Early system unit enabled; newest `/home/*/.local/state/bluetooth/power` contains `true` or `false`; check `journalctl -u dms-companion-bluetooth-early.service` |

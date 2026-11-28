@@ -154,8 +154,10 @@ scheme are written explicitly too, since the built-in schemes leave them
 automatic. LibreOffice 25.2 and newer read `Light` and `Dark` color properties;
 the companion writes those alongside `Color` so the same profile works with
 older releases. `LibreOfficeTheme=1` enables theme colors and
-`UseOnlyWhiteDocBackground=true` keeps the paper white in both modes, so only
-the application chrome follows DMS. If LibreOffice is running, all changes are
+`UseOnlyWhiteDocBackground=true` keeps the paper white in both modes. In dark
+mode `BaseColor` stays white so the ruler matches the paper, while
+`AppBackground` stays dark so the area behind the page follows the chrome.
+If LibreOffice is running, all changes are
 queued until every `soffice.bin` process exits, so LibreOffice cannot overwrite
 the profile on shutdown. `apply` waits up to 60 seconds for that exit; the
 daemon keeps waiting in the background.
@@ -173,9 +175,7 @@ five seconds so a queued change lands shortly after LibreOffice exits or the
 family config changes. Repeated signals for an already applied
 `mode:style:theme-v4` state are ignored, but the profile itself is revalidated:
 if LibreOffice drops `Light`/`Dark` values while rewriting
-`registrymodifications.xcu`, the daemon reapplies them after it exits. The
-`AppBackground` color stays white in both modes, so the area behind the page
-does not turn dark with the chrome.
+`registrymodifications.xcu`, the daemon reapplies them after it exits.
 
 ### LibreOffice icon family
 
