@@ -5,7 +5,7 @@ pkgdesc='C CLI and user daemons that fill gaps between DMS, Niri and Flatpak'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Anifyuli/dms-companion'
 license=('MIT')
-depends=('glib2' 'jq' 'coreutils')
+depends=('glib2' 'jq' 'coreutils' 'polkit')
 makedepends=('gcc' 'make')
 optdepends=(
   'dms: read light/dark mode and icon theme settings'

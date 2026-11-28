@@ -17,6 +17,7 @@ BuildRequires:  systemd-rpm-macros
 Requires:       coreutils
 Requires:       glib2
 Requires:       jq
+Requires:       polkit
 
 %{?systemd_ordering}
 
