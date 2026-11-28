@@ -21,9 +21,9 @@ dms-companion \- DMS companion utilities for Niri and Flatpak
 .B dms-companion
 is a small C program that supplies missing glue around a Niri + DMS desktop.
 It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
-into Flatpak applications, switches LibreOffice Papirus icon variants with the
-same mode, and remembers BlueZ adapter power state before the greeter and
-across logins.
+into Flatpak applications, switches LibreOffice icon variants from the
+configured family with the same mode, and remembers BlueZ adapter power state
+before the greeter and across logins.
 .PP
 The program delegates protocol work to existing tools:
 .BR gdbus (1),
@@ -62,13 +62,20 @@ Identical
 pairs are cached in the state file.
 .TP
 .B libreoffice-icons apply
-Read the current DMS mode and set the LibreOffice user profile
+Read the current DMS mode and the configured icon family, then set the
+LibreOffice user profile
 .B SymbolStyle
-to
-.B papirus
-for light mode or
-.B papirus_dark
-for dark mode. Native LibreOffice is supported.
+to the family style for light mode or its
+.B _dark
+variant for dark mode. Supported families are
+.BR papirus ,
+.BR colibre ,
+.BR breeze ,
+and
+.BR sifr .
+The default is
+.BR papirus .
+Native LibreOffice is supported.
 When
 .B soffice.bin
 is running, the change is queued until LibreOffice exits; this command waits
@@ -79,8 +86,8 @@ is not installed, it exits cleanly without changing state.
 .B libreoffice-icons daemon
 Apply the current style once, watch the freedesktop Settings portal for
 .B color-scheme
-changes, and check every five seconds for queued changes that can be applied
-after LibreOffice exits. Identical
+changes, and check every five seconds for queued changes and family config
+changes that can be applied after LibreOffice exits. Identical
 .B mode:style
 pairs are cached.
 .TP
@@ -171,7 +178,18 @@ systemctl --user enable --now dms-companion-libreoffice-icons.service
 systemctl --user enable --now dms-companion-bluetooth.service
 .RE
 .fi
-.SH STATE FILES
+.SH CONFIG AND STATE FILES
+.TP
+.I $XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf
+Optional LibreOffice icon family, for example
+.BR family=breeze .
+Defaults to
+.BR papirus
+when absent, empty, or unknown. When
+.B XDG_CONFIG_HOME
+is unset,
+.I ~/.config/dms-companion/libreoffice-icons.conf
+is used.
 .TP
 .I $XDG_STATE_HOME/dms-flatpak-icons
 Last applied
@@ -202,6 +220,12 @@ pre-greeter unit reads the newest regular
 .I /home/*/.local/state/bluetooth/power
 file directly.
 .SH ENVIRONMENT
+.TP
+.B XDG_CONFIG_HOME
+Base directory for the optional LibreOffice family config and the active
+LibreOffice user profile. When unset,
+.I ~/.config
+is used.
 .TP
 .B XDG_STATE_HOME
 Base directory for state files. When unset,
@@ -249,6 +273,9 @@ dms-companion bluetooth daemon
 .TP
 .I /usr/bin/dms-companion
 Installed executable.
+.TP
+.I ~/.config/dms-companion/libreoffice-icons.conf
+Optional user config for the LibreOffice icon family.
 .TP
 .I /usr/lib/systemd/system/dms-companion-bluetooth-early.service
 Pre-greeter Bluetooth restore unit.

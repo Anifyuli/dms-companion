@@ -293,6 +293,23 @@ static char *state_path(const char *name)
     return buffer_take(&path);
 }
 
+static char *config_path(const char *name)
+{
+    const char *root = getenv("XDG_CONFIG_HOME");
+    Buffer path = {0};
+
+    if (root && *root) {
+        buffer_puts(&path, root);
+    } else {
+        const char *home = getenv("HOME");
+        buffer_puts(&path, home && *home ? home : ".");
+        buffer_puts(&path, "/.config");
+    }
+    buffer_puts(&path, "/");
+    buffer_puts(&path, name);
+    return buffer_take(&path);
+}
+
 static void mkdir_p(const char *path)
 {
     char copy[PATH_MAX];
@@ -481,28 +498,18 @@ static void watch_flatpak_icons(void)
 
 static char *libreoffice_xcu_path(void)
 {
-    const char *base = getenv("XDG_CONFIG_HOME");
-    const char *prefix = "";
-    char *path;
-    int len;
+    return config_path("libreoffice/4/user/registrymodifications.xcu");
+}
 
-    if (base && *base) {
-        prefix = "";
-    } else {
-        base = getenv("HOME");
-        prefix = "/.config";
-    }
-    if (!base || !*base) {
-        return NULL;
-    }
-    len = snprintf(NULL, 0, "%s%s/libreoffice/4/user/registrymodifications.xcu", base, prefix);
-    if (len < 0) {
-        return NULL;
-    }
-    path = xmalloc((size_t)len + 1);
-    snprintf(path, (size_t)len + 1, "%s%s/libreoffice/4/user/registrymodifications.xcu", base,
-             prefix);
-    return path;
+static const char *libreoffice_configured_family(void)
+{
+    char *path = config_path("dms-companion/libreoffice-icons.conf");
+    char *text = read_state(path);
+    const char *family = dms_libreoffice_config_family(text);
+
+    free(text);
+    free(path);
+    return family;
 }
 
 static bool libreoffice_installed(void)
@@ -585,7 +592,8 @@ static bool write_libreoffice_style(DmsMode mode, const char *style)
 static bool sync_libreoffice_icons(bool force, bool wait)
 {
     DmsMode mode = current_dms_mode();
-    const char *style = dms_libreoffice_symbol_style(mode);
+    const char *family = libreoffice_configured_family();
+    const char *style = dms_libreoffice_symbol_style(mode, family);
     char expected[128];
     char *cache_path;
     char *pending_path;

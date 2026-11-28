@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak and LibreOffice
 
 License:        MIT
@@ -26,8 +26,8 @@ ExclusiveArch:  x86_64 aarch64
 %description
 A small C program that adds the missing glue around DMS on Niri:
 wrap-around workspace cycling, Flatpak icon theme sync on light/dark
-switches, LibreOffice Papirus icon sync, and Bluetooth power state
-persistence. Ships as one CLI plus three systemd user daemons and one
+switches, LibreOffice icon sync with a selectable family, and Bluetooth power
+state persistence. Ships as one CLI plus three systemd user daemons and one
 system unit that restores Bluetooth power before the greeter starts.
 
 %prep
@@ -69,6 +69,10 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-10
+- Add configurable LibreOffice icon family with Papirus default
+- Support Colibre, Breeze, and Sifr light/dark variants
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-9
 - Keep inserted SymbolStyle inside the Misc registry item
 

@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 void dms_parse_value(const char *text, char *out, size_t len)
@@ -220,13 +221,97 @@ static bool dms_safe_style(const char *style)
     return true;
 }
 
-const char *dms_libreoffice_symbol_style(DmsMode mode)
+static const char *libreoffice_families[] = {
+    "papirus",
+    "colibre",
+    "breeze",
+    "sifr",
+    NULL
+};
+
+static const char *libreoffice_dark_styles[] = {
+    "papirus_dark",
+    "colibre_dark",
+    "breeze_dark",
+    "sifr_dark",
+    NULL
+};
+
+const char *dms_libreoffice_family(const char *family)
 {
-    if (mode == DMS_MODE_LIGHT) {
-        return "papirus";
+    if (family && *family) {
+        for (size_t i = 0; libreoffice_families[i]; i++) {
+            if (strcasecmp(family, libreoffice_families[i]) == 0) {
+                return libreoffice_families[i];
+            }
+        }
     }
-    if (mode == DMS_MODE_DARK) {
-        return "papirus_dark";
+    return libreoffice_families[0];
+}
+
+const char *dms_libreoffice_config_family(const char *text)
+{
+    const char *line = text;
+
+    if (!text) {
+        return libreoffice_families[0];
+    }
+    while (*line) {
+        const char *end = strpbrk(line, "\r\n");
+        const char *cursor = line;
+        const char *key = "family";
+        size_t key_len = strlen(key);
+
+        end = end ? end : line + strlen(line);
+        while (cursor < end && isspace((unsigned char)*cursor)) {
+            cursor++;
+        }
+        if ((size_t)(end - cursor) >= key_len + 1 &&
+            strncmp(cursor, key, key_len) == 0) {
+            cursor += key_len;
+            while (cursor < end && isspace((unsigned char)*cursor)) {
+                cursor++;
+            }
+            if (cursor < end && *cursor == '=') {
+                char value[128];
+
+                cursor++;
+                while (cursor < end && isspace((unsigned char)*cursor)) {
+                    cursor++;
+                }
+                while (end > cursor && isspace((unsigned char)end[-1])) {
+                    end--;
+                }
+                if (end > cursor && *cursor != '#') {
+                    size_t len = (size_t)(end - cursor);
+                    if (len >= sizeof(value)) {
+                        len = sizeof(value) - 1;
+                    }
+                    memcpy(value, cursor, len);
+                    value[len] = '\0';
+                    return dms_libreoffice_family(value);
+                }
+            }
+        }
+        if (!strpbrk(line, "\r\n")) {
+            break;
+        }
+        line = strpbrk(line, "\r\n") + 1;
+    }
+    return libreoffice_families[0];
+}
+
+const char *dms_libreoffice_symbol_style(DmsMode mode, const char *family)
+{
+    if (mode == DMS_MODE_NONE) {
+        return "";
+    }
+    family = dms_libreoffice_family(family);
+    for (size_t i = 0; libreoffice_families[i]; i++) {
+        if (strcmp(family, libreoffice_families[i]) == 0) {
+            return mode == DMS_MODE_LIGHT ? libreoffice_families[i]
+                                          : libreoffice_dark_styles[i];
+        }
     }
     return "";
 }

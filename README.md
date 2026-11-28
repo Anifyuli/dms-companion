@@ -2,9 +2,10 @@
 
 `dms-companion` is a small C program that fills the gaps around a Niri + DMS
 desktop: wrap-around workspace cycling, Flatpak icon-theme synchronization on
-light/dark switches, and Bluetooth adapter power-state persistence.
+light/dark switches, configurable LibreOffice icon sync, and Bluetooth adapter
+power-state persistence.
 
-It ships as one executable, two optional systemd user daemons, and one systemd
+It ships as one executable, three optional systemd user daemons, and one systemd
 system oneshot. Existing state files are reused, so switching from the old
 scripts does not reset your theme or Bluetooth state.
 
@@ -16,7 +17,7 @@ DMS already drives most desktop settings, but four behaviors needed glue:
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
   from DMS never reach them.
 - LibreOffice's `Automatic` icon mode uses hardcoded light/dark pairs and does
-  not switch Papirus variants.
+  not switch the selected Papirus, Colibre, Breeze, or Sifr variants.
 - BlueZ auto-enables the adapter at boot, but the user's last on/off choice is
   lost unless it is saved and replayed before the greeter starts.
 
@@ -27,8 +28,8 @@ DMS already drives most desktop settings, but four behaviors needed glue:
 | Cycle workspaces on the focused output, with wrap-around | `dms-companion workspace next\|prev` | no |
 | Apply one icon theme inside every installed Flatpak app | `dms-companion flatpak-icons apply` | no |
 | Mirror DMS light/dark icon themes into Flatpak apps | `dms-companion flatpak-icons daemon` | `dms-companion-icons.service` |
-| Apply Papirus light/dark style in native LibreOffice | `dms-companion libreoffice-icons apply` | no |
-| Mirror DMS light/dark mode into LibreOffice Papirus icons | `dms-companion libreoffice-icons daemon` | `dms-companion-libreoffice-icons.service` |
+| Apply the selected icon family in native LibreOffice | `dms-companion libreoffice-icons apply` | no |
+| Mirror DMS light/dark mode into LibreOffice icons | `dms-companion libreoffice-icons daemon` | `dms-companion-libreoffice-icons.service` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` | `dms-companion-bluetooth-early.service` |
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
@@ -50,7 +51,8 @@ Optional integrations:
 - `flatpak` — applies the icon theme inside each app
 - `papirus-icon-theme` — theme files referenced by DMS
 - `libreoffice` — native LibreOffice icon sync
-- `libreoffice-icon-theme-papirus` — Papirus variants for LibreOffice
+- `libreoffice-icon-theme-papirus` — default icon family; install the matching
+  package for another selected family
 
 ## Quick start
 
@@ -92,6 +94,9 @@ $ make DESTDIR=/tmp/dms-companion-root install
    [systemd units](#systemd-units).
 3. Reboot once so the pre-greeter Bluetooth unit applies the saved power state.
 4. Run `dms-companion flatpak-icons apply` after installing a new Flatpak app.
+5. Optional: set the LibreOffice icon family in
+   `~/.config/dms-companion/libreoffice-icons.conf`, then run
+   `dms-companion libreoffice-icons apply`.
 
 ## Command reference
 
@@ -131,23 +136,46 @@ cached, so repeated signals do not loop.
 
 ### `libreoffice-icons apply`
 
-Reads the current DMS mode and sets LibreOffice's `SymbolStyle` to `papirus`
-for light mode or `papirus_dark` for dark mode. It edits only the
+Reads the current DMS mode and selected icon family, then sets LibreOffice's
+`SymbolStyle` to the matching variant. It edits only the
 `org.openoffice.Office.Common/Misc` property in the active user profile.
 If LibreOffice is running, the change is queued until all `soffice.bin`
 processes exit, so LibreOffice cannot overwrite it on shutdown. `apply` waits
 up to 60 seconds for that exit; the daemon continues waiting in the background.
 
-Native LibreOffice is supported. LibreOffice and the Papirus icon theme package
-are optional; when `soffice` is not found, the command exits cleanly without
-changing state.
+Native LibreOffice is supported. LibreOffice and the icon theme for the chosen
+family are optional; when `soffice` is not found, the command exits cleanly
+without changing state.
 
 ### `libreoffice-icons daemon`
 
 Applies the current style once, then watches the freedesktop Settings portal
 for `color-scheme` changes. It also checks every five seconds so a queued
-change lands shortly after LibreOffice exits. Repeated signals for an already
-applied `mode:style` pair are ignored.
+change lands shortly after LibreOffice exits or the family config changes.
+Repeated signals for an already applied `mode:style` pair are ignored.
+
+### LibreOffice icon family
+
+Set `family` in `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf`, or
+`~/.config/dms-companion/libreoffice-icons.conf` when `XDG_CONFIG_HOME` is
+unset. Values are case-insensitive:
+
+```sh
+$ mkdir -p ~/.config/dms-companion
+$ printf '%s\n' 'family=colibre' > ~/.config/dms-companion/libreoffice-icons.conf
+$ dms-companion libreoffice-icons apply
+```
+
+| Family | Light style | Dark style |
+| --- | --- | --- |
+| `papirus` (default) | `papirus` | `papirus_dark` |
+| `colibre` | `colibre` | `colibre_dark` |
+| `breeze` | `breeze` | `breeze_dark` |
+| `sifr` | `sifr` | `sifr_dark` |
+
+A missing file, empty value, or unknown value falls back to `papirus`. Install
+the matching LibreOffice icon theme package for the chosen family. The running
+daemon picks up config changes within five seconds.
 
 ### `bluetooth apply-saved`
 
@@ -234,6 +262,11 @@ unit reads the newest regular `power` file directly under `/home/*/.local/state`
 so the last actively used account wins. Use `dms-companion flatpak-icons apply`
 after installing a new Flatpak app even if the cache is unchanged.
 
+The optional LibreOffice family config lives at
+`$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` (or
+`~/.config/dms-companion/libreoffice-icons.conf`). Installation and removal do
+not create or delete it.
+
 ## Packaging
 
 ### Fedora / RPM
@@ -243,7 +276,7 @@ $ make dist
 $ cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 $ cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 $ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-9.fc*.$(uname -m).rpm
+$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-10.fc*.$(uname -m).rpm
 ```
 
 The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the

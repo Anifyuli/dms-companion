@@ -1,7 +1,7 @@
 pkgname=dms-companion
 pkgver=0.1.0
-pkgrel=9
-pkgdesc='C CLI and user daemons that fill gaps between DMS, Niri, Flatpak and LibreOffice'
+pkgrel=10
+pkgdesc='C CLI and user daemons with configurable LibreOffice icon family support'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Anifyuli/dms-companion'
 license=('MIT')
@@ -13,7 +13,7 @@ optdepends=(
   'flatpak: apply icon theme inside Flatpak apps'
   'papirus-icon-theme: default icon themes used by DMS'
   'libreoffice: native LibreOffice icon sync'
-  'libreoffice-icon-theme-papirus: Papirus icon variants for LibreOffice'
+  'libreoffice-icon-theme-papirus: default Papirus icon variants for LibreOffice'
 )
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')

@@ -1,12 +1,15 @@
 #!/bin/sh
-# Integration smoke test: LibreOffice Papirus style follows DMS light/dark mode.
+# Integration smoke test: LibreOffice icon style follows DMS mode and config.
 set -eu
 
 bin=$1
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-mkdir -p "$tmp/bin" "$tmp/home/.config/libreoffice/4/user" "$tmp/state"
+mkdir -p "$tmp/bin" "$tmp/home/.config/dms-companion" \
+    "$tmp/home/.config/libreoffice/4/user" "$tmp/state"
+config="$tmp/home/.config/dms-companion/libreoffice-icons.conf"
+: >"$config"
 printf '%s\n' dark >"$tmp/mode"
 
 cat >"$tmp/bin/dms" <<'EOF'
@@ -65,9 +68,23 @@ printf '%s\n' light >"$tmp/mode"
 "$bin" libreoffice-icons apply
 grep -q '<value>papirus</value>' "$xcu"
 
+printf '%s\n' 'family=colibre' >"$config"
+printf '%s\n' dark >"$tmp/mode"
+"$bin" libreoffice-icons apply
+grep -q '<value>colibre_dark</value>' "$xcu"
+printf '%s\n' light >"$tmp/mode"
+"$bin" libreoffice-icons apply
+grep -q '<value>colibre</value>' "$xcu"
+
+printf '%s\n' 'family=bogus' >"$config"
+printf '%s\n' dark >"$tmp/mode"
+"$bin" libreoffice-icons apply
+grep -q '<value>papirus_dark</value>' "$xcu"
+
+: >"$config"
 printf '%s\n' dark >"$tmp/mode"
 printf '%s\n' 'dark:papirus_dark' >"$tmp/state/dms-libreoffice-icons"
-sed -i 's/<value>papirus<\/value>/<value>colibre<\/value>/' "$xcu"
+sed -i 's/<value>papirus_dark<\/value>/<value>colibre<\/value>/' "$xcu"
 "$bin" libreoffice-icons daemon
 grep -q '<value>papirus</value>' "$xcu"
 
