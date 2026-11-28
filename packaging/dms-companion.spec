@@ -45,6 +45,9 @@ before the greeter starts.
 %post
 %systemd_user_post dms-companion-icons.service dms-companion-bluetooth.service
 %systemd_post dms-companion-bluetooth-early.service
+if [ $1 -ge 2 ] && [ -x %{_bindir}/systemctl ]; then
+    %{_bindir}/systemctl preset dms-companion-bluetooth-early.service >/dev/null 2>&1 || :
+fi
 
 %preun
 %systemd_user_preun dms-companion-icons.service dms-companion-bluetooth.service
@@ -67,6 +70,7 @@ before the greeter starts.
 %changelog
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-4
 - Apply newest saved Bluetooth power before the greeter starts
+- Enable the early unit on upgrades from previous releases
 
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-3
 - Flush daemon stdout to the journal
