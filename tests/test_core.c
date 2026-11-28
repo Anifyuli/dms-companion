@@ -215,6 +215,74 @@ static void test_libreoffice_xcu_patch(void)
     free(patched);
 }
 
+static char *strip_named_props(const char *xml, const char *name)
+{
+    char needle[128];
+    char *out;
+    const char *cursor;
+    size_t used = 0;
+
+    snprintf(needle, sizeof(needle), "<prop oor:name=\"%s\" oor:op=\"fuse\">", name);
+    out = malloc(strlen(xml) + 1);
+    if (!out) {
+        return NULL;
+    }
+    cursor = xml;
+    while (*cursor) {
+        const char *at = strstr(cursor, needle);
+        if (!at) {
+            strcpy(out + used, cursor);
+            used += strlen(cursor);
+            break;
+        }
+        memcpy(out + used, cursor, (size_t)(at - cursor));
+        used += (size_t)(at - cursor);
+        const char *end = strstr(at, "</prop>");
+        cursor = end ? end + strlen("</prop>") : at + strlen(needle);
+    }
+    out[used] = '\0';
+    return out;
+}
+
+static void test_libreoffice_profile_current(void)
+{
+    const char *base =
+        "<?xml version=\"1.0\"?>\n"
+        "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\">\n"
+        "</oor:items>\n";
+    char *styled;
+    char *full;
+    char *stripped;
+
+    CHECK(!dms_libreoffice_profile_current(NULL, DMS_MODE_DARK, "papirus_dark"));
+    CHECK(!dms_libreoffice_profile_current(base, DMS_MODE_DARK, "papirus_dark"));
+    styled = dms_libreoffice_patch_xcu(base, "papirus_dark");
+    CHECK(styled != NULL);
+    if (!styled) {
+        return;
+    }
+    full = dms_libreoffice_patch_xcu_appearance(styled, DMS_MODE_DARK);
+    free(styled);
+    CHECK(full != NULL);
+    if (!full) {
+        return;
+    }
+    CHECK(dms_libreoffice_profile_current(full, DMS_MODE_DARK, "papirus_dark"));
+    stripped = strip_named_props(full, "Light");
+    CHECK(stripped != NULL);
+    if (stripped) {
+        CHECK(!dms_libreoffice_profile_current(stripped, DMS_MODE_DARK, "papirus_dark"));
+        free(stripped);
+    }
+    stripped = strip_named_props(full, "Dark");
+    CHECK(stripped != NULL);
+    if (stripped) {
+        CHECK(!dms_libreoffice_profile_current(stripped, DMS_MODE_DARK, "papirus_dark"));
+        free(stripped);
+    }
+    free(full);
+}
+
 static void test_libreoffice_xcu_appearance_patch(void)
 {
     const char *base =
@@ -373,6 +441,7 @@ int main(void)
     test_libreoffice_config_family();
     test_libreoffice_xcu_patch();
     test_libreoffice_xcu_appearance_patch();
+    test_libreoffice_profile_current();
     test_newest_state_file();
 
     if (failures) {

@@ -605,6 +605,29 @@ char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode)
     return result;
 }
 
+bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style)
+{
+    char *icon_patched;
+    char *patched;
+    bool current;
+
+    if (!xml) {
+        return false;
+    }
+    icon_patched = dms_libreoffice_patch_xcu(xml, style);
+    if (!icon_patched) {
+        return false;
+    }
+    patched = dms_libreoffice_patch_xcu_appearance(icon_patched, mode);
+    free(icon_patched);
+    if (!patched) {
+        return false;
+    }
+    current = strcmp(patched, xml) == 0;
+    free(patched);
+    return current;
+}
+
 bool dms_find_newest_state_file(const char *root, char *out, size_t len)
 {
     DIR *dir;

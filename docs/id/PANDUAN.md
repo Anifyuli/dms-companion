@@ -141,6 +141,11 @@ Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
    aplikasi keluar, supaya profil tidak ditimpa saat shutdown.
 8. State `mode:style:theme-v4` yang berhasil disimpan di
    `$XDG_STATE_HOME/dms-libreoffice-icons`.
+9. Daemon memvalidasi ulang profil setiap lima detik. Jika LibreOffice membuang
+   nilai `Light`/`Dark` saat menulis ulang `registrymodifications.xcu`, nilai
+   itu dipasang lagi setelah aplikasi keluar. `AppBackground` tetap putih di
+   kedua mode, sehingga area di belakang halaman mengikuti kertas, bukan bingkai
+   gelap.
 
 ### Memilih family ikon
 
@@ -230,7 +235,7 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
 | Ikon atau tema LibreOffice tidak pernah berubah | `soffice` terpasang; paket tema ikon untuk family terpilih terpasang; `dms-companion-libreoffice-icons.service` aktif; cek `SymbolStyle`, `ApplicationAppearance`, dan `CurrentColorScheme` di `registrymodifications.xcu` |
 | LibreOffice tetap terang saat mode gelap | Cek `ApplicationAppearance=2` dan `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
-| Kertas dokumen ikut gelap | Cek `LibreOfficeTheme=1`, `UseOnlyWhiteDocBackground=true`, dan nilai `Light`/`Dark` `DocColor` sebesar `16777215` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
+| Kertas atau area di belakangnya ikut gelap | Cek `LibreOfficeTheme=1`, `UseOnlyWhiteDocBackground=true`, dan nilai `Light`/`Dark` `DocColor` serta `AppBackground` sebesar `16777215` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
 | LibreOffice memakai family salah | Cek `family=` di `~/.config/dms-companion/libreoffice-icons.conf`; nilai tidak dikenal jatuh ke `papirus` |
 | Ikon atau tema LibreOffice berubah setelah aplikasi ditutup | Memang demikian: perubahan profil ditunda saat `soffice.bin` masih berjalan |
 | Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |

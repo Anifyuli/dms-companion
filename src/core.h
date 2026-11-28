@@ -32,6 +32,7 @@ const char *dms_libreoffice_config_family(const char *text);
 const char *dms_libreoffice_symbol_style(DmsMode mode, const char *family);
 char *dms_libreoffice_patch_xcu(const char *xml, const char *style);
 char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode);
+bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style);
 bool dms_find_newest_state_file(const char *root, char *out, size_t len);
 
 #endif

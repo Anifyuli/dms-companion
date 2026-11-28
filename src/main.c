@@ -598,6 +598,22 @@ static bool write_libreoffice_style(DmsMode mode, const char *style)
     return true;
 }
 
+static bool libreoffice_profile_current(DmsMode mode, const char *style)
+{
+    char *path = libreoffice_xcu_path();
+    char *xml;
+    bool current;
+
+    if (!path) {
+        return false;
+    }
+    xml = read_state(path);
+    current = dms_libreoffice_profile_current(xml, mode, style);
+    free(xml);
+    free(path);
+    return current;
+}
+
 static bool sync_libreoffice_icons(bool force, bool wait)
 {
     DmsMode mode = current_dms_mode();
@@ -625,7 +641,8 @@ static bool sync_libreoffice_icons(bool force, bool wait)
     pending_path = state_path("dms-libreoffice-icons.pending");
     cached = read_state(cache_path);
     pending = read_state(pending_path);
-    needs = dms_should_apply(cached, mode, style_key, force) || *pending;
+    needs = dms_should_apply(cached, mode, style_key, force) || *pending ||
+            !libreoffice_profile_current(mode, style);
 
     if (needs && libreoffice_running()) {
         write_state(pending_path, expected);

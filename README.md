@@ -171,7 +171,11 @@ Applies the current icon style, appearance, and color scheme once, then watches
 the freedesktop Settings portal for `color-scheme` changes. It also checks every
 five seconds so a queued change lands shortly after LibreOffice exits or the
 family config changes. Repeated signals for an already applied
-`mode:style:theme-v4` state are ignored.
+`mode:style:theme-v4` state are ignored, but the profile itself is revalidated:
+if LibreOffice drops `Light`/`Dark` values while rewriting
+`registrymodifications.xcu`, the daemon reapplies them after it exits. The
+`AppBackground` color stays white in both modes, so the area behind the page
+does not turn dark with the chrome.
 
 ### LibreOffice icon family
 
