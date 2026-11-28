@@ -581,7 +581,7 @@ static void bt_set_powered(const char *adapter, const char *value)
                           "Powered", value, NULL};
     char argument[32];
     snprintf(argument, sizeof(argument), "<%s>", value);
-    argv[10] = argument;
+    argv[11] = argument;
     run_command(argv, NULL, NULL);
 }
 

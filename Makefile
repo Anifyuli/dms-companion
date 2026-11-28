@@ -23,6 +23,7 @@ test-core: $(BUILD)/test_core
 
 test-cli: $(BIN)
 	./tests/test_cli.sh ./$(BIN)
+	./tests/test_bluetooth_cli.sh ./$(BIN)
 
 test: test-core test-cli
 
