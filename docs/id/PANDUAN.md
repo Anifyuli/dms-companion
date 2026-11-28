@@ -131,6 +131,13 @@ Test terdiri dari unit test C untuk logika keputusan dan smoke test shell
 dengan stub `niri` dan `gdbus`. Test tidak mengubah state DMS, Flatpak, atau
 Bluetooth yang sebenarnya.
 
+## Arsitektur yang didukung
+
+Paket ditargetkan untuk `x86_64` dan `aarch64`. Spec RPM menyatakan
+`ExclusiveArch: x86_64 aarch64`, dan PKGBUILD mencantumkan keduanya. Build
+aarch64 dilakukan di chroot Copr aarch64 atau di host aarch64; sumber C bersifat
+portable, tapi workspace x86_64 ini tidak melakukan cross-compile.
+
 ## Alasan desain
 
 Binary memanggil tool desktop yang sudah ada lewat `execvp`, bukan

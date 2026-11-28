@@ -168,11 +168,13 @@ make dist
 cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-2.fc*.$(uname -m).rpm
+sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-3.fc*.$(uname -m).rpm
 ```
 
-The spec file is Copr-ready: upload the source tarball and `.spec` to a Copr
-project. This repository does not publish automatically.
+The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the
+same two architectures. For aarch64 artifacts, build in an aarch64 Copr chroot
+or on an aarch64 host; this repository does not cross-compile or publish
+automatically.
 
 ### Arch Linux
 

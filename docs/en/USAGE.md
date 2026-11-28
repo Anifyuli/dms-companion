@@ -128,6 +128,13 @@ The test suite contains C unit tests for decision logic and shell smoke tests
 with stubbed `niri` and `gdbus`. No live DMS, Flatpak, or Bluetooth state is
 modified by the tests.
 
+## Supported architectures
+
+Packages target `x86_64` and `aarch64`. The RPM spec declares
+`ExclusiveArch: x86_64 aarch64`, and the PKGBUILD lists both architectures.
+Build aarch64 packages in an aarch64 Copr chroot or on an aarch64 host; the C
+source is portable, but this x86_64 workspace does not cross-compile them.
+
 ## Design rationale
 
 The binary uses `execvp` to call well-known desktop tools instead of

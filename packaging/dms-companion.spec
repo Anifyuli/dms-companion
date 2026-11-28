@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri and Flatpak
 
 License:        MIT
@@ -18,6 +18,8 @@ Requires:       coreutils
 Requires:       glib2
 Requires:       jq
 Requires:       polkit
+
+ExclusiveArch:  x86_64 aarch64
 
 %{?systemd_ordering}
 
@@ -57,6 +59,10 @@ two systemd user daemons.
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-3
+- Flush daemon stdout to the journal
+- Declare x86_64 and aarch64 build architectures
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-2
 - Add man page and English/Indonesian documentation
 
