@@ -149,12 +149,16 @@ user profile atomically:
   `COLOR_SCHEME_LIBREOFFICE_LIGHT` or `COLOR_SCHEME_LIBREOFFICE_DARK`.
 
 Explicit light/dark values are used instead of `Automatic`, because a static
-GTK settings file can report light while DMS is dark. UI and document colors in
-the selected scheme are written explicitly too, since the built-in schemes
-leave them automatic. If LibreOffice is running,
-all changes are queued until every `soffice.bin` process exits, so LibreOffice
-cannot overwrite the profile on shutdown. `apply` waits up to 60 seconds for
-that exit; the daemon keeps waiting in the background.
+GTK settings file can report light while DMS is dark. UI colors in the selected
+scheme are written explicitly too, since the built-in schemes leave them
+automatic. LibreOffice 25.2 and newer read `Light` and `Dark` color properties;
+the companion writes those alongside `Color` so the same profile works with
+older releases. `LibreOfficeTheme=1` enables theme colors and
+`UseOnlyWhiteDocBackground=true` keeps the paper white in both modes, so only
+the application chrome follows DMS. If LibreOffice is running, all changes are
+queued until every `soffice.bin` process exits, so LibreOffice cannot overwrite
+the profile on shutdown. `apply` waits up to 60 seconds for that exit; the
+daemon keeps waiting in the background.
 
 Native LibreOffice is supported; Flatpak LibreOffice is not. LibreOffice and the
 icon theme for the chosen family are optional: when `soffice` is not found, the
@@ -167,7 +171,7 @@ Applies the current icon style, appearance, and color scheme once, then watches
 the freedesktop Settings portal for `color-scheme` changes. It also checks every
 five seconds so a queued change lands shortly after LibreOffice exits or the
 family config changes. Repeated signals for an already applied
-`mode:style:theme-v2` state are ignored.
+`mode:style:theme-v4` state are ignored.
 
 ### LibreOffice icon family
 
@@ -268,7 +272,7 @@ scripts. Rollback is a bind-path change plus re-enabling the old units.
 | Path | Contents |
 | --- | --- |
 | `$XDG_STATE_HOME/dms-flatpak-icons` or `~/.local/state/dms-flatpak-icons` | last applied `mode:theme` pair |
-| `$XDG_STATE_HOME/dms-libreoffice-icons` or `~/.local/state/dms-libreoffice-icons` | last applied `mode:style:theme-v2` state |
+| `$XDG_STATE_HOME/dms-libreoffice-icons` or `~/.local/state/dms-libreoffice-icons` | last applied `mode:style:theme-v4` state |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` or `~/.local/state/dms-libreoffice-icons.pending` | icon/theme change waiting for LibreOffice to exit |
 | `$XDG_STATE_HOME/bluetooth/power` or `~/.local/state/bluetooth/power` | `true` or `false` |
 
@@ -291,7 +295,7 @@ $ make dist
 $ cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 $ cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 $ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-13.fc*.$(uname -m).rpm
+$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-14.fc*.$(uname -m).rpm
 ```
 
 The spec declares `ExclusiveArch: x86_64 aarch64`, and the PKGBUILD uses the
@@ -347,8 +351,9 @@ command paths are covered by small shell smoke tests with stubbed `niri`,
 rfkill units. It requires root via `pkexec` and should be run once, only when
 the adapter is being re-blocked after reboot. All other commands run as the
 normal user. They write under `XDG_STATE_HOME`; `libreoffice-icons` also writes
-`SymbolStyle`, `ApplicationAppearance`, and `CurrentColorScheme` in the active
-LibreOffice user profile when LibreOffice is closed.
+`SymbolStyle`, `ApplicationAppearance`, `CurrentColorScheme`, and
+`UseOnlyWhiteDocBackground` in the active LibreOffice user profile when
+LibreOffice is closed.
 
 ## Credits
 

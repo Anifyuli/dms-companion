@@ -62,12 +62,17 @@ export DMS_TEST_SIGNALS="$tmp/signals"
 assert_appearance() {
     grep -qF "<prop oor:name=\"ApplicationAppearance\" oor:op=\"fuse\"><value>$1</value></prop>" "$xcu"
     grep -qF "<prop oor:name=\"CurrentColorScheme\" oor:op=\"fuse\"><value>$2</value></prop>" "$xcu"
+    grep -qF "<prop oor:name=\"UseOnlyWhiteDocBackground\" oor:op=\"fuse\"><value>true</value></prop>" "$xcu"
+    grep -qF "<prop oor:name=\"LibreOfficeTheme\" oor:op=\"fuse\"><value>1</value></prop>" "$xcu"
+    grep -qF "/$2/DocColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
+    grep -qF "<prop oor:name=\"Light\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
+    grep -qF "<prop oor:name=\"Dark\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
     if [ "$1" = 2 ]; then
-        grep -qF "<prop oor:name=\"UseOnlyWhiteDocBackground\" oor:op=\"fuse\"><value>false</value></prop>" "$xcu"
         grep -qF "/$2/WindowColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>3289135</value></prop>" "$xcu"
+        grep -qF "<prop oor:name=\"Dark\" oor:op=\"fuse\"><value>3289135</value></prop>" "$xcu"
     else
-        grep -qF "<prop oor:name=\"UseOnlyWhiteDocBackground\" oor:op=\"fuse\"><value>true</value></prop>" "$xcu"
         grep -qF "/$2/WindowColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
+        grep -qF "<prop oor:name=\"Light\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
     fi
 }
 
@@ -101,7 +106,7 @@ grep -q '<value>papirus_dark</value>' "$xcu"
 
 : >"$config"
 printf '%s\n' dark >"$tmp/mode"
-printf '%s\n' 'dark:papirus_dark:theme-v2' >"$tmp/state/dms-libreoffice-icons"
+printf '%s\n' 'dark:papirus_dark:theme-v4' >"$tmp/state/dms-libreoffice-icons"
 sed -i 's/<value>papirus_dark<\/value>/<value>colibre<\/value>/' "$xcu"
 "$bin" libreoffice-icons daemon
 grep -q '<value>papirus</value>' "$xcu"

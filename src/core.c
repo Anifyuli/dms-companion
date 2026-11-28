@@ -447,6 +447,44 @@ char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
     return dms_patch_xcu_prop(xml, path, prop, style);
 }
 
+static char *dms_patch_xcu_scheme_color(const char *xml, const char *scheme,
+                                        const char *color, const char *prop_name,
+                                        const char *value)
+{
+    char flat[512];
+    char normalized[640];
+    bool has_flat;
+    bool has_normalized;
+    char *result = NULL;
+
+    snprintf(flat, sizeof(flat),
+             "oor:path=\"/org.openoffice.Office.UI/ColorScheme/ColorSchemes/%s/%s\"",
+             scheme, color);
+    snprintf(normalized, sizeof(normalized),
+             "oor:path=\"/org.openoffice.Office.UI/ColorScheme/ColorSchemes/"
+             "org.openoffice.Office.UI:ColorScheme['%s']/%s\"",
+             scheme, color);
+    has_flat = strstr(xml, flat) != NULL;
+    has_normalized = strstr(xml, normalized) != NULL;
+
+    if (has_flat) {
+        result = dms_patch_xcu_prop(xml, flat, prop_name, value);
+        if (!result) {
+            return NULL;
+        }
+    }
+    if (has_normalized) {
+        char *next = dms_patch_xcu_prop(result ? result : xml, normalized,
+                                        prop_name, value);
+        free(result);
+        return next;
+    }
+    if (result) {
+        return result;
+    }
+    return dms_patch_xcu_prop(xml, flat, prop_name, value);
+}
+
 struct LibreOfficeColor {
     const char *name;
     unsigned int dark;
@@ -457,6 +495,8 @@ struct LibreOfficeColor {
  * Built-in light/dark schemes leave these colors unset, so LibreOffice falls
  * back to native GTK settings and can render a light UI while DMS is dark.
  * Explicit values make the requested mode independent of the desktop theme.
+ * Document colors stay white in both modes: only the application chrome
+ * follows the mode.
  */
 static const struct LibreOfficeColor libreoffice_colors[] = {
     { "WindowColor", 0x32302f, 0xffffff },
@@ -486,13 +526,13 @@ static const struct LibreOfficeColor libreoffice_colors[] = {
     { "InactiveColor", 0x32302f, 0xf0f0f0 },
     { "InactiveTextColor", 0x928374, 0x6c6c6c },
     { "InactiveBorderColor", 0x504945, 0xd0d0d0 },
-    { "DocColor", 0x1b1b1b, 0xffffff },
-    { "AppBackground", 0x1b1b1b, 0xffffff },
-    { "FontColor", 0xddc7a1, 0x1b1b1b },
-    { "DocBoundaries", 0x504945, 0xc0c0c0 },
-    { "TableBoundaries", 0x504945, 0xc0c0c0 },
-    { "Links", 0x83beec, 0x315069 },
-    { "LinksVisited", 0xbcbbdb, 0x5a3a78 },
+    { "DocColor", 0xffffff, 0xffffff },
+    { "AppBackground", 0xffffff, 0xffffff },
+    { "FontColor", 0x1b1b1b, 0x1b1b1b },
+    { "DocBoundaries", 0xc0c0c0, 0xc0c0c0 },
+    { "TableBoundaries", 0xc0c0c0, 0xc0c0c0 },
+    { "Links", 0x315069, 0x315069 },
+    { "LinksVisited", 0x5a3a78, 0x5a3a78 },
     { NULL, 0, 0 }
 };
 
@@ -515,7 +555,7 @@ char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode)
     appearance = mode == DMS_MODE_LIGHT ? "1" : "2";
     scheme = mode == DMS_MODE_LIGHT ? "COLOR_SCHEME_LIBREOFFICE_LIGHT"
                                     : "COLOR_SCHEME_LIBREOFFICE_DARK";
-    white_doc = mode == DMS_MODE_LIGHT ? "true" : "false";
+    white_doc = "true";
     patched = dms_patch_xcu_prop(xml, appearance_path, appearance_prop, appearance);
     if (!patched) {
         return NULL;
@@ -532,21 +572,34 @@ char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode)
     if (!result) {
         return NULL;
     }
+    patched = result;
+    result = dms_patch_xcu_prop(patched, appearance_path,
+                                 "oor:name=\"LibreOfficeTheme\"", "1");
+    free(patched);
+    if (!result) {
+        return NULL;
+    }
     for (size_t i = 0; libreoffice_colors[i].name; i++) {
-        char path[512];
         char value[16];
 
-        snprintf(path, sizeof(path),
-                 "oor:path=\"/org.openoffice.Office.UI/ColorScheme/ColorSchemes/%s/%s\"",
-                 scheme, libreoffice_colors[i].name);
         snprintf(value, sizeof(value), "%u", mode == DMS_MODE_LIGHT
                                             ? libreoffice_colors[i].light
                                             : libreoffice_colors[i].dark);
-        patched = result;
-        result = dms_patch_xcu_prop(patched, path, "oor:name=\"Color\"", value);
-        free(patched);
-        if (!result) {
-            return NULL;
+        static const char *const color_props[] = {
+            "oor:name=\"Color\"",
+            "oor:name=\"Light\"",
+            "oor:name=\"Dark\""
+        };
+
+        for (size_t p = 0; p < sizeof(color_props) / sizeof(color_props[0]); p++) {
+            patched = result;
+            result = dms_patch_xcu_scheme_color(patched, scheme,
+                                                libreoffice_colors[i].name,
+                                                color_props[p], value);
+            free(patched);
+            if (!result) {
+                return NULL;
+            }
         }
     }
     return result;

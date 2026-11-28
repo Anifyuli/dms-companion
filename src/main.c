@@ -619,7 +619,7 @@ static bool sync_libreoffice_icons(bool force, bool wait)
         puts("LibreOffice not installed; skipped");
         return false;
     }
-    snprintf(style_key, sizeof(style_key), "%s:theme-v2", style);
+    snprintf(style_key, sizeof(style_key), "%s:theme-v4", style);
     snprintf(expected, sizeof(expected), "%s:%s", dms_mode_name(mode), style_key);
     cache_path = state_path("dms-libreoffice-icons");
     pending_path = state_path("dms-libreoffice-icons.pending");

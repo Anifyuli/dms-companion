@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak and LibreOffice
 
 License:        MIT
@@ -70,6 +70,11 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-14
+- Keep LibreOffice document paper white while application chrome follows DMS mode
+- Write Light/Dark scheme colors and enable theming for LibreOffice 25.2+
+- Bump LibreOffice theme cache key to theme-v4
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-13
 - Sync LibreOffice appearance and explicit scheme colors with DMS mode
 - Fix XCU patch detection when the desired value is already present

@@ -246,19 +246,29 @@ static void test_libreoffice_xcu_appearance_patch(void)
     CHECK(strstr(dark, "<value>0</value>") == NULL);
     CHECK(strstr(dark, "</item><prop") == NULL);
     CHECK(strstr(dark, "oor:name=\"UseOnlyWhiteDocBackground\" oor:op=\"fuse\">"
-                       "<value>false</value>") != NULL);
+                       "<value>true</value>") != NULL);
+    CHECK(strstr(dark, "oor:name=\"LibreOfficeTheme\" oor:op=\"fuse\">"
+                       "<value>1</value>") != NULL);
     CHECK(strstr(dark, "/COLOR_SCHEME_LIBREOFFICE_DARK/WindowColor\"><prop "
                        "oor:name=\"Color\" oor:op=\"fuse\"><value>3289135</value>") != NULL);
     CHECK(strstr(dark, "/COLOR_SCHEME_LIBREOFFICE_DARK/DocColor\"><prop "
+                       "oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value>") != NULL);
+    CHECK(strstr(dark, "/COLOR_SCHEME_LIBREOFFICE_DARK/FontColor\"><prop "
                        "oor:name=\"Color\" oor:op=\"fuse\"><value>1776411</value>") != NULL);
+    CHECK(strstr(dark, "/COLOR_SCHEME_LIBREOFFICE_DARK/DocBoundaries\"><prop "
+                       "oor:name=\"Color\" oor:op=\"fuse\"><value>12632256</value>") != NULL);
     CHECK(count_occurrences(dark, "oor:name=\"Color\"") == 34);
+    CHECK(count_occurrences(dark, "oor:name=\"Light\"") == 34);
+    CHECK(count_occurrences(dark, "oor:name=\"Dark\"") == 34);
+    CHECK(strstr(dark, "oor:name=\"Dark\" oor:op=\"fuse\"><value>16777215</value>") != NULL);
+    CHECK(strstr(dark, "oor:name=\"Dark\" oor:op=\"fuse\"><value>1776411</value>") != NULL);
 
     light = dms_libreoffice_patch_xcu_appearance(dark, DMS_MODE_LIGHT);
     CHECK(light != NULL);
     if (light) {
         CHECK(count_occurrences(light, "oor:name=\"ApplicationAppearance\"") == 1);
         CHECK(count_occurrences(light, "oor:name=\"CurrentColorScheme\"") == 1);
-        CHECK(count_occurrences(light, "<value>1</value>") == 1);
+        CHECK(count_occurrences(light, "<value>1</value>") == 2);
         CHECK(count_occurrences(light, "COLOR_SCHEME_LIBREOFFICE_LIGHT") == 35);
         CHECK(strstr(light, "<value>2</value>") == NULL);
         CHECK(strstr(light, "</item><prop") == NULL);
@@ -269,6 +279,8 @@ static void test_libreoffice_xcu_appearance_patch(void)
         CHECK(strstr(light, "/COLOR_SCHEME_LIBREOFFICE_LIGHT/DocColor\"><prop "
                             "oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value>") != NULL);
         CHECK(count_occurrences(light, "oor:name=\"Color\"") == 68);
+        CHECK(count_occurrences(light, "oor:name=\"Light\"") == 68);
+        CHECK(count_occurrences(light, "oor:name=\"Dark\"") == 68);
         CHECK(strstr(light, "/COLOR_SCHEME_LIBREOFFICE_LIGHT/WindowColor\"><prop "
                             "oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value>") != NULL);
     }
@@ -279,6 +291,8 @@ static void test_libreoffice_xcu_appearance_patch(void)
         CHECK(count_occurrences(same, "oor:name=\"ApplicationAppearance\"") == 1);
         CHECK(count_occurrences(same, "oor:name=\"CurrentColorScheme\"") == 1);
         CHECK(count_occurrences(same, "oor:name=\"Color\"") == 34);
+        CHECK(count_occurrences(same, "oor:name=\"Light\"") == 34);
+        CHECK(count_occurrences(same, "oor:name=\"Dark\"") == 34);
         CHECK(count_occurrences(same, "oor:name=\"UseOnlyWhiteDocBackground\"") == 1);
     }
 

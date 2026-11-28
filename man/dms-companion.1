@@ -84,8 +84,9 @@ and
 The default is
 .BR papirus .
 Explicit values are used instead of Automatic because desktop detection can
-stay light while DMS is dark. UI and document colors in the selected scheme are
-written explicitly for the same reason. Native LibreOffice is supported.
+stay light while DMS is dark. UI colors in the selected scheme are written
+explicitly for the same reason. The document paper stays white in both modes;
+only the application chrome follows DMS. Native LibreOffice is supported.
 When
 .B soffice.bin
 is running, all changes are queued until LibreOffice exits; this command waits
@@ -100,7 +101,7 @@ freedesktop Settings portal for
 .B color-scheme
 changes, and check every five seconds for queued changes and family config
 changes that can be applied after LibreOffice exits. Identical
-.B mode:style:theme-v2
+.B mode:style:theme-v4
 states are cached.
 .TP
 .B bluetooth apply-saved
@@ -211,7 +212,7 @@ pair. Defaults to
 .TP
 .I $XDG_STATE_HOME/dms-libreoffice-icons
 Last applied
-.B mode:style:theme-v2
+.B mode:style:theme-v4
 state. Defaults to
 .IR ~/.local/state/dms-libreoffice-icons .
 .TP
