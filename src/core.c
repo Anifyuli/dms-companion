@@ -316,16 +316,49 @@ const char *dms_libreoffice_symbol_style(DmsMode mode, const char *family)
     return "";
 }
 
+static bool dms_libreoffice_item_prop(const char *xml, const char *path_at,
+                                      const char **start, const char **end)
+{
+    const char *item_start = dms_find_last_before(xml, path_at, "<item");
+    const char *item_end = strstr(path_at, "</item>");
+    const char *cursor;
+
+    if (!item_start || !item_end) {
+        return false;
+    }
+    item_end += strlen("</item>");
+    cursor = item_start;
+    while ((cursor = dms_find_before(cursor, item_end, "<prop")) != NULL) {
+        const char *head = strstr(cursor, ">");
+        const char *name = strstr(cursor, "oor:name=\"SymbolStyle\"");
+
+        if (head && name && name < head && name < item_end) {
+            const char *prop_end = strstr(cursor, "</prop>");
+
+            if (prop_end && prop_end < item_end) {
+                *start = cursor;
+                *end = prop_end + strlen("</prop>");
+                return true;
+            }
+        }
+        cursor += strlen("<prop");
+    }
+    return false;
+}
+
 char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
 {
     static const char *path = "oor:path=\"/org.openoffice.Office.Common/Misc\"";
     char prop[512];
     char item[768];
+    const char *limit;
     const char *path_at;
     const char *item_start;
     const char *item_end;
-    const char *cursor;
-    const char *prop_start = NULL;
+    const char *prop_start;
+    const char *prop_end;
+    char *result;
+    bool replaced = false;
 
     if (!xml || !dms_safe_style(style)) {
         return NULL;
@@ -334,43 +367,60 @@ char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
              "<prop oor:name=\"SymbolStyle\" oor:op=\"fuse\"><value>%s</value></prop>", style);
     snprintf(item, sizeof(item), "<item %s>%s</item>\n", path, prop);
 
+    result = malloc(strlen(xml) + 1);
+    if (!result) {
+        return NULL;
+    }
+    strcpy(result, xml);
+
+    /* Replace every existing SymbolStyle, including duplicates in later Misc items. */
+    limit = xml + strlen(xml);
+    while ((path_at = dms_find_last_before(xml, limit, path)) != NULL) {
+        item_start = dms_find_last_before(xml, path_at, "<item");
+        if (dms_libreoffice_item_prop(xml, path_at, &prop_start, &prop_end)) {
+            char *next = dms_replace_range(result, result + (prop_start - xml),
+                                           result + (prop_end - xml), prop);
+
+            free(result);
+            if (!next) {
+                return NULL;
+            }
+            result = next;
+            replaced = true;
+            limit = item_start ? item_start : path_at;
+        } else {
+            limit = path_at;
+        }
+    }
+    if (replaced) {
+        return result;
+    }
+
     path_at = strstr(xml, path);
     if (path_at) {
-        item_start = dms_find_last_before(xml, path_at, "<item");
         item_end = strstr(path_at, "</item>");
         if (item_end) {
-            item_end += strlen("</item>");
-        }
-        if (item_start && item_end) {
-            cursor = item_start;
-            while ((cursor = dms_find_before(cursor, item_end, "<prop")) != NULL) {
-                const char *head = strstr(cursor, ">");
-                const char *name = strstr(cursor, "oor:name=\"SymbolStyle\"");
-                if (head && name && name < head && name < item_end) {
-                    prop_start = cursor;
-                    break;
-                }
-                cursor += strlen("<prop");
-            }
-            if (prop_start) {
-                const char *prop_end = strstr(prop_start, "</prop>");
-                if (prop_end) {
-                    prop_end += strlen("</prop>");
-                    return dms_replace_range(xml, prop_start, prop_end, prop);
-                }
-            }
-            item_end -= strlen("</item>");
-            return dms_replace_range(xml, item_end, item_end, prop);
+            char *next = dms_replace_range(result, result + (item_end - xml),
+                                           result + (item_end - xml), prop);
+
+            free(result);
+            return next;
         }
     }
 
-    cursor = strstr(xml, "</oor:items>");
-    if (cursor) {
-        return dms_replace_range(xml, cursor, cursor, item);
+    item_end = strstr(xml, "</oor:items>");
+    if (item_end) {
+        char *next = dms_replace_range(result, result + (item_end - xml),
+                                       result + (item_end - xml), item);
+
+        free(result);
+        return next;
     }
     if (!*xml) {
         size_t len = strlen(item) + 160;
         char *fresh = malloc(len);
+
+        free(result);
         if (!fresh) {
             return NULL;
         }
@@ -381,6 +431,7 @@ char *dms_libreoffice_patch_xcu(const char *xml, const char *style)
                  item);
         return fresh;
     }
+    free(result);
     return NULL;
 }
 

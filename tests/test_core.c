@@ -139,6 +139,7 @@ static void test_libreoffice_xcu_patch(void)
         "</oor:items>\n";
     char *patched = dms_libreoffice_patch_xcu(base, "papirus_dark");
     char *second;
+    char *third;
     char *count;
 
     CHECK(patched != NULL);
@@ -171,6 +172,30 @@ static void test_libreoffice_xcu_patch(void)
         count = strstr(second, "oor:name=\"SymbolStyle\"");
         CHECK(count != NULL && strstr(count, "</item>") != NULL);
         free(second);
+    }
+
+    third = dms_libreoffice_patch_xcu(
+        "<?xml version=\"1.0\"?>\n"
+        "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\">\n"
+        "<item oor:path=\"/org.openoffice.Office.Common/Misc\"><prop "
+        "oor:name=\"FirstRun\" oor:op=\"fuse\"><value>false</value></prop></item>\n"
+        "<item oor:path=\"/org.openoffice.Office.Common/Misc\"><prop "
+        "oor:name=\"SymbolStyle\" oor:op=\"fuse\"><value>papirus</value></prop></item>\n"
+        "</oor:items>\n",
+        "colibre_dark");
+    CHECK(third != NULL);
+    if (third) {
+        CHECK(strstr(third, "<value>colibre_dark</value>") != NULL);
+        CHECK(strstr(third, "papirus") == NULL);
+        CHECK(strstr(third, "</item><prop") == NULL);
+        occurrences = 0;
+        count = third;
+        while ((count = strstr(count, "oor:name=\"SymbolStyle\"")) != NULL) {
+            occurrences++;
+            count += strlen("oor:name=\"SymbolStyle\"");
+        }
+        CHECK(occurrences == 1);
+        free(third);
     }
     free(patched);
 }
