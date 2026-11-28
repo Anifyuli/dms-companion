@@ -495,13 +495,13 @@ struct LibreOfficeColor {
  * Built-in light/dark schemes leave these colors unset, so LibreOffice falls
  * back to native GTK settings and can render a light UI while DMS is dark.
  * Explicit values make the requested mode independent of the desktop theme.
- * The paper stays white. In dark mode the ruler body stays white with it while
- * the application background behind the page stays dark like the chrome.
+ * The paper stays white. In dark mode everything else, including the ruler and
+ * the area behind the page, stays dark.
  */
 static const struct LibreOfficeColor libreoffice_colors[] = {
     { "WindowColor", 0x32302f, 0xffffff },
     { "WindowTextColor", 0xddc7a1, 0x1b1b1b },
-    { "BaseColor", 0xffffff, 0xffffff },
+    { "BaseColor", 0x1b1b1b, 0xffffff },
     { "ButtonColor", 0x45403d, 0xf0f0f0 },
     { "ButtonTextColor", 0xddc7a1, 0x1b1b1b },
     { "AccentColor", 0x7daea3, 0x7daea3 },

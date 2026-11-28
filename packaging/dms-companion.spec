@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        16%{?dist}
+Release:        17%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak and LibreOffice
 
 License:        MIT
@@ -70,6 +70,10 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-17
+- Keep only the LibreOffice paper bright in dark mode
+- Restore dark ruler and dark application background behind the page
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-16
 - Keep the LibreOffice ruler white in dark mode
 - Darken the application background behind the page

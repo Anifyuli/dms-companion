@@ -65,14 +65,15 @@ assert_appearance() {
     grep -qF "<prop oor:name=\"UseOnlyWhiteDocBackground\" oor:op=\"fuse\"><value>true</value></prop>" "$xcu"
     grep -qF "<prop oor:name=\"LibreOfficeTheme\" oor:op=\"fuse\"><value>1</value></prop>" "$xcu"
     grep -qF "/$2/DocColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
-    grep -qF "/$2/BaseColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
     grep -qF "<prop oor:name=\"Light\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
     grep -qF "<prop oor:name=\"Dark\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
     if [ "$1" = 2 ]; then
         grep -qF "/$2/WindowColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>3289135</value></prop>" "$xcu"
+        grep -qF "/$2/BaseColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>1776411</value></prop>" "$xcu"
         grep -qF "/$2/AppBackground\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>3289135</value></prop>" "$xcu"
         grep -qF "<prop oor:name=\"Dark\" oor:op=\"fuse\"><value>3289135</value></prop>" "$xcu"
     else
+        grep -qF "/$2/BaseColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
         grep -qF "/$2/AppBackground\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
         grep -qF "/$2/WindowColor\"><prop oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"
         grep -qF "<prop oor:name=\"Light\" oor:op=\"fuse\"><value>16777215</value></prop>" "$xcu"

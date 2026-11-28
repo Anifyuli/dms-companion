@@ -128,8 +128,8 @@ Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
    Warna UI ditulis eksplisit ke skema terpilih karena skema bawaan
    membiarkannya otomatis dan dapat mewarisi tema GTK yang terang. Warna kertas
    dokumen tetap putih dan `UseOnlyWhiteDocBackground` selalu aktif. Saat mode
-   gelap, `BaseColor` tetap putih supaya penggaris mengikuti kertas, sedangkan
-   `AppBackground` tetap gelap di belakang halaman.
+   gelap, semua selain kertas—termasuk penggaris dan area di belakang
+   halaman—tetap gelap.
 5. Companion memindai `/proc` mencari proses `soffice.bin`.
 6. Saat LibreOffice tertutup, `SymbolStyle`, `ApplicationAppearance`,
    `CurrentColorScheme`, `UseOnlyWhiteDocBackground`, dan warna skema diganti
@@ -234,8 +234,7 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
 | Ikon atau tema LibreOffice tidak pernah berubah | `soffice` terpasang; paket tema ikon untuk family terpilih terpasang; `dms-companion-libreoffice-icons.service` aktif; cek `SymbolStyle`, `ApplicationAppearance`, dan `CurrentColorScheme` di `registrymodifications.xcu` |
 | LibreOffice tetap terang saat mode gelap | Cek `ApplicationAppearance=2` dan `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
-| Kertas atau penggaris ikut gelap saat mode gelap | Cek `LibreOfficeTheme=1`, `UseOnlyWhiteDocBackground=true`, dan nilai `Light`/`Dark` `DocColor` serta `BaseColor` sebesar `16777215` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
-| Area di belakang halaman jadi putih saat mode gelap | Cek nilai `Light`/`Dark` `AppBackground` sebesar `3289135` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
+| Penggaris atau area di belakang halaman jadi terang saat mode gelap | Cek nilai `Light`/`Dark` `BaseColor`/`AppBackground` sebesar `1776411`/`3289135` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
 | LibreOffice memakai family salah | Cek `family=` di `~/.config/dms-companion/libreoffice-icons.conf`; nilai tidak dikenal jatuh ke `papirus` |
 | Ikon atau tema LibreOffice berubah setelah aplikasi ditutup | Memang demikian: perubahan profil ditunda saat `soffice.bin` masih berjalan |
 | Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |

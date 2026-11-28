@@ -155,8 +155,8 @@ automatic. LibreOffice 25.2 and newer read `Light` and `Dark` color properties;
 the companion writes those alongside `Color` so the same profile works with
 older releases. `LibreOfficeTheme=1` enables theme colors and
 `UseOnlyWhiteDocBackground=true` keeps the paper white in both modes. In dark
-mode `BaseColor` stays white so the ruler matches the paper, while
-`AppBackground` stays dark so the area behind the page follows the chrome.
+mode everything else, including the ruler and the area behind the page, stays
+dark.
 If LibreOffice is running, all changes are
 queued until every `soffice.bin` process exits, so LibreOffice cannot overwrite
 the profile on shutdown. `apply` waits up to 60 seconds for that exit; the

@@ -322,7 +322,7 @@ static void test_libreoffice_xcu_appearance_patch(void)
     CHECK(strstr(dark, "/COLOR_SCHEME_LIBREOFFICE_DARK/DocColor\"><prop "
                        "oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value>") != NULL);
     CHECK(strstr(dark, "/COLOR_SCHEME_LIBREOFFICE_DARK/BaseColor\"><prop "
-                       "oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value>") != NULL);
+                       "oor:name=\"Color\" oor:op=\"fuse\"><value>1776411</value>") != NULL);
     CHECK(strstr(dark, "/COLOR_SCHEME_LIBREOFFICE_DARK/AppBackground\"><prop "
                        "oor:name=\"Color\" oor:op=\"fuse\"><value>3289135</value>") != NULL);
     CHECK(strstr(dark, "/COLOR_SCHEME_LIBREOFFICE_DARK/FontColor\"><prop "
