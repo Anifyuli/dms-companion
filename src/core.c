@@ -1,0 +1,165 @@
+#include "core.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void dms_parse_value(const char *text, char *out, size_t len)
+{
+    size_t n;
+
+    if (!out || len == 0) {
+        return;
+    }
+    out[0] = '\0';
+    if (!text) {
+        return;
+    }
+
+    const char *end = strpbrk(text, "\r\n");
+    n = end ? (size_t)(end - text) : strlen(text);
+    while (n && isspace((unsigned char)text[0])) {
+        text++;
+        n--;
+    }
+    while (n && isspace((unsigned char)text[n - 1])) {
+        n--;
+    }
+    if (n >= 2 && text[0] == '"' && text[n - 1] == '"') {
+        text++;
+        n -= 2;
+    }
+    if (n >= len) {
+        n = len - 1;
+    }
+    memcpy(out, text, n);
+    out[n] = '\0';
+}
+
+DmsMode dms_parse_color_scheme(const char *line)
+{
+    if (!line || !strstr(line, "SettingChanged")) {
+        return DMS_MODE_NONE;
+    }
+    if (!strstr(line, "'org.gnome.desktop.interface', 'color-scheme'")) {
+        return DMS_MODE_NONE;
+    }
+    if (strstr(line, "prefer-dark")) {
+        return DMS_MODE_DARK;
+    }
+    if (strstr(line, "prefer-light") || strstr(line, "'default'")) {
+        return DMS_MODE_LIGHT;
+    }
+    return DMS_MODE_NONE;
+}
+
+const char *dms_mode_name(DmsMode mode)
+{
+    if (mode == DMS_MODE_LIGHT) {
+        return "light";
+    }
+    if (mode == DMS_MODE_DARK) {
+        return "dark";
+    }
+    return "";
+}
+
+static int compare_workspaces(const void *a, const void *b)
+{
+    const Workspace *left = a;
+    const Workspace *right = b;
+
+    if (left->idx < right->idx) {
+        return -1;
+    }
+    return left->idx > right->idx;
+}
+
+size_t dms_select_workspaces(const Workspace *all, size_t count, const char *output,
+                             Workspace *selected, size_t capacity)
+{
+    size_t total = 0;
+
+    if (!all || !output || !selected) {
+        return 0;
+    }
+    for (size_t i = 0; i < count && total < capacity; i++) {
+        if (all[i].output && strcmp(all[i].output, output) == 0) {
+            selected[total++] = all[i];
+        }
+    }
+    qsort(selected, total, sizeof(*selected), compare_workspaces);
+    return total;
+}
+
+bool dms_workspace_target(const Workspace *list, size_t count, const char *direction,
+                          int *target)
+{
+    size_t focused = count;
+
+    if (!list || !target || count < 2 || !direction) {
+        return false;
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (list[i].focused) {
+            focused = i;
+            break;
+        }
+    }
+    if (focused == count) {
+        *target = list[0].idx;
+        return true;
+    }
+    if (strcmp(direction, "next") == 0) {
+        *target = focused == count - 1 ? list[0].idx : list[focused + 1].idx;
+        return true;
+    }
+    if (strcmp(direction, "prev") == 0) {
+        *target = focused == 0 ? list[count - 1].idx : list[focused - 1].idx;
+        return true;
+    }
+    return false;
+}
+
+char *dms_next_app(char **cursor)
+{
+    if (!cursor || !*cursor) {
+        return NULL;
+    }
+
+    while (**cursor) {
+        char *line = *cursor;
+        char *end = strpbrk(line, "\r\n");
+        char *tail;
+
+        if (end) {
+            *end = '\0';
+            *cursor = end + 1;
+        } else {
+            *cursor = line + strlen(line);
+        }
+        while (*line == ' ' || *line == '\t') {
+            line++;
+        }
+        tail = line + strlen(line);
+        while (tail > line && (tail[-1] == ' ' || tail[-1] == '\t' || tail[-1] == '\r')) {
+            *--tail = '\0';
+        }
+        if (*line) {
+            return line;
+        }
+    }
+    return NULL;
+}
+
+bool dms_should_apply(const char *cached, DmsMode mode, const char *theme, bool force)
+{
+    char expected[512];
+
+    if (force) {
+        return true;
+    }
+    snprintf(expected, sizeof(expected), "%s:%s", dms_mode_name(mode), theme ? theme : "");
+    return strcmp(cached ? cached : "", expected) != 0;
+}
