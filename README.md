@@ -272,4 +272,4 @@ Logos load from upstream URLs; no image files are bundled in the package.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See `LICENSE`. This matches the license used by Dux Shell.

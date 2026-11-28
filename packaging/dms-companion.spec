@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri and Flatpak
 
 License:        MIT
@@ -68,6 +68,11 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-7
+- Document Copr installation and remote project credits
+- Publish x86_64 and aarch64 builds for Fedora 43-45 and EPEL 10
+- Keep the MIT license, matching Dux Shell
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-6
 - Retry BlueZ power writes and log failures during early boot
 
