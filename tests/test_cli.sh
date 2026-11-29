@@ -22,6 +22,11 @@ esac
 EOF
 chmod +x "$tmp/niri"
 
+"$bin" --help >"$tmp/help"
+grep -q 'libreoffice-icons list' "$tmp/help"
+grep -q 'Print installed LibreOffice icon styles' "$tmp/help"
+grep -q 'One-time root fix' "$tmp/help"
+
 PATH="$tmp:$PATH" "$bin" workspace next
 grep -q 'msg action focus-workspace 2' "$tmp/calls"
 printf '%s\n' 'cli test: OK'

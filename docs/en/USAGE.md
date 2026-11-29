@@ -28,6 +28,7 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 
 | Need | Command |
 | --- | --- |
+| Show descriptive command help | `dms-companion --help` |
 | Focus next workspace with wrap-around | `dms-companion workspace next` |
 | Focus previous workspace with wrap-around | `dms-companion workspace prev` |
 | Force icon-theme sync now | `dms-companion flatpak-icons apply` |

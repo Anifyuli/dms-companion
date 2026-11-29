@@ -1332,10 +1332,33 @@ static void watch_bluetooth(void)
 
 static void usage(FILE *stream)
 {
-    fputs("usage: dms-companion workspace next|prev\n"
-          "       dms-companion flatpak-icons apply|daemon\n"
-          "       dms-companion libreoffice-icons apply|list|daemon\n"
-          "       dms-companion bluetooth apply-saved|toggle|daemon|root-fix\n",
+    fputs("dms-companion - desktop glue for Niri, DMS, Flatpak, LibreOffice and Bluetooth\n"
+          "\n"
+          "Usage:\n"
+          "  dms-companion <command> <action>\n"
+          "  dms-companion --help\n"
+          "\n"
+          "Commands:\n"
+          "  workspace next            Focus next workspace on the focused output\n"
+          "  workspace prev            Focus previous workspace on the focused output\n"
+          "\n"
+          "  flatpak-icons apply       Apply the current DMS icon theme to Flatpak apps\n"
+          "  flatpak-icons daemon      Watch DMS mode and sync Flatpak icons\n"
+          "\n"
+          "  libreoffice-icons list    Print installed LibreOffice icon styles\n"
+          "  libreoffice-icons apply   Apply configured icons and DMS appearance\n"
+          "  libreoffice-icons daemon  Watch DMS mode and reapply LibreOffice theme\n"
+          "\n"
+          "  bluetooth apply-saved     Restore newest saved adapter power\n"
+          "  bluetooth toggle          Toggle adapter power and save the result\n"
+          "  bluetooth daemon          Watch adapter power and save user toggles\n"
+          "  bluetooth root-fix        One-time root fix for rfkill and AutoEnable\n"
+          "\n"
+          "Files:\n"
+          "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"
+          "  State:  $XDG_STATE_HOME/bluetooth/power (~/.local/state/bluetooth/power)\n"
+          "\n"
+          "See 'man dms-companion' for full documentation.\n",
           stream);
 }
 

@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        19%{?dist}
+Release:        20%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak and LibreOffice
 
 License:        MIT
@@ -73,6 +73,9 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-20
+- Make --help describe every command and action
+
 * Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-19
 - Add Bash, Zsh, and Fish completion for commands and subcommands
 - Link README to English and Indonesian guides with language flags

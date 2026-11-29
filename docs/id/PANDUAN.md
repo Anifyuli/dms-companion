@@ -29,6 +29,7 @@ terakhir.
 
 | Kebutuhan | Perintah |
 | --- | --- |
+| Tampilkan bantuan perintah yang deskriptif | `dms-companion --help` |
 | Fokus workspace berikutnya dengan wrap-around | `dms-companion workspace next` |
 | Fokus workspace sebelumnya dengan wrap-around | `dms-companion workspace prev` |
 | Paksa sinkron ikon sekarang | `dms-companion flatpak-icons apply` |

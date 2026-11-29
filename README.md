@@ -124,6 +124,7 @@ the source tree.
 ## Command reference
 
 ```text
+dms-companion --help
 dms-companion workspace next|prev
 dms-companion flatpak-icons apply|daemon
 dms-companion libreoffice-icons apply|list|daemon
