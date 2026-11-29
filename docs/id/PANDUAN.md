@@ -1,9 +1,10 @@
 # Panduan penggunaan (Bahasa Indonesia)
 
 `dms-companion` adalah satu program C yang dipakai bersama DMS pada sesi Niri.
-Program ini menangani empat hal kecil yang belum dicakup DMS atau Niri:
+Program ini menangani lima hal kecil yang belum dicakup DMS atau Niri:
 workspace wrap-around, sinkronisasi ikon Flatpak, sinkronisasi ikon dan tema
-LibreOffice yang bisa dipilih familinya, dan persisten daya Bluetooth.
+LibreOffice yang bisa dipilih familinya, reload warna Kitty, dan persisten daya
+Bluetooth.
 
 Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
 [README](../../README.md). Dokumen ini fokus pada pemakaian sehari-hari.
@@ -37,6 +38,8 @@ terakhir.
 | Tampilkan gaya ikon LibreOffice yang terpasang | `dms-companion libreoffice-icons list` |
 | Terapkan ikon dan tema LibreOffice sesuai config sekarang | `dms-companion libreoffice-icons apply` |
 | Jalankan pengawas ikon dan tema LibreOffice | `dms-companion libreoffice-icons daemon` |
+| Segarkan kitty.conf agar warna DMS dimuat sekarang | `dms-companion kitty apply` |
+| Jalankan pengawas konfigurasi Kitty | `dms-companion kitty daemon` |
 | Terapkan state Bluetooth terbaru sebelum greeter | `dms-companion bluetooth apply-saved` |
 | Toggle daya Bluetooth dan simpan hasilnya | `dms-companion bluetooth toggle` |
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
@@ -46,7 +49,7 @@ terakhir.
 
 Paket yang terpasang menyertakan pelengkap untuk Bash, Zsh, dan Fish.
 Pelengkap mencakup subperintah utama serta aksinya, termasuk
-`libreoffice-icons list` dan `bluetooth root-fix`.
+`libreoffice-icons list`, `kitty daemon`, dan `bluetooth root-fix`.
 
 | Shell | Jalur terpasang |
 | --- | --- |
@@ -99,6 +102,7 @@ Aktifkan unit user setelah instalasi:
 $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
+$ systemctl --user enable --now dms-companion-kitty.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
@@ -107,15 +111,18 @@ Cek status dan log:
 ```sh
 $ systemctl --user status dms-companion-icons.service
 $ systemctl --user status dms-companion-libreoffice-icons.service
+$ systemctl --user status dms-companion-kitty.service
 $ systemctl --user status dms-companion-bluetooth.service
 $ journalctl --user -u dms-companion-icons.service -f
 $ journalctl --user -u dms-companion-libreoffice-icons.service -f
+$ journalctl --user -u dms-companion-kitty.service -f
 $ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
-`dms-companion-icons.service` dan `dms-companion-libreoffice-icons.service`
-selalu restart. `dms-companion-bluetooth.service` hanya restart saat gagal.
-Ketiganya memakai `WantedBy=default.target`.
+`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`, dan
+`dms-companion-kitty.service` selalu restart.
+`dms-companion-bluetooth.service` hanya restart saat gagal.
+Keempatnya memakai `WantedBy=default.target`.
 
 ## Cara kerja sinkron ikon
 
@@ -201,6 +208,21 @@ Jika `soffice` tidak ada di `PATH`, perintah keluar tanpa mengubah state.
 LibreOffice dan paket tema ikon yang dipilih bersifat opsional. Tutup dan buka
 ulang LibreOffice setelah perubahan supaya tema baru tampil.
 
+## Cara kerja reload warna Kitty
+
+DMS menulis `$XDG_CONFIG_HOME/kitty/dank-theme.conf` dan `dank-tabs.conf`, yang
+di-include dari `kitty.conf`. Pengawas config Kitty hanya memantau file config
+tingkat atas, jadi perubahan file include itu tidak terlihat. `kitty apply`
+menyegarkan mtime `kitty.conf` tanpa mengubah isinya; Kitty lalu memuat ulang
+config dan membaca warna DMS terbaru.
+
+`kitty daemon` memeriksa `dank-theme.conf` setiap detik dan menyegarkan
+`kitty.conf` setiap kali DMS menulis ulang file itu. Jika
+`dark-theme.auto.conf` atau `light-theme.auto.conf` ada, daemon memberi peringatan
+saat start: auto theme native Kitty diterapkan setelah reload config dan
+menimpa warna DMS. Hapus keduanya dari Chezmoi supaya DMS jadi satu-satunya
+penguasa warna.
+
 ## Cara kerja persisten Bluetooth
 
 Sebelum greeter, unit root memanggil `apply-saved`. Perintah ini memilih file
@@ -259,6 +281,7 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Penggaris atau area di belakang halaman jadi terang saat mode gelap | Cek nilai `Light`/`Dark` `BaseColor`/`AppBackground` sebesar `1776411`/`3289135` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
 | LibreOffice memakai family salah | Cek `family=` di `~/.config/dms-companion/libreoffice-icons.conf`; jalankan `libreoffice-icons list` untuk melihat gaya yang terpasang |
 | Ikon atau tema LibreOffice berubah setelah aplikasi ditutup | Memang demikian: perubahan profil ditunda saat `soffice.bin` masih berjalan |
+| Kitty tetap gelap setelah DMS beralih ke terang | `dms-companion-kitty.service` aktif; `dark-theme.auto.conf`/`light-theme.auto.conf` sudah dihapus dari Chezmoi; `kitten @ get-colors` di dalam Kitty menampilkan background DMS |
 | Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |
 | Daya Bluetooth reset setelah login | Daemon Bluetooth user aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
 | Prompt `pkexec` dibatalkan | Toggle keluar status 1; state tidak ditulis |

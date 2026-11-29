@@ -2,10 +2,11 @@
 
 `dms-companion` is a small C program that fills the gaps around a Niri + DMS
 desktop: wrap-around workspace cycling, Flatpak icon-theme synchronization on
-light/dark switches, configurable LibreOffice icon and theme sync, and
-Bluetooth adapter power-state persistence.
+light/dark switches, configurable LibreOffice icon and theme sync, Kitty color
+reloads when DMS rewrites its theme files, and Bluetooth adapter power-state
+persistence.
 
-It ships as one executable, three optional systemd user daemons, and one systemd
+It ships as one executable, four optional systemd user daemons, and one systemd
 system oneshot. Existing state files are reused, so switching from the old
 scripts does not reset your theme or Bluetooth state.
 
@@ -16,7 +17,7 @@ scripts does not reset your theme or Bluetooth state.
 
 ## Why it exists
 
-DMS already drives most desktop settings, but four behaviors needed glue:
+DMS already drives most desktop settings, but five behaviors needed glue:
 
 - Niri has no native wrap-around for `focus-workspace-down/up`.
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
@@ -24,6 +25,8 @@ DMS already drives most desktop settings, but four behaviors needed glue:
 - LibreOffice's `Automatic` icon mode uses hardcoded light/dark pairs and does
   not switch the selected icon family and its dark variant. Its appearance
   detection can also stay light when DMS is dark.
+- Kitty watches only `kitty.conf`, not the DMS-generated files included from
+  it, so new DMS colors stay invisible until something else reloads the config.
 - BlueZ auto-enables the adapter at boot, but the user's last on/off choice is
   lost unless it is saved and replayed before the greeter starts.
 
@@ -36,6 +39,8 @@ DMS already drives most desktop settings, but four behaviors needed glue:
 | Mirror DMS light/dark icon themes into Flatpak apps | `dms-companion flatpak-icons daemon` | `dms-companion-icons.service` |
 | Apply the selected icon family and DMS appearance in native LibreOffice | `dms-companion libreoffice-icons apply` | no |
 | Mirror DMS light/dark mode into LibreOffice icons and theme | `dms-companion libreoffice-icons daemon` | `dms-companion-libreoffice-icons.service` |
+| Reload Kitty config so DMS colors reach the terminal | `dms-companion kitty apply` | no |
+| Reload Kitty config when DMS rewrites its colors | `dms-companion kitty daemon` | `dms-companion-kitty.service` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` | `dms-companion-bluetooth-early.service` |
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
@@ -128,6 +133,7 @@ dms-companion --help
 dms-companion workspace next|prev
 dms-companion flatpak-icons apply|daemon
 dms-companion libreoffice-icons apply|list|daemon
+dms-companion kitty apply|daemon
 dms-companion bluetooth apply-saved|toggle|daemon|root-fix
 ```
 
@@ -240,6 +246,23 @@ families such as `breeze_svg` prefer `breeze_dark_svg`. Explicit dark names like
 family. Install the matching LibreOffice icon theme package for the chosen
 family. The running daemon picks up config changes within five seconds.
 
+### `kitty apply`
+
+Refreshes the mtime of `$XDG_CONFIG_HOME/kitty/kitty.conf` (default
+`~/.config/kitty/kitty.conf`) so Kitty reloads it and picks up the current
+DMS-generated `dank-theme.conf` and `dank-tabs.conf`. No file content is
+changed.
+
+### `kitty daemon`
+
+Watches `$XDG_CONFIG_HOME/kitty/dank-theme.conf` once per second. When DMS
+rewrites that file, the daemon refreshes `kitty.conf` through the same path as
+`kitty apply`. Kitty's own config watcher only tracks top-level config files,
+so the included DMS files would otherwise stay invisible until an unrelated
+reload. If `dark-theme.auto.conf` or `light-theme.auto.conf` exist, the daemon
+warns that they override DMS colors; remove those native auto themes from
+Chezmoi.
+
 ### `bluetooth apply-saved`
 
 Finds the newest `/home/*/.local/state/bluetooth/power`, waits until BlueZ can
@@ -285,11 +308,13 @@ User daemons start after login:
 $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
+$ systemctl --user enable --now dms-companion-kitty.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
-`dms-companion-icons.service` and `dms-companion-libreoffice-icons.service`
-restart always; `dms-companion-bluetooth.service` restarts on failure. Package
+`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`, and
+`dms-companion-kitty.service` restart always;
+`dms-companion-bluetooth.service` restarts on failure. Package
 scriptlets enable user-unit installation/removal on RPM systems. Arch users
 enable user units manually after install.
 

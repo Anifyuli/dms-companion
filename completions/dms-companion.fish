@@ -6,6 +6,7 @@ complete -c dms-companion -n __fish_use_subcommand -a workspace -d 'Cycle Niri w
 complete -c dms-companion -n __fish_use_subcommand -a flatpak-icons -d 'Apply or watch Flatpak icon themes'
 complete -c dms-companion -n __fish_use_subcommand -a libreoffice-icons -d 'Apply, list, or watch LibreOffice icons and theme'
 complete -c dms-companion -n __fish_use_subcommand -a bluetooth -d 'Apply, toggle, watch, or fix Bluetooth power'
+complete -c dms-companion -n __fish_use_subcommand -a kitty -d 'Apply or watch Kitty config reloads'
 complete -c dms-companion -n __fish_use_subcommand -a '--help' -d 'Show command help'
 
 complete -c dms-companion -n '__fish_seen_subcommand_from workspace' -a next -d 'Focus next workspace'
@@ -22,3 +23,6 @@ complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a apply-sa
 complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a toggle -d 'Toggle and save power'
 complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a daemon -d 'Watch adapter power'
 complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a root-fix -d 'Apply one-time root fix'
+
+complete -c dms-companion -n '__fish_seen_subcommand_from kitty' -a apply -d 'Refresh kitty.conf now'
+complete -c dms-companion -n '__fish_seen_subcommand_from kitty' -a daemon -d 'Watch DMS colors and refresh kitty.conf'

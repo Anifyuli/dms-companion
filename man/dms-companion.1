@@ -20,13 +20,18 @@ dms-companion \- DMS companion utilities for Niri and Flatpak
 .B dms-companion
 .B bluetooth
 .I apply-saved|toggle|daemon|root-fix
+.br
+.B dms-companion
+.B kitty
+.I apply|daemon
 .SH DESCRIPTION
 .B dms-companion
 is a small C program that supplies missing glue around a Niri + DMS desktop.
 It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
 into Flatpak applications, switches LibreOffice icon variants from the
-configured family and LibreOffice appearance with the same mode, and remembers
-BlueZ adapter power state before the greeter and across logins.
+configured family and LibreOffice appearance with the same mode, refreshes
+Kitty config when DMS rewrites its color files, and remembers BlueZ adapter
+power state before the greeter and across logins.
 .PP
 The program delegates protocol work to existing tools:
 .BR gdbus (1),
@@ -115,6 +120,29 @@ changes that can be applied after LibreOffice exits. Identical
 states are cached, but the profile is revalidated: values dropped by a
 LibreOffice rewrite are reapplied after it exits.
 .TP
+.B kitty apply
+Refresh the mtime of
+.I $XDG_CONFIG_HOME/kitty/kitty.conf
+without editing its contents. Kitty then reloads the config and reads the
+current DMS-generated
+.B dank-theme.conf
+and
+.BR dank-tabs.conf .
+.TP
+.B kitty daemon
+Check
+.I $XDG_CONFIG_HOME/kitty/dank-theme.conf
+once per second and refresh
+.B kitty.conf
+whenever DMS rewrites it. Kitty itself watches only top-level config files, so
+its included DMS files would otherwise stay invisible until an unrelated
+reload. If
+.B dark-theme.auto.conf
+or
+.B light-theme.auto.conf
+exists, the daemon warns that these native auto themes are applied after config
+reloads and override DMS colors; remove them from Chezmoi.
+.TP
 .B bluetooth apply-saved
 Find the newest regular
 .I /home/*/.local/state/bluetooth/power
@@ -181,6 +209,12 @@ Runs
 with
 .B Restart=always .
 .TP
+.B dms-companion-kitty.service
+Runs
+.B dms-companion kitty daemon
+with
+.BR Restart=always .
+.TP
 .B dms-companion-bluetooth.service
 Runs
 .B dms-companion bluetooth daemon
@@ -202,6 +236,7 @@ Enable user units with:
 systemctl --user daemon-reload
 systemctl --user enable --now dms-companion-icons.service
 systemctl --user enable --now dms-companion-libreoffice-icons.service
+systemctl --user enable --now dms-companion-kitty.service
 systemctl --user enable --now dms-companion-bluetooth.service
 .RE
 .fi
@@ -249,8 +284,8 @@ file directly.
 .SH ENVIRONMENT
 .TP
 .B XDG_CONFIG_HOME
-Base directory for the optional LibreOffice family config and the active
-LibreOffice user profile. When unset,
+Base directory for the optional LibreOffice family config, the active
+LibreOffice user profile, and the Kitty config directory. When unset,
 .I ~/.config
 is used.
 .TP
@@ -288,11 +323,13 @@ dms-companion flatpak-icons apply
 .RE
 .fi
 .PP
-Run both daemons manually for debugging:
+Run daemons manually for debugging:
 .PP
 .nf
 .RS
 dms-companion flatpak-icons daemon
+dms-companion libreoffice-icons daemon
+dms-companion kitty daemon
 dms-companion bluetooth daemon
 .RE
 .fi
@@ -321,6 +358,9 @@ Preset that enables the system unit on RPM installations.
 .TP
 .I /usr/lib/systemd/user/dms-companion-icons.service
 Icon synchronization user unit.
+.TP
+.I /usr/lib/systemd/user/dms-companion-kitty.service
+Kitty color reload user unit.
 .TP
 .I /usr/lib/systemd/user/dms-companion-bluetooth.service
 Bluetooth state user unit.

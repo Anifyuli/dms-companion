@@ -14,6 +14,7 @@ _dms_companion() {
                 'flatpak-icons:Apply or watch Flatpak icon themes'
                 'libreoffice-icons:Apply, list, or watch LibreOffice icons and theme'
                 'bluetooth:Apply, toggle, watch, or fix Bluetooth power'
+                'kitty:Apply or watch Kitty config reloads'
                 '--help:Show command help'
             )
             _describe 'command' commands
@@ -38,6 +39,11 @@ _dms_companion() {
                         'toggle[Toggle and save power]' \
                         'daemon[Watch adapter power]' \
                         'root-fix[Apply one-time root fix]'
+                    ;;
+                kitty)
+                    _values 'action' \
+                        'apply[Refresh kitty.conf now]' \
+                        'daemon[Watch DMS colors and refresh kitty.conf]'
                     ;;
             esac
             ;;

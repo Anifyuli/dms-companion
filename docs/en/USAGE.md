@@ -1,9 +1,9 @@
 # Usage guide (English)
 
 `dms-companion` is a single C executable used alongside DMS on a Niri session.
-It handles four small jobs that DMS or Niri do not cover by themselves:
+It handles five small jobs that DMS or Niri do not cover by themselves:
 workspace wrap-around, Flatpak icon-theme mirroring, configurable LibreOffice
-icon and theme sync, and Bluetooth power-state persistence.
+icon and theme sync, Kitty color reloads, and Bluetooth power-state persistence.
 
 For the project overview, packaging commands, and safety notes, see the
 [README](../../README.md). This guide focuses on day-to-day operation.
@@ -36,6 +36,8 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | List installed LibreOffice icon styles | `dms-companion libreoffice-icons list` |
 | Apply configured LibreOffice icons and theme now | `dms-companion libreoffice-icons apply` |
 | Run the LibreOffice icon and theme watcher | `dms-companion libreoffice-icons daemon` |
+| Refresh kitty.conf so DMS colors reload now | `dms-companion kitty apply` |
+| Run the Kitty config watcher | `dms-companion kitty daemon` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` |
 | Toggle Bluetooth power and save it | `dms-companion bluetooth toggle` |
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
@@ -44,8 +46,8 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 ## Shell completion
 
 Installed packages include completion for Bash, Zsh, and Fish. It covers the
-top-level subcommands and their actions, including `libreoffice-icons list` and
-`bluetooth root-fix`.
+top-level subcommands and their actions, including `libreoffice-icons list`,
+`kitty daemon`, and `bluetooth root-fix`.
 
 | Shell | Installed path |
 | --- | --- |
@@ -97,6 +99,7 @@ Enable the user units after installation:
 $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
+$ systemctl --user enable --now dms-companion-kitty.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
@@ -105,15 +108,18 @@ Check status and logs:
 ```sh
 $ systemctl --user status dms-companion-icons.service
 $ systemctl --user status dms-companion-libreoffice-icons.service
+$ systemctl --user status dms-companion-kitty.service
 $ systemctl --user status dms-companion-bluetooth.service
 $ journalctl --user -u dms-companion-icons.service -f
 $ journalctl --user -u dms-companion-libreoffice-icons.service -f
+$ journalctl --user -u dms-companion-kitty.service -f
 $ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
-`dms-companion-icons.service` and `dms-companion-libreoffice-icons.service`
-restart always. `dms-companion-bluetooth.service` restarts only on failure. All
-three are `WantedBy=default.target`.
+`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`, and
+`dms-companion-kitty.service` restart always.
+`dms-companion-bluetooth.service` restarts only on failure. All four are
+`WantedBy=default.target`.
 
 ## How icon synchronization works
 
@@ -197,6 +203,20 @@ If `soffice` is not on `PATH`, the command exits cleanly without writing state.
 LibreOffice and the selected icon theme package are optional dependencies.
 Close and reopen LibreOffice after a switch so the new appearance is rendered.
 
+## How Kitty color reloads work
+
+DMS writes `$XDG_CONFIG_HOME/kitty/dank-theme.conf` and `dank-tabs.conf`, which
+`kitty.conf` includes. Kitty's own config watcher only tracks top-level config
+files, so it does not notice those included files changing. `kitty apply`
+refreshes the mtime of `kitty.conf` without editing its contents; Kitty then
+reloads the config and reads the current DMS colors.
+
+`kitty daemon` checks `dank-theme.conf` once per second and refreshes
+`kitty.conf` whenever DMS rewrites it. If `dark-theme.auto.conf` or
+`light-theme.auto.conf` exists, the daemon warns on startup: those Kitty-native
+auto themes are applied after config reloads and override DMS colors. Remove
+them from Chezmoi so DMS stays the only color authority.
+
 ## How Bluetooth persistence works
 
 Before the greeter, the root unit calls `apply-saved`. It picks the newest
@@ -254,6 +274,7 @@ No config files are rewritten by installation or removal.
 | Ruler or area behind the page turns bright in dark mode | Check `BaseColor`/`AppBackground` `Light`/`Dark` values of `1776411`/`3289135` under `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
 | LibreOffice uses the wrong family | Check `family=` in `~/.config/dms-companion/libreoffice-icons.conf`; run `libreoffice-icons list` to see installed styles |
 | LibreOffice icons or theme change after closing the app | Expected: profile edits are deferred while `soffice.bin` is running |
+| Kitty stays dark after DMS switches to light | `dms-companion-kitty.service` enabled; `dark-theme.auto.conf`/`light-theme.auto.conf` removed from Chezmoi; `kitten @ get-colors` inside Kitty shows the DMS background |
 | Bluetooth state is wrong at the greeter | Early system unit enabled; newest `/home/*/.local/state/bluetooth/power` contains `true` or `false`; check `journalctl -u dms-companion-bluetooth-early.service` |
 | Bluetooth state resets after login | Bluetooth user daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
 | `pkexec` prompt cancelled | Toggle exits with status 1; no state is written |

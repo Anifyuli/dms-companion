@@ -44,6 +44,8 @@ install: $(BIN)
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-libreoffice-icons.service
 	install -Dm644 systemd/dms-companion-bluetooth.service \
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-bluetooth.service
+	install -Dm644 systemd/dms-companion-kitty.service \
+		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-kitty.service
 	install -Dm644 systemd/dms-companion-bluetooth-early.service \
 		$(DESTDIR)$(PREFIX)/lib/systemd/system/dms-companion-bluetooth-early.service
 	install -Dm644 systemd/system-preset/50-dms-companion.preset \

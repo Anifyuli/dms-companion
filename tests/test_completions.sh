@@ -22,7 +22,7 @@ check_contains() {
     fi
 }
 
-for command in workspace flatpak-icons libreoffice-icons bluetooth; do
+for command in workspace flatpak-icons libreoffice-icons bluetooth kitty; do
     check_contains "$bash_file" "$command"
     check_contains "$zsh_file" "$command"
     check_contains "$fish_file" "$command"
@@ -74,6 +74,12 @@ if command -v bash >/dev/null 2>&1; then
         _dms_companion
         check_reply apply-saved
         check_reply root-fix
+
+        COMP_WORDS=(dms-companion kitty "")
+        COMP_CWORD=2
+        _dms_companion
+        check_reply apply
+        check_reply daemon
     ' sh "$bash_file"
 fi
 
