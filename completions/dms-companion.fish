@@ -1,0 +1,24 @@
+# Fish completions for dms-companion.
+
+complete -c dms-companion -f
+
+complete -c dms-companion -n __fish_use_subcommand -a workspace -d 'Cycle Niri workspaces with wrap-around'
+complete -c dms-companion -n __fish_use_subcommand -a flatpak-icons -d 'Apply or watch Flatpak icon themes'
+complete -c dms-companion -n __fish_use_subcommand -a libreoffice-icons -d 'Apply, list, or watch LibreOffice icons and theme'
+complete -c dms-companion -n __fish_use_subcommand -a bluetooth -d 'Apply, toggle, watch, or fix Bluetooth power'
+complete -c dms-companion -n __fish_use_subcommand -a '--help' -d 'Show command help'
+
+complete -c dms-companion -n '__fish_seen_subcommand_from workspace' -a next -d 'Focus next workspace'
+complete -c dms-companion -n '__fish_seen_subcommand_from workspace' -a prev -d 'Focus previous workspace'
+
+complete -c dms-companion -n '__fish_seen_subcommand_from flatpak-icons' -a apply -d 'Apply icon theme now'
+complete -c dms-companion -n '__fish_seen_subcommand_from flatpak-icons' -a daemon -d 'Watch DMS mode'
+
+complete -c dms-companion -n '__fish_seen_subcommand_from libreoffice-icons' -a apply -d 'Apply configured icons and theme'
+complete -c dms-companion -n '__fish_seen_subcommand_from libreoffice-icons' -a list -d 'List installed icon styles'
+complete -c dms-companion -n '__fish_seen_subcommand_from libreoffice-icons' -a daemon -d 'Watch DMS mode'
+
+complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a apply-saved -d 'Restore newest saved power'
+complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a toggle -d 'Toggle and save power'
+complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a daemon -d 'Watch adapter power'
+complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a root-fix -d 'Apply one-time root fix'

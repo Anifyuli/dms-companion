@@ -6,6 +6,10 @@ VERSION ?= 0.1.0
 BUILD := build
 BIN := $(BUILD)/dms-companion
 
+BASH_COMPLETION_DIR ?= $(PREFIX)/share/bash-completion/completions
+ZSH_COMPLETION_DIR ?= $(PREFIX)/share/zsh/site-functions
+FISH_COMPLETION_DIR ?= $(PREFIX)/share/fish/vendor_completions.d
+
 .PHONY: all test test-core test-cli clean install dist
 
 all: $(BIN)
@@ -27,6 +31,7 @@ test-cli: $(BIN)
 	./tests/test_bluetooth_cli.sh ./$(BIN)
 	./tests/test_bluetooth_root_fix.sh ./$(BIN)
 	./tests/test_bluetooth_resume.sh ./$(BIN)
+	./tests/test_completions.sh
 
 test: test-core test-cli
 
@@ -44,6 +49,12 @@ install: $(BIN)
 		$(DESTDIR)$(PREFIX)/lib/systemd/system-preset/50-dms-companion.preset
 	install -Dm644 man/dms-companion.1 \
 		$(DESTDIR)$(PREFIX)/share/man/man1/dms-companion.1
+	install -Dm644 completions/dms-companion.bash \
+		$(DESTDIR)$(BASH_COMPLETION_DIR)/dms-companion
+	install -Dm644 completions/_dms-companion \
+		$(DESTDIR)$(ZSH_COMPLETION_DIR)/_dms-companion
+	install -Dm644 completions/dms-companion.fish \
+		$(DESTDIR)$(FISH_COMPLETION_DIR)/dms-companion.fish
 	install -Dm644 README.md \
 		$(DESTDIR)$(PREFIX)/share/doc/dms-companion/README.md
 	install -Dm644 docs/en/USAGE.md \

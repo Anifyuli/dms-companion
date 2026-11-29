@@ -40,6 +40,22 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
 | Apply the one-time Bluetooth boot fix | `dms-companion bluetooth root-fix` |
 
+## Shell completion
+
+Installed packages include completion for Bash, Zsh, and Fish. It covers the
+top-level subcommands and their actions, including `libreoffice-icons list` and
+`bluetooth root-fix`.
+
+| Shell | Installed path |
+| --- | --- |
+| Bash | `/usr/share/bash-completion/completions/dms-companion` |
+| Zsh | `/usr/share/zsh/site-functions/_dms-companion` |
+| Fish | `/usr/share/fish/vendor_completions.d/dms-companion.fish` |
+
+Bash and Fish load these paths automatically. Zsh needs
+`/usr/share/zsh/site-functions` in `fpath` before `compinit`. The source files
+are in the repository under `completions/`.
+
 ## Niri keybindings
 
 Replace the old absolute script paths in `~/.config/niri/dms/binds.kdl`:

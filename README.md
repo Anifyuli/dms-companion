@@ -9,6 +9,11 @@ It ships as one executable, three optional systemd user daemons, and one systemd
 system oneshot. Existing state files are reused, so switching from the old
 scripts does not reset your theme or Bluetooth state.
 
+## Documentation
+
+- 🇬🇧 [English usage guide](docs/en/USAGE.md)
+- 🇮🇩 [Panduan penggunaan (Bahasa Indonesia)](docs/id/PANDUAN.md)
+
 ## Why it exists
 
 DMS already drives most desktop settings, but four behaviors needed glue:
@@ -17,8 +22,8 @@ DMS already drives most desktop settings, but four behaviors needed glue:
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
   from DMS never reach them.
 - LibreOffice's `Automatic` icon mode uses hardcoded light/dark pairs and does
-  not switch the selected Papirus, Colibre, Breeze, or Sifr variants. Its
-  appearance detection can also stay light when DMS is dark.
+  not switch the selected icon family and its dark variant. Its appearance
+  detection can also stay light when DMS is dark.
 - BlueZ auto-enables the adapter at boot, but the user's last on/off choice is
   lost unless it is saved and replayed before the greeter starts.
 
@@ -85,6 +90,21 @@ Install into a staging root:
 ```sh
 $ make DESTDIR=/tmp/dms-companion-root install
 ```
+
+### Shell completion
+
+The package installs command and subcommand completion for Bash, Zsh, and Fish:
+
+| Shell | Installed path |
+| --- | --- |
+| Bash | `/usr/share/bash-completion/completions/dms-companion` |
+| Zsh | `/usr/share/zsh/site-functions/_dms-companion` |
+| Fish | `/usr/share/fish/vendor_completions.d/dms-companion.fish` |
+
+Bash and Fish load these automatically. For Zsh, add
+`/usr/share/zsh/site-functions` to `fpath` before `compinit` if it is not
+already present. Completion files are also available under `completions/` in
+the source tree.
 
 ### Desktop setup
 

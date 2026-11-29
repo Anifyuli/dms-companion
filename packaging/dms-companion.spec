@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        18%{?dist}
+Release:        19%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak and LibreOffice
 
 License:        MIT
@@ -67,9 +67,16 @@ fi
 %{_unitdir}/dms-companion-bluetooth-early.service
 %{_presetdir}/50-dms-companion.preset
 %{_mandir}/man1/dms-companion.1*
+%{_datadir}/bash-completion/completions/%{name}
+%{_datadir}/zsh/site-functions/_%{name}
+%{_datadir}/fish/vendor_completions.d/%{name}.fish
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-19
+- Add Bash, Zsh, and Fish completion for commands and subcommands
+- Link README to English and Indonesian guides with language flags
+
 * Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-18
 - Disable BlueZ AutoEnable and reapply saved power after suspend or resume
 - Do not record resume-time adapter power as user preference

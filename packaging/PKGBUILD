@@ -1,6 +1,6 @@
 pkgname=dms-companion
 pkgver=0.1.0
-pkgrel=17
+pkgrel=19
 pkgdesc='C CLI and user daemons with configurable LibreOffice icon and theme sync'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Anifyuli/dms-companion'

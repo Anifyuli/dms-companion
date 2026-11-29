@@ -41,6 +41,22 @@ terakhir.
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
 | Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
 
+## Pelengkap shell
+
+Paket yang terpasang menyertakan pelengkap untuk Bash, Zsh, dan Fish.
+Pelengkap mencakup subperintah utama serta aksinya, termasuk
+`libreoffice-icons list` dan `bluetooth root-fix`.
+
+| Shell | Jalur terpasang |
+| --- | --- |
+| Bash | `/usr/share/bash-completion/completions/dms-companion` |
+| Zsh | `/usr/share/zsh/site-functions/_dms-companion` |
+| Fish | `/usr/share/fish/vendor_completions.d/dms-companion.fish` |
+
+Bash dan Fish memuat jalur itu otomatis. Zsh perlu memasukkan
+`/usr/share/zsh/site-functions` ke `fpath` sebelum `compinit`. File sumber ada
+di repositori pada direktori `completions/`.
+
 ## Keybind Niri
 
 Ganti path absolut skrip lama di `~/.config/niri/dms/binds.kdl`:

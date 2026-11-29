@@ -1,0 +1,47 @@
+#compdef dms-companion
+
+_dms_companion() {
+    local -a commands
+
+    _arguments -C \
+        '1: :->command' \
+        '*:: :->argument'
+
+    case "$state" in
+        command)
+            commands=(
+                'workspace:Cycle Niri workspaces with wrap-around'
+                'flatpak-icons:Apply or watch Flatpak icon themes'
+                'libreoffice-icons:Apply, list, or watch LibreOffice icons and theme'
+                'bluetooth:Apply, toggle, watch, or fix Bluetooth power'
+                '--help:Show command help'
+            )
+            _describe 'command' commands
+            ;;
+        argument)
+            case "$words[1]" in
+                workspace)
+                    _values 'action' 'next[Focus next workspace]' 'prev[Focus previous workspace]'
+                    ;;
+                flatpak-icons)
+                    _values 'action' 'apply[Apply icon theme now]' 'daemon[Watch DMS mode]'
+                    ;;
+                libreoffice-icons)
+                    _values 'action' \
+                        'apply[Apply configured icons and theme]' \
+                        'list[List installed icon styles]' \
+                        'daemon[Watch DMS mode]'
+                    ;;
+                bluetooth)
+                    _values 'action' \
+                        'apply-saved[Restore newest saved power]' \
+                        'toggle[Toggle and save power]' \
+                        'daemon[Watch adapter power]' \
+                        'root-fix[Apply one-time root fix]'
+                    ;;
+            esac
+            ;;
+    esac
+}
+
+_dms_companion "$@"
