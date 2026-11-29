@@ -76,6 +76,7 @@ fi
 * Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-19
 - Add Bash, Zsh, and Fish completion for commands and subcommands
 - Link README to English and Indonesian guides with language flags
+- Handle test cleanup status to keep RPM builds warning-free
 
 * Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-18
 - Disable BlueZ AutoEnable and reapply saved power after suspend or resume

@@ -484,7 +484,9 @@ static void test_newest_state_file(void)
     CHECK(strstr(found, "beta") != NULL);
 
     snprintf(cleanup, sizeof(cleanup), "rm -rf '%s'", base);
-    system(cleanup);
+    if (system(cleanup) != 0) {
+        fprintf(stderr, "cleanup failed: %s\n", cleanup);
+    }
 }
 
 int main(void)
