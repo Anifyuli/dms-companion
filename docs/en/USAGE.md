@@ -32,6 +32,7 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Focus previous workspace with wrap-around | `dms-companion workspace prev` |
 | Force icon-theme sync now | `dms-companion flatpak-icons apply` |
 | Run the Flatpak icon watcher in the foreground | `dms-companion flatpak-icons daemon` |
+| List installed LibreOffice icon styles | `dms-companion libreoffice-icons list` |
 | Apply configured LibreOffice icons and theme now | `dms-companion libreoffice-icons apply` |
 | Run the LibreOffice icon and theme watcher | `dms-companion libreoffice-icons daemon` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` |
@@ -116,8 +117,10 @@ New Flatpak apps do not inherit the cached result. Run
 ## How LibreOffice icon and theme synchronization works
 
 1. `dms ipc call theme getMode` determines `light` or `dark`.
-2. The optional family config selects `papirus`, `colibre`, `breeze`, or `sifr`.
-3. Light maps to the family style; dark maps to its `_dark` variant.
+2. The optional family config selects any LibreOffice icon style, discovered
+   with `libreoffice-icons list` or set manually.
+3. Light uses the configured style; dark prefers its `_dark` variant when that
+   style is installed, otherwise it keeps the configured style.
 4. Appearance is set explicitly: `ApplicationAppearance` is `1` for light or
    `2` for dark, and `CurrentColorScheme` is
    `COLOR_SCHEME_LIBREOFFICE_LIGHT` or `COLOR_SCHEME_LIBREOFFICE_DARK`.
@@ -144,26 +147,25 @@ New Flatpak apps do not inherit the cached result. Run
 
 ### Choosing the icon family
 
-Create `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf`, or
+List what the system actually provides, then write the chosen style into
+`$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf`, or
 `~/.config/dms-companion/libreoffice-icons.conf` when `XDG_CONFIG_HOME` is
 unset:
 
 ```sh
+$ dms-companion libreoffice-icons list
 $ mkdir -p ~/.config/dms-companion
-$ printf '%s\n' 'family=breeze' > ~/.config/dms-companion/libreoffice-icons.conf
+$ printf '%s\n' 'family=sukapura' > ~/.config/dms-companion/libreoffice-icons.conf
 $ dms-companion libreoffice-icons apply
 ```
 
-| Family | Light style | Dark style |
-| --- | --- | --- |
-| `papirus` (default) | `papirus` | `papirus_dark` |
-| `colibre` | `colibre` | `colibre_dark` |
-| `breeze` | `breeze` | `breeze_dark` |
-| `sifr` | `sifr` | `sifr_dark` |
-
-Values are case-insensitive. A missing file, empty value, or unknown value falls
-back to `papirus`. The daemon re-reads the file every five seconds, so a family
-change lands shortly after editing it. Install the matching LibreOffice icon
+The list is read from `images_*.zip` in the active LibreOffice share/config
+directory. Values are case-insensitive and are not checked against a fixed
+list. Light mode uses the configured style. Dark mode prefers `<family>_dark`
+when installed, or `<base>_dark_svg` for SVG families; otherwise it keeps the
+configured style. Explicit dark names work unchanged. A missing file or empty
+value defaults to `papirus`; any other value is used verbatim. The daemon
+re-reads the file every five seconds. Install the matching LibreOffice icon
 theme package for the selected family.
 
 LibreOffice's built-in `Automatic` mode only knows its own hardcoded light/dark
@@ -189,7 +191,9 @@ user logged in.
 After login, the Bluetooth user daemon still reads
 `$XDG_STATE_HOME/bluetooth/power` and replays the value. It then watches BlueZ
 `Powered` changes and writes them back, so toggles from the DMS control center,
-Blueman, or `bluetoothctl` survive the next login.
+Blueman, or `bluetoothctl` survive the next login. Suspend and resume are
+excluded: when the adapter reappears after resume, the saved value is reapplied
+instead of recording BlueZ auto power-on as a user toggle.
 
 `dms-companion bluetooth toggle` flips power directly. When enabling power and
 rfkill is soft-blocked, it calls `pkexec` to unblock and clear systemd's saved
@@ -197,9 +201,11 @@ block. If `hci0` does not appear within 15 seconds, the command exits with
 status 1.
 
 `dms-companion bluetooth root-fix` is a one-time root operation. It masks
-`systemd-rfkill.socket` and `systemd-rfkill.service`, sets `AutoEnable=true`
+`systemd-rfkill.socket` and `systemd-rfkill.service`, sets `AutoEnable=false`
 in `/etc/bluetooth/main.conf`, restarts Bluetooth, and clears saved rfkill
-blocks. Only run it if the adapter is blocked again after reboot.
+blocks. The early systemd unit still restores saved power at boot, so
+auto-enabling the adapter would only override an off preference after resume.
+Only run it if the adapter is blocked again after reboot.
 
 ## State files and rollback
 
@@ -229,7 +235,7 @@ No config files are rewritten by installation or removal.
 | LibreOffice icons or theme never change | `soffice` is installed; the icon theme for the selected family is installed; `dms-companion-libreoffice-icons.service` is enabled; check `registrymodifications.xcu` for `SymbolStyle`, `ApplicationAppearance`, and `CurrentColorScheme` |
 | LibreOffice stays light in dark mode | Check `ApplicationAppearance=2` and `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
 | Ruler or area behind the page turns bright in dark mode | Check `BaseColor`/`AppBackground` `Light`/`Dark` values of `1776411`/`3289135` under `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
-| LibreOffice uses the wrong family | Check `family=` in `~/.config/dms-companion/libreoffice-icons.conf`; unknown values fall back to `papirus` |
+| LibreOffice uses the wrong family | Check `family=` in `~/.config/dms-companion/libreoffice-icons.conf`; run `libreoffice-icons list` to see installed styles |
 | LibreOffice icons or theme change after closing the app | Expected: profile edits are deferred while `soffice.bin` is running |
 | Bluetooth state is wrong at the greeter | Early system unit enabled; newest `/home/*/.local/state/bluetooth/power` contains `true` or `false`; check `journalctl -u dms-companion-bluetooth-early.service` |
 | Bluetooth state resets after login | Bluetooth user daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |

@@ -33,6 +33,7 @@ terakhir.
 | Fokus workspace sebelumnya dengan wrap-around | `dms-companion workspace prev` |
 | Paksa sinkron ikon sekarang | `dms-companion flatpak-icons apply` |
 | Jalankan pengawas ikon Flatpak di foreground | `dms-companion flatpak-icons daemon` |
+| Tampilkan gaya ikon LibreOffice yang terpasang | `dms-companion libreoffice-icons list` |
 | Terapkan ikon dan tema LibreOffice sesuai config sekarang | `dms-companion libreoffice-icons apply` |
 | Jalankan pengawas ikon dan tema LibreOffice | `dms-companion libreoffice-icons daemon` |
 | Terapkan state Bluetooth terbaru sebelum greeter | `dms-companion bluetooth apply-saved` |
@@ -120,8 +121,10 @@ Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
 ## Cara kerja sinkron ikon dan tema LibreOffice
 
 1. `dms ipc call theme getMode` menentukan `light` atau `dark`.
-2. Config family opsional memilih `papirus`, `colibre`, `breeze`, atau `sifr`.
-3. Mode light memakai gaya family tersebut; mode dark memakai varian `_dark`.
+2. Config family opsional memilih gaya ikon LibreOffice apa pun, yang bisa dilihat
+   dengan `libreoffice-icons list` atau ditulis manual.
+3. Mode light memakai gaya itu apa adanya; mode dark mengutamakan varian
+   `_dark` jika terpasang, jika tidak tetap memakai gaya yang dikonfigurasi.
 4. Tampilan ditetapkan eksplisit: `ApplicationAppearance` bernilai `1` untuk
    light atau `2` untuk dark, dan `CurrentColorScheme` bernilai
    `COLOR_SCHEME_LIBREOFFICE_LIGHT` atau `COLOR_SCHEME_LIBREOFFICE_DARK`.
@@ -148,27 +151,26 @@ Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
 
 ### Memilih family ikon
 
-Buat `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf`, atau
+Lihat dulu isi sistem, lalu tulis gaya pilihan ke
+`$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf`, atau
 `~/.config/dms-companion/libreoffice-icons.conf` jika `XDG_CONFIG_HOME` tidak
 disetel:
 
 ```sh
+$ dms-companion libreoffice-icons list
 $ mkdir -p ~/.config/dms-companion
-$ printf '%s\n' 'family=breeze' > ~/.config/dms-companion/libreoffice-icons.conf
+$ printf '%s\n' 'family=sukapura' > ~/.config/dms-companion/libreoffice-icons.conf
 $ dms-companion libreoffice-icons apply
 ```
 
-| Family | Gaya light | Gaya dark |
-| --- | --- | --- |
-| `papirus` (default) | `papirus` | `papirus_dark` |
-| `colibre` | `colibre` | `colibre_dark` |
-| `breeze` | `breeze` | `breeze_dark` |
-| `sifr` | `sifr` | `sifr_dark` |
-
-Nilai tidak peka huruf besar/kecil. File yang tidak ada, nilai kosong, atau nilai
-tidak dikenal jatuh ke `papirus`. Daemon membaca ulang file itu tiap lima detik,
-sehingga perubahan family segera diterapkan. Pasang paket tema ikon LibreOffice
-yang sesuai dengan family yang dipilih.
+Daftar diambil dari `images_*.zip` di direktori share/config LibreOffice yang
+aktif. Nilai tidak peka huruf besar/kecil dan tidak dicek terhadap daftar tetap.
+Mode light memakai gaya itu apa adanya. Mode dark mengutamakan `<family>_dark`
+jika terpasang, atau `<base>_dark_svg` untuk family SVG; jika tidak ada, gaya
+yang dikonfigurasi tetap dipakai. Nama dark eksplisit juga dipakai apa adanya.
+File yang tidak ada atau nilai kosong memakai `papirus`; nilai lain dipakai
+apa adanya tanpa fallback. Daemon membaca ulang file itu tiap lima detik. Pasang
+paket tema ikon LibreOffice yang sesuai dengan family yang dipilih.
 
 Mode `Automatic` bawaan LibreOffice hanya mengenal pasangan terang/gelap
 hardcoded miliknya. Mode itu tidak mengganti varian Papirus karena tema ikon
@@ -194,7 +196,9 @@ Setelah login, daemon Bluetooth user tetap membaca
 `$XDG_STATE_HOME/bluetooth/power` dan menerapkan nilainya. Selanjutnya daemon
 memantau perubahan `Powered` di BlueZ dan menulisnya kembali, sehingga toggle
 dari control center DMS, Blueman, atau `bluetoothctl` tetap tersimpan saat login
-berikutnya.
+berikutnya. Suspend/resume dikecualikan: saat adapter muncul lagi setelah resume,
+nilai tersimpan dipasang kembali, bukan menganggap auto power-on BlueZ sebagai
+toggle user.
 
 `dms-companion bluetooth toggle` membalik daya secara langsung. Saat mengaktifkan
 dan rfkill sedang soft-blocked, perintah memanggil `pkexec` untuk membuka blokir
@@ -203,9 +207,10 @@ perintah keluar dengan status 1.
 
 `dms-companion bluetooth root-fix` adalah operasi root sekali pakai. Perintah
 ini memask `systemd-rfkill.socket` dan `systemd-rfkill.service`, menetapkan
-`AutoEnable=true` di `/etc/bluetooth/main.conf`, merestart Bluetooth, dan
-membersihkan blokir rfkill tersimpan. Jalankan hanya jika adapter kembali
-terblokir setelah reboot.
+`AutoEnable=false` di `/etc/bluetooth/main.conf`, merestart Bluetooth, dan
+membersihkan blokir rfkill tersimpan. Unit systemd awal tetap memulihkan daya
+tersimpan saat boot, jadi auto-enable hanya akan menimpa preferensi mati setelah
+resume. Jalankan hanya jika adapter kembali terblokir setelah reboot.
 
 ## File state dan rollback
 
@@ -235,7 +240,7 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Ikon atau tema LibreOffice tidak pernah berubah | `soffice` terpasang; paket tema ikon untuk family terpilih terpasang; `dms-companion-libreoffice-icons.service` aktif; cek `SymbolStyle`, `ApplicationAppearance`, dan `CurrentColorScheme` di `registrymodifications.xcu` |
 | LibreOffice tetap terang saat mode gelap | Cek `ApplicationAppearance=2` dan `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
 | Penggaris atau area di belakang halaman jadi terang saat mode gelap | Cek nilai `Light`/`Dark` `BaseColor`/`AppBackground` sebesar `1776411`/`3289135` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
-| LibreOffice memakai family salah | Cek `family=` di `~/.config/dms-companion/libreoffice-icons.conf`; nilai tidak dikenal jatuh ke `papirus` |
+| LibreOffice memakai family salah | Cek `family=` di `~/.config/dms-companion/libreoffice-icons.conf`; jalankan `libreoffice-icons list` untuk melihat gaya yang terpasang |
 | Ikon atau tema LibreOffice berubah setelah aplikasi ditutup | Memang demikian: perubahan profil ditunda saat `soffice.bin` masih berjalan |
 | Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |
 | Daya Bluetooth reset setelah login | Daemon Bluetooth user aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
