@@ -334,6 +334,90 @@ static char *config_path(const char *name)
     return buffer_take(&path);
 }
 
+typedef struct {
+    time_t mtime;
+    time_t ctime;
+    ino_t ino;
+} FileStamp;
+
+static bool file_stamp(const char *path, FileStamp *stamp)
+{
+    struct stat st;
+
+    if (stat(path, &st) != 0) {
+        return false;
+    }
+    stamp->mtime = st.st_mtime;
+    stamp->ctime = st.st_ctime;
+    stamp->ino = st.st_ino;
+    return true;
+}
+
+static bool stamp_equal(const FileStamp *left, const FileStamp *right)
+{
+    return left->mtime == right->mtime && left->ctime == right->ctime &&
+           left->ino == right->ino;
+}
+
+static int refresh_kitty_config(const char *path)
+{
+    if (utimensat(AT_FDCWD, path, NULL, 0) != 0) {
+        fprintf(stderr, "dms-companion: cannot refresh %s: %s\n", path,
+                strerror(errno));
+        return 1;
+    }
+    puts("Kitty config reload requested");
+    return 0;
+}
+
+static int kitty_apply(void)
+{
+    char *path = config_path("kitty/kitty.conf");
+    int status = refresh_kitty_config(path);
+
+    free(path);
+    return status;
+}
+
+static void warn_native_kitty_theme(const char *name)
+{
+    char *path = config_path(name);
+
+    if (access(path, F_OK) == 0) {
+        fprintf(stderr,
+                "dms-companion: %s overrides DMS colors; remove it from Chezmoi\n",
+                path);
+    }
+    free(path);
+}
+
+static void watch_kitty(void)
+{
+    char *theme = config_path("kitty/dank-theme.conf");
+    char *conf = config_path("kitty/kitty.conf");
+    FileStamp last = {0};
+    bool have = file_stamp(theme, &last);
+
+    warn_native_kitty_theme("kitty/dark-theme.auto.conf");
+    warn_native_kitty_theme("kitty/light-theme.auto.conf");
+
+    while (!stopped) {
+        FileStamp now;
+        bool exists = file_stamp(theme, &now);
+
+        if (exists && (!have || !stamp_equal(&last, &now))) {
+            last = now;
+            have = true;
+            refresh_kitty_config(conf);
+        } else if (!exists) {
+            have = false;
+        }
+        sleep(1);
+    }
+    free(theme);
+    free(conf);
+}
+
 static void mkdir_p(const char *path)
 {
     char copy[PATH_MAX];
@@ -1354,9 +1438,13 @@ static void usage(FILE *stream)
           "  bluetooth daemon          Watch adapter power and save user toggles\n"
           "  bluetooth root-fix        One-time root fix for rfkill and AutoEnable\n"
           "\n"
+          "  kitty apply               Refresh kitty.conf so DMS colors reload\n"
+          "  kitty daemon              Watch DMS colors and refresh kitty.conf\n"
+          "\n"
           "Files:\n"
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"
           "  State:  $XDG_STATE_HOME/bluetooth/power (~/.local/state/bluetooth/power)\n"
+          "  Watches: ~/.config/kitty/dank-theme.conf -> kitty.conf\n"
           "\n"
           "See 'man dms-companion' for full documentation.\n",
           stream);
@@ -1424,6 +1512,15 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[2], "daemon") == 0) {
             watch_bluetooth();
+            return 0;
+        }
+    }
+    if (strcmp(argv[1], "kitty") == 0) {
+        if (strcmp(argv[2], "apply") == 0) {
+            return kitty_apply();
+        }
+        if (strcmp(argv[2], "daemon") == 0) {
+            watch_kitty();
             return 0;
         }
     }
