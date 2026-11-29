@@ -15,11 +15,13 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #define LINE_MAX_LEN 4096
 #define MAX_WORKSPACES 256
 #define MAX_ACTIVE_MONITORS 2
+#define BT_SETTLE_SECONDS 5
 
 static volatile sig_atomic_t stopped = 0;
 static pid_t active_monitors[MAX_ACTIVE_MONITORS] = {-1, -1};
@@ -1280,6 +1282,7 @@ static void watch_bluetooth(void)
     char line[LINE_MAX_LEN];
     bool sleeping = false;
     bool restore_pending = false;
+    time_t ignore_powered_until = 0;
 
     while (!stopped && !bt_adapter(adapter, sizeof(adapter))) {
         sleep(1);
@@ -1296,6 +1299,9 @@ static void watch_bluetooth(void)
         write_state(path, current);
     }
     free(saved);
+
+    /* BlueZ can emit synthetic Powered changes while the adapter settles. */
+    ignore_powered_until = time(NULL) + BT_SETTLE_SECONDS;
 
     if (monitor_start(bt_argv, &pid, &stream) < 0) {
         fputs("dms-companion: cannot start gdbus monitor\n", stderr);
@@ -1351,20 +1357,24 @@ static void watch_bluetooth(void)
                 if (strstr(line, "PrepareForSleep true")) {
                     sleeping = true;
                     restore_pending = false;
+                    ignore_powered_until = time(NULL) + BT_SETTLE_SECONDS;
                     sleep_signal = false;
                 } else if (strstr(line, "PrepareForSleep false")) {
                     sleeping = false;
                     restore_pending = true;
+                    ignore_powered_until = time(NULL) + BT_SETTLE_SECONDS;
                     sleep_signal = false;
                 } else if (strstr(line, "PrepareForSleep")) {
                     sleep_signal = true;
                 } else if (sleep_signal && strstr(line, "boolean true")) {
                     sleeping = true;
                     restore_pending = false;
+                    ignore_powered_until = time(NULL) + BT_SETTLE_SECONDS;
                     sleep_signal = false;
                 } else if (sleep_signal && strstr(line, "boolean false")) {
                     sleeping = false;
                     restore_pending = true;
+                    ignore_powered_until = time(NULL) + BT_SETTLE_SECONDS;
                     sleep_signal = false;
                 }
             }
@@ -1377,11 +1387,15 @@ static void watch_bluetooth(void)
 
         if (stream && FD_ISSET(fileno(stream), &fds)) {
             while (!stopped && fgets(line, sizeof(line), stream)) {
-                if (sleeping || restore_pending) {
+                if ((strstr(line, "InterfacesAdded") || strstr(line, "InterfacesRemoved")) &&
+                    strstr(line, adapter)) {
+                    ignore_powered_until = time(NULL) + BT_SETTLE_SECONDS;
+                    if (strstr(line, "InterfacesAdded")) {
+                        restore_pending = true;
+                    }
                     continue;
                 }
-                if (strstr(line, "InterfacesAdded") && strstr(line, adapter)) {
-                    restore_pending = true;
+                if (sleeping || restore_pending || time(NULL) < ignore_powered_until) {
                     continue;
                 }
                 if (!strstr(line, "Powered")) {
@@ -1400,6 +1414,7 @@ static void watch_bluetooth(void)
         }
 
         if (restore_pending && !sleeping) {
+            ignore_powered_until = time(NULL) + BT_SETTLE_SECONDS;
             bt_apply_saved_path(path);
             restore_pending = false;
         }

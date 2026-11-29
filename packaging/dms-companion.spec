@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice and Kitty
 
 License:        MIT
@@ -74,6 +74,9 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-22
+- Ignore synthetic BlueZ power during reinit and reapply saved power
+
 * Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-21
 - Reload Kitty config when DMS rewrites its theme colors
 - Warn when native Kitty auto themes override DMS colors

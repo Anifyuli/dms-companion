@@ -238,7 +238,9 @@ memantau perubahan `Powered` di BlueZ dan menulisnya kembali, sehingga toggle
 dari control center DMS, Blueman, atau `bluetoothctl` tetap tersimpan saat login
 berikutnya. Suspend/resume dikecualikan: saat adapter muncul lagi setelah resume,
 nilai tersimpan dipasang kembali, bukan menganggap auto power-on BlueZ sebagai
-toggle user.
+toggle user. Reinitialisasi adapter juga dikecualikan: saat start dan lima detik
+setelah BlueZ restart atau adapter muncul lagi, perubahan `Powered` sintetis
+diabaikan.
 
 `dms-companion bluetooth toggle` membalik daya secara langsung. Saat mengaktifkan
 dan rfkill sedang soft-blocked, perintah memanggil `pkexec` untuk membuka blokir

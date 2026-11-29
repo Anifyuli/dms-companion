@@ -170,8 +170,9 @@ replay the saved power state, then monitor BlueZ
 .B Powered
 changes and persist them. This captures toggles made by DMS, Blueman, or
 .BR bluetoothctl (1).
-Suspend and resume events are excluded: after the adapter reappears, the
-saved state is re-applied instead of recording BlueZ auto power-on.
+Suspend, resume, and adapter reinitialization are excluded: after the adapter
+reappears, the saved state is re-applied instead of recording synthetic BlueZ
+power changes.
 .TP
 .B bluetooth root-fix
 One-time root setup: mask

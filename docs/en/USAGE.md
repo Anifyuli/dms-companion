@@ -231,7 +231,9 @@ After login, the Bluetooth user daemon still reads
 `Powered` changes and writes them back, so toggles from the DMS control center,
 Blueman, or `bluetoothctl` survive the next login. Suspend and resume are
 excluded: when the adapter reappears after resume, the saved value is reapplied
-instead of recording BlueZ auto power-on as a user toggle.
+instead of recording BlueZ auto power-on as a user toggle. Adapter
+reinitialization is excluded the same way: startup and the five seconds after
+BlueZ restarts or the adapter is re-added ignore synthetic `Powered` changes.
 
 `dms-companion bluetooth toggle` flips power directly. When enabling power and
 rfkill is soft-blocked, it calls `pkexec` to unblock and clear systemd's saved

@@ -31,6 +31,7 @@ test-cli: $(BIN)
 	./tests/test_bluetooth_cli.sh ./$(BIN)
 	./tests/test_bluetooth_root_fix.sh ./$(BIN)
 	./tests/test_bluetooth_resume.sh ./$(BIN)
+	./tests/test_bluetooth_reinit.sh ./$(BIN)
 	./tests/test_kitty_cli.sh ./$(BIN)
 	./tests/test_completions.sh
 
