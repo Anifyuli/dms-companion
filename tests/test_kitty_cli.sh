@@ -13,6 +13,7 @@ mkdir -p "$tmp/kitty"
 "$bin" --help >"$tmp/help"
 grep -q 'kitty apply' "$tmp/help"
 grep -q 'kitty daemon' "$tmp/help"
+grep -q 'restart Kitty once' "$tmp/help"
 
 before=$(stat -c %Y "$tmp/kitty/kitty.conf")
 sleep 1

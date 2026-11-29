@@ -1445,6 +1445,7 @@ static void usage(FILE *stream)
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"
           "  State:  $XDG_STATE_HOME/bluetooth/power (~/.local/state/bluetooth/power)\n"
           "  Watches: ~/.config/kitty/dank-theme.conf -> kitty.conf\n"
+          "  Note: restart Kitty once after removing native auto themes\n"
           "\n"
           "See 'man dms-companion' for full documentation.\n",
           stream);

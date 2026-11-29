@@ -141,7 +141,8 @@ reload. If
 or
 .B light-theme.auto.conf
 exists, the daemon warns that these native auto themes are applied after config
-reloads and override DMS colors; remove them from Chezmoi.
+reloads and override DMS colors; remove them from Chezmoi. Restart Kitty once
+after removal, as a running instance keeps the old auto theme in memory.
 .TP
 .B bluetooth apply-saved
 Find the newest regular

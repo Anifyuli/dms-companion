@@ -261,7 +261,8 @@ rewrites that file, the daemon refreshes `kitty.conf` through the same path as
 so the included DMS files would otherwise stay invisible until an unrelated
 reload. If `dark-theme.auto.conf` or `light-theme.auto.conf` exist, the daemon
 warns that they override DMS colors; remove those native auto themes from
-Chezmoi.
+Chezmoi. Restart Kitty once after removal: a running instance keeps the old
+auto theme in memory.
 
 ### `bluetooth apply-saved`
 

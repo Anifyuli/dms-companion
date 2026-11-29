@@ -221,7 +221,8 @@ config dan membaca warna DMS terbaru.
 `dark-theme.auto.conf` atau `light-theme.auto.conf` ada, daemon memberi peringatan
 saat start: auto theme native Kitty diterapkan setelah reload config dan
 menimpa warna DMS. Hapus keduanya dari Chezmoi supaya DMS jadi satu-satunya
-penguasa warna.
+penguasa warna. Restart Kitty sekali setelah penghapusan: instance yang masih
+berjalan menyimpan auto theme lama di memori.
 
 ## Cara kerja persisten Bluetooth
 
@@ -281,7 +282,7 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Penggaris atau area di belakang halaman jadi terang saat mode gelap | Cek nilai `Light`/`Dark` `BaseColor`/`AppBackground` sebesar `1776411`/`3289135` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
 | LibreOffice memakai family salah | Cek `family=` di `~/.config/dms-companion/libreoffice-icons.conf`; jalankan `libreoffice-icons list` untuk melihat gaya yang terpasang |
 | Ikon atau tema LibreOffice berubah setelah aplikasi ditutup | Memang demikian: perubahan profil ditunda saat `soffice.bin` masih berjalan |
-| Kitty tetap gelap setelah DMS beralih ke terang | `dms-companion-kitty.service` aktif; `dark-theme.auto.conf`/`light-theme.auto.conf` sudah dihapus dari Chezmoi; `kitten @ get-colors` di dalam Kitty menampilkan background DMS |
+| Kitty tetap gelap setelah DMS beralih ke terang | `dms-companion-kitty.service` aktif; auto theme native sudah dihapus dari Chezmoi; Kitty sudah direstart sekali setelah penghapusan; `kitten @ get-colors` di dalam Kitty menampilkan background DMS |
 | Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |
 | Daya Bluetooth reset setelah login | Daemon Bluetooth user aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
 | Prompt `pkexec` dibatalkan | Toggle keluar status 1; state tidak ditulis |

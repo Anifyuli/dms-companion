@@ -215,7 +215,8 @@ reloads the config and reads the current DMS colors.
 `kitty.conf` whenever DMS rewrites it. If `dark-theme.auto.conf` or
 `light-theme.auto.conf` exists, the daemon warns on startup: those Kitty-native
 auto themes are applied after config reloads and override DMS colors. Remove
-them from Chezmoi so DMS stays the only color authority.
+them from Chezmoi so DMS stays the only color authority. Restart Kitty once
+after removal: a running instance keeps the old auto theme in memory.
 
 ## How Bluetooth persistence works
 
@@ -274,7 +275,7 @@ No config files are rewritten by installation or removal.
 | Ruler or area behind the page turns bright in dark mode | Check `BaseColor`/`AppBackground` `Light`/`Dark` values of `1776411`/`3289135` under `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
 | LibreOffice uses the wrong family | Check `family=` in `~/.config/dms-companion/libreoffice-icons.conf`; run `libreoffice-icons list` to see installed styles |
 | LibreOffice icons or theme change after closing the app | Expected: profile edits are deferred while `soffice.bin` is running |
-| Kitty stays dark after DMS switches to light | `dms-companion-kitty.service` enabled; `dark-theme.auto.conf`/`light-theme.auto.conf` removed from Chezmoi; `kitten @ get-colors` inside Kitty shows the DMS background |
+| Kitty stays dark after DMS switches to light | `dms-companion-kitty.service` enabled; native auto themes removed from Chezmoi; Kitty restarted once after removal; `kitten @ get-colors` inside Kitty shows the DMS background |
 | Bluetooth state is wrong at the greeter | Early system unit enabled; newest `/home/*/.local/state/bluetooth/power` contains `true` or `false`; check `journalctl -u dms-companion-bluetooth-early.service` |
 | Bluetooth state resets after login | Bluetooth user daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
 | `pkexec` prompt cancelled | Toggle exits with status 1; no state is written |
