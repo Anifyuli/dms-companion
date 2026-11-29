@@ -25,6 +25,8 @@ test-cli: $(BIN)
 	./tests/test_cli.sh ./$(BIN)
 	./tests/test_libreoffice_cli.sh ./$(BIN)
 	./tests/test_bluetooth_cli.sh ./$(BIN)
+	./tests/test_bluetooth_root_fix.sh ./$(BIN)
+	./tests/test_bluetooth_resume.sh ./$(BIN)
 
 test: test-core test-cli
 

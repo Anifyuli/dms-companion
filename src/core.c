@@ -210,51 +210,102 @@ static bool dms_safe_style(const char *style)
 {
     const unsigned char *cursor;
 
-    if (!style || !*style) {
+    if (!style || !*style || strlen(style) >= 256) {
         return false;
     }
     for (cursor = (const unsigned char *)style; *cursor; cursor++) {
-        if (!isalnum(*cursor) && *cursor != '_') {
+        if (*cursor < 0x20 || *cursor == 0x7f) {
             return false;
         }
     }
     return true;
 }
 
-static const char *libreoffice_families[] = {
-    "papirus",
-    "colibre",
-    "breeze",
-    "sifr",
-    NULL
-};
-
-static const char *libreoffice_dark_styles[] = {
-    "papirus_dark",
-    "colibre_dark",
-    "breeze_dark",
-    "sifr_dark",
-    NULL
-};
-
-const char *dms_libreoffice_family(const char *family)
+static char *dms_xml_escape(const char *value)
 {
-    if (family && *family) {
-        for (size_t i = 0; libreoffice_families[i]; i++) {
-            if (strcasecmp(family, libreoffice_families[i]) == 0) {
-                return libreoffice_families[i];
-            }
+    size_t len = strlen(value);
+    char *escaped = malloc(len * 6 + 1);
+    size_t out = 0;
+
+    if (!escaped) {
+        return NULL;
+    }
+    for (size_t i = 0; i < len; i++) {
+        switch (value[i]) {
+        case '&':
+            memcpy(escaped + out, "&amp;", 5);
+            out += 5;
+            break;
+        case '<':
+            memcpy(escaped + out, "&lt;", 4);
+            out += 4;
+            break;
+        case '>':
+            memcpy(escaped + out, "&gt;", 4);
+            out += 4;
+            break;
+        case '"':
+            memcpy(escaped + out, "&quot;", 6);
+            out += 6;
+            break;
+        case '\'':
+            memcpy(escaped + out, "&apos;", 6);
+            out += 6;
+            break;
+        default:
+            escaped[out++] = value[i];
+            break;
         }
     }
-    return libreoffice_families[0];
+    escaped[out] = '\0';
+    return escaped;
 }
 
-const char *dms_libreoffice_config_family(const char *text)
+#define LIBREOFFICE_DEFAULT_FAMILY "papirus"
+
+static char *libreoffice_normalize_family(const char *family)
+{
+    const char *start = family;
+    const char *end;
+    char *normalized;
+    size_t len;
+
+    if (!start) {
+        return strdup(LIBREOFFICE_DEFAULT_FAMILY);
+    }
+    while (*start && isspace((unsigned char)*start)) {
+        start++;
+    }
+    end = start + strlen(start);
+    while (end > start && isspace((unsigned char)end[-1])) {
+        end--;
+    }
+    if (end == start) {
+        return strdup(LIBREOFFICE_DEFAULT_FAMILY);
+    }
+    len = (size_t)(end - start);
+    normalized = malloc(len + 1);
+    if (!normalized) {
+        return NULL;
+    }
+    for (size_t i = 0; i < len; i++) {
+        normalized[i] = (char)tolower((unsigned char)start[i]);
+    }
+    normalized[len] = '\0';
+    return normalized;
+}
+
+char *dms_libreoffice_family(const char *family)
+{
+    return libreoffice_normalize_family(family);
+}
+
+char *dms_libreoffice_config_family(const char *text)
 {
     const char *line = text;
 
     if (!text) {
-        return libreoffice_families[0];
+        return strdup(LIBREOFFICE_DEFAULT_FAMILY);
     }
     while (*line) {
         const char *end = strpbrk(line, "\r\n");
@@ -273,7 +324,7 @@ const char *dms_libreoffice_config_family(const char *text)
                 cursor++;
             }
             if (cursor < end && *cursor == '=') {
-                char value[128];
+                char value[256];
 
                 cursor++;
                 while (cursor < end && isspace((unsigned char)*cursor)) {
@@ -284,12 +335,13 @@ const char *dms_libreoffice_config_family(const char *text)
                 }
                 if (end > cursor && *cursor != '#') {
                     size_t len = (size_t)(end - cursor);
+
                     if (len >= sizeof(value)) {
                         len = sizeof(value) - 1;
                     }
                     memcpy(value, cursor, len);
                     value[len] = '\0';
-                    return dms_libreoffice_family(value);
+                    return libreoffice_normalize_family(value);
                 }
             }
         }
@@ -298,22 +350,79 @@ const char *dms_libreoffice_config_family(const char *text)
         }
         line = strpbrk(line, "\r\n") + 1;
     }
-    return libreoffice_families[0];
+    return strdup(LIBREOFFICE_DEFAULT_FAMILY);
 }
 
-const char *dms_libreoffice_symbol_style(DmsMode mode, const char *family)
+bool dms_libreoffice_style_available(const char *style,
+                                     const char *const *available, size_t count)
 {
-    if (mode == DMS_MODE_NONE) {
-        return "";
+    if (!style || !*style || !available) {
+        return false;
     }
-    family = dms_libreoffice_family(family);
-    for (size_t i = 0; libreoffice_families[i]; i++) {
-        if (strcmp(family, libreoffice_families[i]) == 0) {
-            return mode == DMS_MODE_LIGHT ? libreoffice_families[i]
-                                          : libreoffice_dark_styles[i];
+    for (size_t i = 0; i < count; i++) {
+        if (available[i] && strcmp(style, available[i]) == 0) {
+            return true;
         }
     }
-    return "";
+    return false;
+}
+
+static bool libreoffice_has_dark_component(const char *style)
+{
+    const char *dark = strstr(style, "_dark");
+
+    while (dark) {
+        if (dark[5] == '\0' || dark[5] == '_') {
+            return true;
+        }
+        dark = strstr(dark + 5, "_dark");
+    }
+    return false;
+}
+
+static char *libreoffice_dark_style(const char *family,
+                                    const char *const *available, size_t count)
+{
+    char *candidate;
+    size_t len;
+
+    if (!family || !*family || libreoffice_has_dark_component(family)) {
+        return strdup(family ? family : "");
+    }
+    len = strlen(family);
+    if (len >= 4 && strcmp(family + len - 4, "_svg") == 0) {
+        candidate = malloc(len - 4 + strlen("_dark_svg") + 1);
+        if (!candidate) {
+            return NULL;
+        }
+        memcpy(candidate, family, len - 4);
+        strcpy(candidate + len - 4, "_dark_svg");
+    } else {
+        candidate = malloc(len + strlen("_dark") + 1);
+        if (!candidate) {
+            return NULL;
+        }
+        strcpy(candidate, family);
+        strcat(candidate, "_dark");
+    }
+    if (!available || count == 0 ||
+        dms_libreoffice_style_available(candidate, available, count)) {
+        return candidate;
+    }
+    free(candidate);
+    return strdup(family);
+}
+
+char *dms_libreoffice_symbol_style(DmsMode mode, const char *family,
+                                   const char *const *available, size_t count)
+{
+    if (mode == DMS_MODE_NONE) {
+        return strdup("");
+    }
+    if (mode == DMS_MODE_DARK) {
+        return libreoffice_dark_style(family, available, count);
+    }
+    return strdup(family ? family : "");
 }
 
 static bool dms_libreoffice_item_prop(const char *xml, const char *path_at,
@@ -350,27 +459,40 @@ static bool dms_libreoffice_item_prop(const char *xml, const char *path_at,
 static char *dms_patch_xcu_prop(const char *xml, const char *path,
                                 const char *prop_name, const char *value)
 {
-    char prop[512];
-    char item[768];
+    char *escaped;
+    char *prop = NULL;
+    char *item = NULL;
     const char *limit;
     const char *path_at;
     const char *item_start;
     const char *item_end;
     const char *prop_start;
     const char *prop_end;
-    char *result;
+    char *result = NULL;
     bool replaced = false;
 
     if (!xml || !path || !prop_name || !dms_safe_style(value)) {
         return NULL;
     }
-    snprintf(prop, sizeof(prop), "<prop %s oor:op=\"fuse\"><value>%s</value></prop>",
-             prop_name, value);
-    snprintf(item, sizeof(item), "<item %s>%s</item>\n", path, prop);
+    escaped = dms_xml_escape(value);
+    if (!escaped) {
+        return NULL;
+    }
+    prop = malloc(strlen(prop_name) + strlen(escaped) + 64);
+    if (!prop) {
+        goto fail;
+    }
+    snprintf(prop, strlen(prop_name) + strlen(escaped) + 64,
+             "<prop %s oor:op=\"fuse\"><value>%s</value></prop>", prop_name, escaped);
+    item = malloc(strlen(path) + strlen(prop) + 64);
+    if (!item) {
+        goto fail;
+    }
+    snprintf(item, strlen(path) + strlen(prop) + 64, "<item %s>%s</item>\n", path, prop);
 
     result = malloc(strlen(xml) + 1);
     if (!result) {
-        return NULL;
+        goto fail;
     }
     strcpy(result, xml);
 
@@ -383,10 +505,10 @@ static char *dms_patch_xcu_prop(const char *xml, const char *path,
                                            result + (prop_end - xml), prop);
 
             free(result);
-            if (!next) {
-                return NULL;
-            }
             result = next;
+            if (!next) {
+                goto fail;
+            }
             replaced = true;
             limit = item_start ? item_start : path_at;
         } else {
@@ -394,7 +516,7 @@ static char *dms_patch_xcu_prop(const char *xml, const char *path,
         }
     }
     if (replaced) {
-        return result;
+        goto done;
     }
 
     path_at = strstr(xml, path);
@@ -405,7 +527,11 @@ static char *dms_patch_xcu_prop(const char *xml, const char *path,
                                            result + (item_end - xml), prop);
 
             free(result);
-            return next;
+            result = next;
+            if (!next) {
+                goto fail;
+            }
+            goto done;
         }
     }
 
@@ -415,25 +541,39 @@ static char *dms_patch_xcu_prop(const char *xml, const char *path,
                                        result + (item_end - xml), item);
 
         free(result);
-        return next;
+        result = next;
+        if (!next) {
+            goto fail;
+        }
+        goto done;
     }
     if (!*xml) {
         size_t len = strlen(item) + 160;
         char *fresh = malloc(len);
 
-        free(result);
         if (!fresh) {
-            return NULL;
+            goto fail;
         }
         snprintf(fresh, len,
                  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                  "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\">\n"
                  "%s</oor:items>\n",
                  item);
+        free(escaped);
+        free(prop);
+        free(item);
+        free(result);
         return fresh;
     }
+
+fail:
     free(result);
-    return NULL;
+    result = NULL;
+done:
+    free(item);
+    free(prop);
+    free(escaped);
+    return result;
 }
 
 char *dms_libreoffice_patch_xcu(const char *xml, const char *style)

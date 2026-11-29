@@ -112,23 +112,57 @@ static void test_should_apply(void)
     CHECK(dms_should_apply("dark:Papirus-Dark", DMS_MODE_DARK, "Papirus-Dark", true));
 }
 
+static void check_family(const char *value, const char *expected)
+{
+    char *family = dms_libreoffice_family(value);
+
+    CHECK(family != NULL);
+    if (family) {
+        CHECK(strcmp(family, expected) == 0);
+        free(family);
+    }
+}
+
+static void check_style(DmsMode mode, const char *family,
+                        const char *const *available, size_t count,
+                        const char *expected)
+{
+    char *style = dms_libreoffice_symbol_style(mode, family, available, count);
+
+    CHECK(style != NULL);
+    if (style) {
+        CHECK(strcmp(style, expected) == 0);
+        free(style);
+    }
+}
+
 static void test_libreoffice_style(void)
 {
-    CHECK(strcmp(dms_libreoffice_family(NULL), "papirus") == 0);
-    CHECK(strcmp(dms_libreoffice_family(""), "papirus") == 0);
-    CHECK(strcmp(dms_libreoffice_family("COLIBRE"), "colibre") == 0);
-    CHECK(strcmp(dms_libreoffice_family("bogus"), "papirus") == 0);
+    const char *available[] = {
+        "breeze", "breeze_dark", "breeze_dark_svg", "breeze_svg",
+        "colibre", "colibre_dark", "papirus", "papirus_dark",
+        "sifr", "sifr_dark", "sukapura", "sukapura_dark", "yaru"};
+    size_t count = sizeof(available) / sizeof(available[0]);
 
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_LIGHT, "papirus"), "papirus") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_DARK, "papirus"), "papirus_dark") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_LIGHT, "colibre"), "colibre") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_DARK, "colibre"), "colibre_dark") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_LIGHT, "breeze"), "breeze") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_DARK, "breeze"), "breeze_dark") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_LIGHT, "sifr"), "sifr") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_DARK, "sifr"), "sifr_dark") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_DARK, "bogus"), "papirus_dark") == 0);
-    CHECK(strcmp(dms_libreoffice_symbol_style(DMS_MODE_NONE, "papirus"), "") == 0);
+    check_family(NULL, "papirus");
+    check_family("", "papirus");
+    check_family("COLIBRE", "colibre");
+    check_family("Sukapura", "sukapura");
+    check_family("bogus", "bogus");
+
+    CHECK(dms_libreoffice_style_available("sukapura_dark", available, count));
+    CHECK(!dms_libreoffice_style_available("yaru_dark", available, count));
+
+    check_style(DMS_MODE_LIGHT, "papirus", available, count, "papirus");
+    check_style(DMS_MODE_DARK, "papirus", available, count, "papirus_dark");
+    check_style(DMS_MODE_LIGHT, "sukapura", available, count, "sukapura");
+    check_style(DMS_MODE_DARK, "sukapura", available, count, "sukapura_dark");
+    check_style(DMS_MODE_DARK, "yaru", available, count, "yaru");
+    check_style(DMS_MODE_DARK, "bogus", available, count, "bogus");
+    check_style(DMS_MODE_DARK, "breeze_svg", available, count, "breeze_dark_svg");
+    check_style(DMS_MODE_DARK, "breeze_dark", available, count, "breeze_dark");
+    check_style(DMS_MODE_DARK, "colibre", NULL, 0, "colibre_dark");
+    check_style(DMS_MODE_NONE, "papirus", available, count, "");
 
     CHECK(!dms_should_apply("dark:papirus_dark", DMS_MODE_DARK, "papirus_dark", false));
     CHECK(dms_should_apply("dark:papirus", DMS_MODE_DARK, "papirus_dark", false));
@@ -137,11 +171,26 @@ static void test_libreoffice_style(void)
 
 static void test_libreoffice_config_family(void)
 {
-    CHECK(strcmp(dms_libreoffice_config_family(NULL), "papirus") == 0);
-    CHECK(strcmp(dms_libreoffice_config_family("# no family here\n"), "papirus") == 0);
-    CHECK(strcmp(dms_libreoffice_config_family("family = Breeze\n"), "breeze") == 0);
-    CHECK(strcmp(dms_libreoffice_config_family("icon-theme=x\nfamily=colibre\n"), "colibre") == 0);
-    CHECK(strcmp(dms_libreoffice_config_family("family=bogus\n"), "papirus") == 0);
+    char *family;
+
+    family = dms_libreoffice_config_family(NULL);
+    CHECK(strcmp(family, "papirus") == 0);
+    free(family);
+    family = dms_libreoffice_config_family("# no family here\n");
+    CHECK(strcmp(family, "papirus") == 0);
+    free(family);
+    family = dms_libreoffice_config_family("family = Breeze\n");
+    CHECK(strcmp(family, "breeze") == 0);
+    free(family);
+    family = dms_libreoffice_config_family("icon-theme=x\nfamily=colibre\n");
+    CHECK(strcmp(family, "colibre") == 0);
+    free(family);
+    family = dms_libreoffice_config_family("family=sukapura\n");
+    CHECK(strcmp(family, "sukapura") == 0);
+    free(family);
+    family = dms_libreoffice_config_family("family=bogus\n");
+    CHECK(strcmp(family, "bogus") == 0);
+    free(family);
 }
 
 static void test_libreoffice_xcu_patch(void)

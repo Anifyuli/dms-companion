@@ -27,9 +27,12 @@ bool dms_workspace_target(const Workspace *list, size_t count, const char *direc
 
 char *dms_next_app(char **cursor);
 bool dms_should_apply(const char *cached, DmsMode mode, const char *theme, bool force);
-const char *dms_libreoffice_family(const char *family);
-const char *dms_libreoffice_config_family(const char *text);
-const char *dms_libreoffice_symbol_style(DmsMode mode, const char *family);
+char *dms_libreoffice_family(const char *family);
+char *dms_libreoffice_config_family(const char *text);
+bool dms_libreoffice_style_available(const char *style,
+                                     const char *const *available, size_t count);
+char *dms_libreoffice_symbol_style(DmsMode mode, const char *family,
+                                   const char *const *available, size_t count);
 char *dms_libreoffice_patch_xcu(const char *xml, const char *style);
 char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode);
 bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style);

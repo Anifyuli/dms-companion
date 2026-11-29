@@ -12,7 +12,7 @@ dms-companion \- DMS companion utilities for Niri and Flatpak
 .br
 .B dms-companion
 .B libreoffice-icons
-.I apply|daemon
+.I apply|list|daemon
 .br
 .B dms-companion
 .B bluetooth
@@ -61,13 +61,20 @@ Identical
 .B mode:theme
 pairs are cached in the state file.
 .TP
+.B libreoffice-icons list
+Print icon styles installed with LibreOffice, one per line. Names are read from
+.B images_*.zip
+in the active LibreOffice share/config directory. No built-in family list is
+used, and any printed name can be set as the configured family.
+.TP
 .B libreoffice-icons apply
 Read the current DMS mode and the configured icon family, then atomically patch
 the LibreOffice user profile.
 .B SymbolStyle
 gets the family style for light mode or its
 .B _dark
-variant for dark mode.
+variant for dark mode when that style is installed; otherwise the configured
+style is kept.
 .B ApplicationAppearance
 becomes 1 for light or 2 for dark, and
 .B CurrentColorScheme
@@ -75,13 +82,12 @@ becomes
 .B COLOR_SCHEME_LIBREOFFICE_LIGHT
 or
 .BR COLOR_SCHEME_LIBREOFFICE_DARK .
-Supported families are
-.BR papirus ,
-.BR colibre ,
-.BR breeze ,
-and
-.BR sifr .
-The default is
+Family names are not restricted to a fixed list. Light mode uses the
+configured style as-is. Dark mode prefers
+.BI <family> _dark
+when installed, with no fallback to a built-in family. SVG families prefer
+.BI <base> _dark_svg.
+The default family is
 .BR papirus .
 Explicit values are used instead of Automatic because desktop detection can
 stay light while DMS is dark. UI colors in the selected scheme are written
@@ -132,6 +138,8 @@ replay the saved power state, then monitor BlueZ
 .B Powered
 changes and persist them. This captures toggles made by DMS, Blueman, or
 .BR bluetoothctl (1).
+Suspend and resume events are excluded: after the adapter reappears, the
+saved state is re-applied instead of recording BlueZ auto power-on.
 .TP
 .B bluetooth root-fix
 One-time root setup: mask
@@ -139,10 +147,11 @@ One-time root setup: mask
 and
 .BR systemd-rfkill.service ,
 set
-.B AutoEnable=true
+.B AutoEnable=false
 in
 .BR /etc/bluetooth/main.conf ,
 restart Bluetooth, unblock rfkill, and clear saved rfkill blocks.
+The early systemd unit still restores saved power at boot.
 Run once only when the adapter is re-blocked after reboot.
 .SH systemd UNITS
 .TP

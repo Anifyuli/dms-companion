@@ -2,7 +2,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        17%{?dist}
+Release:        18%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak and LibreOffice
 
 License:        MIT
@@ -70,6 +70,13 @@ fi
 %{_datadir}/doc/%{name}/
 
 %changelog
+* Sun Nov 29 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-18
+- Disable BlueZ AutoEnable and reapply saved power after suspend or resume
+- Do not record resume-time adapter power as user preference
+- Accept arbitrary LibreOffice icon families without fixed-list fallback
+- Add libreoffice-icons list for installed icon style discovery
+- Escape icon style values before writing LibreOffice XML
+
 * Sat Nov 28 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-17
 - Keep only the LibreOffice paper bright in dark mode
 - Restore dark ruler and dark application background behind the page

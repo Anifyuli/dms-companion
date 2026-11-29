@@ -7,7 +7,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir -p "$tmp/bin" "$tmp/home/.config/dms-companion" \
-    "$tmp/home/.config/libreoffice/4/user" "$tmp/state"
+    "$tmp/home/.config/libreoffice/4/user" "$tmp/state" "$tmp/share/config"
+for style in papirus papirus_dark colibre colibre_dark sukapura sukapura_dark \
+    yaru helpimg; do
+    : >"$tmp/share/config/images_$style.zip"
+done
 config="$tmp/home/.config/dms-companion/libreoffice-icons.conf"
 : >"$config"
 printf '%s\n' dark >"$tmp/mode"
@@ -80,6 +84,15 @@ assert_appearance() {
     fi
 }
 
+"$bin" libreoffice-icons list >"$tmp/list"
+grep -qx 'sukapura' "$tmp/list"
+grep -qx 'sukapura_dark' "$tmp/list"
+grep -qx 'yaru' "$tmp/list"
+if grep -q 'helpimg' "$tmp/list"; then
+    printf '%s\n' 'helper images must not be listed as icon styles' >&2
+    exit 1
+fi
+
 "$bin" libreoffice-icons apply
 grep -q '<value>papirus_dark</value>' "$xcu"
 assert_appearance 2 COLOR_SCHEME_LIBREOFFICE_DARK
@@ -103,15 +116,23 @@ printf '%s\n' light >"$tmp/mode"
 grep -q '<value>colibre</value>' "$xcu"
 assert_appearance 1 COLOR_SCHEME_LIBREOFFICE_LIGHT
 
-printf '%s\n' 'family=bogus' >"$config"
+printf '%s\n' 'family=sukapura' >"$config"
 printf '%s\n' dark >"$tmp/mode"
 "$bin" libreoffice-icons apply
-grep -q '<value>papirus_dark</value>' "$xcu"
+grep -q '<value>sukapura_dark</value>' "$xcu"
+
+printf '%s\n' 'family=yaru' >"$config"
+"$bin" libreoffice-icons apply
+grep -q '<value>yaru</value>' "$xcu"
+
+printf '%s\n' 'family=custom-icon' >"$config"
+"$bin" libreoffice-icons apply
+grep -q '<value>custom-icon</value>' "$xcu"
 
 : >"$config"
 printf '%s\n' dark >"$tmp/mode"
 printf '%s\n' 'dark:papirus_dark:theme-v4' >"$tmp/state/dms-libreoffice-icons"
-sed -i 's/<value>papirus_dark<\/value>/<value>colibre<\/value>/' "$xcu"
+sed -i 's/<value>custom-icon<\/value>/<value>colibre<\/value>/' "$xcu"
 "$bin" libreoffice-icons daemon
 grep -q '<value>papirus</value>' "$xcu"
 assert_appearance 1 COLOR_SCHEME_LIBREOFFICE_LIGHT

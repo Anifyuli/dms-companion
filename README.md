@@ -95,7 +95,8 @@ $ make DESTDIR=/tmp/dms-companion-root install
    [systemd units](#systemd-units).
 3. Reboot once so the pre-greeter Bluetooth unit applies the saved power state.
 4. Run `dms-companion flatpak-icons apply` after installing a new Flatpak app.
-5. Optional: set the LibreOffice icon family in
+5. Optional: run `dms-companion libreoffice-icons list` to see installed icon
+   styles, set one in
    `~/.config/dms-companion/libreoffice-icons.conf`, then run
    `dms-companion libreoffice-icons apply`. It syncs icons and the dark/light
    theme together.
@@ -105,7 +106,7 @@ $ make DESTDIR=/tmp/dms-companion-root install
 ```text
 dms-companion workspace next|prev
 dms-companion flatpak-icons apply|daemon
-dms-companion libreoffice-icons apply|daemon
+dms-companion libreoffice-icons apply|list|daemon
 dms-companion bluetooth apply-saved|toggle|daemon|root-fix
 ```
 
@@ -136,13 +137,33 @@ for `org.gnome.desktop.interface color-scheme` changes. On a real mode change
 it re-reads DMS and applies the new theme. Identical `mode:theme` pairs are
 cached, so repeated signals do not loop.
 
+### `libreoffice-icons list`
+
+Prints icon styles installed with LibreOffice, one per line. Names come from
+`images_*.zip` in the active LibreOffice share/config directory, so the list
+follows the system instead of a built-in family whitelist:
+
+```sh
+$ dms-companion libreoffice-icons list
+breeze
+breeze_dark
+colibre
+colibre_dark
+sukapura
+sukapura_dark
+yaru
+```
+
+Use any printed name as `family`. Custom names are also accepted; no validation
+against a fixed list is performed.
+
 ### `libreoffice-icons apply`
 
 Reads the current DMS mode and selected icon family, then patches the active
 user profile atomically:
 
-- `SymbolStyle` under `org.openoffice.Office.Common/Misc` gets the family style
-  or its `_dark` variant.
+- `SymbolStyle` under `org.openoffice.Office.Common/Misc` gets the configured
+  style, or its `_dark` variant when that style is installed.
 - `ApplicationAppearance` under `org.openoffice.Office.Common/Appearance`
   becomes `1` for light or `2` for dark.
 - `CurrentColorScheme` under `org.openoffice.Office.UI/ColorScheme` becomes
@@ -181,24 +202,22 @@ if LibreOffice drops `Light`/`Dark` values while rewriting
 
 Set `family` in `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf`, or
 `~/.config/dms-companion/libreoffice-icons.conf` when `XDG_CONFIG_HOME` is
-unset. Values are case-insensitive:
+unset. Values are case-insensitive and not restricted to a fixed list:
 
 ```sh
+$ dms-companion libreoffice-icons list
 $ mkdir -p ~/.config/dms-companion
-$ printf '%s\n' 'family=colibre' > ~/.config/dms-companion/libreoffice-icons.conf
+$ printf '%s\n' 'family=sukapura' > ~/.config/dms-companion/libreoffice-icons.conf
 $ dms-companion libreoffice-icons apply
 ```
 
-| Family | Light style | Dark style |
-| --- | --- | --- |
-| `papirus` (default) | `papirus` | `papirus_dark` |
-| `colibre` | `colibre` | `colibre_dark` |
-| `breeze` | `breeze` | `breeze_dark` |
-| `sifr` | `sifr` | `sifr_dark` |
-
-A missing file, empty value, or unknown value falls back to `papirus`. Install
-the matching LibreOffice icon theme package for the chosen family. The running
-daemon picks up config changes within five seconds.
+Light mode uses the configured style as-is. Dark mode prefers `<family>_dark`
+when that style is installed; otherwise it keeps the configured style. SVG
+families such as `breeze_svg` prefer `breeze_dark_svg`. Explicit dark names like
+`yaru_dark` are used unchanged. A missing file or empty value defaults to
+`papirus`; any other value is used verbatim, with no fallback to a built-in
+family. Install the matching LibreOffice icon theme package for the chosen
+family. The running daemon picks up config changes within five seconds.
 
 ### `bluetooth apply-saved`
 
@@ -216,14 +235,18 @@ writes the result to the state file. `pkexec` is used only for rfkill work.
 ### `bluetooth daemon`
 
 Waits for `hci0`, replays the saved state, then monitors BlueZ `Powered`
-changes made by DMS, Blueman, or `bluetoothctl` and records them.
+changes made by DMS, Blueman, or `bluetoothctl` and records them. Suspend and
+resume events are excluded: when the adapter reappears after suspend, the
+saved state is re-applied instead of being replaced by BlueZ auto power-on.
 
 ### `bluetooth root-fix`
 
 One-time root setup. It masks `systemd-rfkill.socket` and
-`systemd-rfkill.service`, enables `AutoEnable=true` in
+`systemd-rfkill.service`, sets `AutoEnable=false` in
 `/etc/bluetooth/main.conf`, restarts Bluetooth, and clears saved rfkill
-blocks. Run it once; it prompts through `pkexec`.
+blocks. The early systemd unit still restores the saved power at boot, so
+auto-enabling the adapter is unnecessary and would override an off preference
+after resume. Run it once; it prompts through `pkexec`.
 
 ## systemd units
 

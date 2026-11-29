@@ -19,14 +19,35 @@
 
 #define LINE_MAX_LEN 4096
 #define MAX_WORKSPACES 256
+#define MAX_ACTIVE_MONITORS 2
 
 static volatile sig_atomic_t stopped = 0;
-static pid_t active_monitor = -1;
+static pid_t active_monitors[MAX_ACTIVE_MONITORS] = {-1, -1};
+
+static void monitor_register(pid_t pid)
+{
+    for (size_t i = 0; i < MAX_ACTIVE_MONITORS; i++) {
+        if (active_monitors[i] <= 0) {
+            active_monitors[i] = pid;
+            return;
+        }
+    }
+}
+
+static void monitor_unregister(pid_t pid)
+{
+    for (size_t i = 0; i < MAX_ACTIVE_MONITORS; i++) {
+        if (active_monitors[i] == pid) {
+            active_monitors[i] = -1;
+            return;
+        }
+    }
+}
 
 static const char *ROOT_FIX_SCRIPT =
     "set -e\n"
     "systemctl mask systemd-rfkill.socket systemd-rfkill.service\n"
-    "sed -i 's/^#AutoEnable=.*/AutoEnable=true/; s/^AutoEnable=.*/AutoEnable=true/' "
+    "sed -i 's/^#AutoEnable=.*/AutoEnable=false/; s/^AutoEnable=.*/AutoEnable=false/' "
     "/etc/bluetooth/main.conf\n"
     "systemctl restart bluetooth\n"
     "rfkill unblock bluetooth\n"
@@ -102,8 +123,10 @@ static void on_sigterm(int sig)
 {
     (void)sig;
     stopped = 1;
-    if (active_monitor > 0) {
-        kill(active_monitor, SIGTERM);
+    for (size_t i = 0; i < MAX_ACTIVE_MONITORS; i++) {
+        if (active_monitors[i] > 0) {
+            kill(active_monitors[i], SIGTERM);
+        }
     }
 }
 
@@ -260,13 +283,14 @@ static int monitor_start(const char *const argv[], pid_t *pid, FILE **stream)
         waitpid(*pid, NULL, 0);
         return -1;
     }
-    active_monitor = *pid;
+    setvbuf(*stream, NULL, _IONBF, 0);
+    monitor_register(*pid);
     return 0;
 }
 
 static void monitor_stop(pid_t pid, FILE *stream)
 {
-    active_monitor = -1;
+    monitor_unregister(pid);
     if (stream) {
         fclose(stream);
     }
@@ -501,11 +525,117 @@ static char *libreoffice_xcu_path(void)
     return config_path("libreoffice/4/user/registrymodifications.xcu");
 }
 
-static const char *libreoffice_configured_family(void)
+static char *libreoffice_config_dir(void)
+{
+    static const char *script =
+        "p=$(command -v soffice 2>/dev/null) || exit 0\n"
+        "p=$(readlink -f \"$p\" 2>/dev/null) || exit 0\n"
+        "d=$(dirname \"$p\" 2>/dev/null) || exit 0\n"
+        "d=$(dirname \"$d\" 2>/dev/null) || exit 0\n"
+        "printf '%s\\n' \"$d/share/config\"\n";
+    const char *argv[] = {"sh", "-c", script, NULL};
+    Buffer output = {0};
+    char *dir;
+    size_t len;
+
+    if (run_command(argv, NULL, &output, NULL) != 0 || !output.data) {
+        buffer_free(&output);
+        return NULL;
+    }
+    dir = buffer_take(&output);
+    len = strlen(dir);
+    while (len && (dir[len - 1] == '\n' || dir[len - 1] == '\r')) {
+        dir[--len] = '\0';
+    }
+    if (!*dir) {
+        free(dir);
+        return NULL;
+    }
+    return dir;
+}
+
+static int compare_strings(const void *left, const void *right)
+{
+    const char *const *a = left;
+    const char *const *b = right;
+
+    return strcmp(*a, *b);
+}
+
+static char **libreoffice_styles(size_t *count)
+{
+    static const char *prefix = "images_";
+    static const char *suffix = ".zip";
+    const size_t prefix_len = strlen(prefix);
+    const size_t suffix_len = strlen(suffix);
+    char *dir = libreoffice_config_dir();
+    DIR *entries;
+    struct dirent *entry;
+    char **styles = NULL;
+    size_t total = 0;
+    size_t capacity = 0;
+
+    *count = 0;
+    if (!dir) {
+        return NULL;
+    }
+    entries = opendir(dir);
+    free(dir);
+    if (!entries) {
+        return NULL;
+    }
+    while ((entry = readdir(entries)) != NULL) {
+        const char *name = entry->d_name;
+        size_t len = strlen(name);
+        char *style;
+        bool duplicate = false;
+
+        if (len <= prefix_len + suffix_len ||
+            strncmp(name, prefix, prefix_len) != 0 ||
+            strcmp(name + len - suffix_len, suffix) != 0) {
+            continue;
+        }
+        style = strndup(name + prefix_len, len - prefix_len - suffix_len);
+        if (!style || !*style || strcmp(style, "helpimg") == 0) {
+            free(style);
+            continue;
+        }
+        for (size_t i = 0; i < total; i++) {
+            if (strcmp(styles[i], style) == 0) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (duplicate) {
+            free(style);
+            continue;
+        }
+        if (total == capacity) {
+            size_t next = capacity ? capacity * 2 : 16;
+            char **resized = realloc(styles, next * sizeof(*styles));
+
+            if (!resized) {
+                free(style);
+                break;
+            }
+            styles = resized;
+            capacity = next;
+        }
+        styles[total++] = style;
+    }
+    closedir(entries);
+    if (styles) {
+        qsort(styles, total, sizeof(*styles), compare_strings);
+    }
+    *count = total;
+    return styles;
+}
+
+static char *libreoffice_configured_family(void)
 {
     char *path = config_path("dms-companion/libreoffice-icons.conf");
     char *text = read_state(path);
-    const char *family = dms_libreoffice_config_family(text);
+    char *family = dms_libreoffice_config_family(text);
 
     free(text);
     free(path);
@@ -617,8 +747,10 @@ static bool libreoffice_profile_current(DmsMode mode, const char *style)
 static bool sync_libreoffice_icons(bool force, bool wait)
 {
     DmsMode mode = current_dms_mode();
-    const char *family = libreoffice_configured_family();
-    const char *style = dms_libreoffice_symbol_style(mode, family);
+    char *family = libreoffice_configured_family();
+    char **available;
+    size_t available_count = 0;
+    char *style;
     char style_key[256];
     char expected[320];
     char *cache_path;
@@ -628,11 +760,29 @@ static bool sync_libreoffice_icons(bool force, bool wait)
     bool needs;
     bool ok = false;
 
+    if (!family) {
+        return false;
+    }
+    available = libreoffice_styles(&available_count);
+    style = dms_libreoffice_symbol_style(mode, family,
+                                         (const char *const *)available,
+                                         available_count);
+    if (!style) {
+        free(available);
+        free(family);
+        return false;
+    }
     if (!*style) {
+        free(style);
+        free(available);
+        free(family);
         return false;
     }
     if (!libreoffice_installed()) {
         puts("LibreOffice not installed; skipped");
+        free(style);
+        free(available);
+        free(family);
         return false;
     }
     snprintf(style_key, sizeof(style_key), "%s:theme-v4", style);
@@ -665,6 +815,12 @@ done:
     free(pending);
     free(cache_path);
     free(pending_path);
+    free(style);
+    for (size_t i = 0; i < available_count; i++) {
+        free(available[i]);
+    }
+    free(available);
+    free(family);
     return ok;
 }
 
@@ -896,6 +1052,36 @@ static bool bt_wait_ready(char *adapter, size_t len)
     return false;
 }
 
+static bool bt_apply_saved_path(const char *path)
+{
+    char adapter[64] = "";
+    char value[8] = "";
+    char current[8] = "";
+    char *text = read_state(path);
+    bool applied = false;
+
+    if (!text) {
+        return false;
+    }
+    dms_parse_value(text, value, sizeof(value));
+    free(text);
+    if (strcmp(value, "true") != 0 && strcmp(value, "false") != 0) {
+        return false;
+    }
+    if (!bt_wait_ready(adapter, sizeof(adapter))) {
+        return false;
+    }
+    for (int attempt = 0; attempt < 5 && !stopped; attempt++) {
+        if (bt_set_powered(adapter, value) == 0 &&
+            bt_powered(adapter, current, sizeof(current)) && strcmp(current, value) == 0) {
+            applied = true;
+            break;
+        }
+        sleep(1);
+    }
+    return applied;
+}
+
 static int bluetooth_apply_saved(void)
 {
     char path[PATH_MAX] = "";
@@ -996,14 +1182,20 @@ static int bluetooth_toggle(void)
 
 static void watch_bluetooth(void)
 {
-    char adapter[64];
+    char adapter[64] = "";
     char current[8];
     char *path;
     char *saved;
-    const char *argv[] = {"gdbus", "monitor", "--system", "--dest", "org.bluez", NULL};
-    pid_t pid;
-    FILE *stream;
+    const char *bt_argv[] = {"gdbus", "monitor", "--system", "--dest", "org.bluez", NULL};
+    const char *sleep_argv[] = {"gdbus", "monitor", "--system", "--dest",
+                                "org.freedesktop.login1", NULL};
+    pid_t pid = -1;
+    pid_t sleep_pid = -1;
+    FILE *stream = NULL;
+    FILE *sleep_stream = NULL;
     char line[LINE_MAX_LEN];
+    bool sleeping = false;
+    bool restore_pending = false;
 
     while (!stopped && !bt_adapter(adapter, sizeof(adapter))) {
         sleep(1);
@@ -1021,21 +1213,120 @@ static void watch_bluetooth(void)
     }
     free(saved);
 
-    if (monitor_start(argv, &pid, &stream) < 0) {
+    if (monitor_start(bt_argv, &pid, &stream) < 0) {
         fputs("dms-companion: cannot start gdbus monitor\n", stderr);
         free(path);
         return;
     }
-    while (!stopped && fgets(line, sizeof(line), stream)) {
-        if (!strstr(line, "Powered")) {
-            continue;
+    if (monitor_start(sleep_argv, &sleep_pid, &sleep_stream) < 0) {
+        fputs("dms-companion: cannot start logind monitor\n", stderr);
+        monitor_stop(pid, stream);
+        free(path);
+        return;
+    }
+
+    while (!stopped && (stream || sleep_stream)) {
+        fd_set fds;
+        int maxfd = -1;
+        int ready;
+
+        FD_ZERO(&fds);
+        if (stream) {
+            int fd = fileno(stream);
+            if (fd >= 0) {
+                FD_SET(fd, &fds);
+                if (fd > maxfd) {
+                    maxfd = fd;
+                }
+            }
         }
-        if (bt_adapter(adapter, sizeof(adapter)) &&
-            bt_powered(adapter, current, sizeof(current))) {
-            write_state(path, current);
+        if (sleep_stream) {
+            int fd = fileno(sleep_stream);
+            if (fd >= 0) {
+                FD_SET(fd, &fds);
+                if (fd > maxfd) {
+                    maxfd = fd;
+                }
+            }
+        }
+        if (maxfd < 0) {
+            break;
+        }
+        ready = select(maxfd + 1, &fds, NULL, NULL, NULL);
+        if (ready < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            break;
+        }
+
+        if (sleep_stream && FD_ISSET(fileno(sleep_stream), &fds)) {
+            bool sleep_signal = false;
+
+            while (!stopped && fgets(line, sizeof(line), sleep_stream)) {
+                if (strstr(line, "PrepareForSleep true")) {
+                    sleeping = true;
+                    restore_pending = false;
+                    sleep_signal = false;
+                } else if (strstr(line, "PrepareForSleep false")) {
+                    sleeping = false;
+                    restore_pending = true;
+                    sleep_signal = false;
+                } else if (strstr(line, "PrepareForSleep")) {
+                    sleep_signal = true;
+                } else if (sleep_signal && strstr(line, "boolean true")) {
+                    sleeping = true;
+                    restore_pending = false;
+                    sleep_signal = false;
+                } else if (sleep_signal && strstr(line, "boolean false")) {
+                    sleeping = false;
+                    restore_pending = true;
+                    sleep_signal = false;
+                }
+            }
+            if (feof(sleep_stream)) {
+                monitor_stop(sleep_pid, sleep_stream);
+                sleep_stream = NULL;
+                sleep_pid = -1;
+            }
+        }
+
+        if (stream && FD_ISSET(fileno(stream), &fds)) {
+            while (!stopped && fgets(line, sizeof(line), stream)) {
+                if (sleeping || restore_pending) {
+                    continue;
+                }
+                if (strstr(line, "InterfacesAdded") && strstr(line, adapter)) {
+                    restore_pending = true;
+                    continue;
+                }
+                if (!strstr(line, "Powered")) {
+                    continue;
+                }
+                if (bt_adapter(adapter, sizeof(adapter)) &&
+                    bt_powered(adapter, current, sizeof(current))) {
+                    write_state(path, current);
+                }
+            }
+            if (feof(stream)) {
+                monitor_stop(pid, stream);
+                stream = NULL;
+                pid = -1;
+            }
+        }
+
+        if (restore_pending && !sleeping) {
+            bt_apply_saved_path(path);
+            restore_pending = false;
         }
     }
-    monitor_stop(pid, stream);
+
+    if (sleep_stream) {
+        monitor_stop(sleep_pid, sleep_stream);
+    }
+    if (stream) {
+        monitor_stop(pid, stream);
+    }
     free(path);
 }
 
@@ -1043,7 +1334,7 @@ static void usage(FILE *stream)
 {
     fputs("usage: dms-companion workspace next|prev\n"
           "       dms-companion flatpak-icons apply|daemon\n"
-          "       dms-companion libreoffice-icons apply|daemon\n"
+          "       dms-companion libreoffice-icons apply|list|daemon\n"
           "       dms-companion bluetooth apply-saved|toggle|daemon|root-fix\n",
           stream);
 }
@@ -1080,6 +1371,18 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "libreoffice-icons") == 0) {
         if (strcmp(argv[2], "apply") == 0) {
             return sync_libreoffice_icons(true, true) ? 0 : 1;
+        }
+        if (strcmp(argv[2], "list") == 0) {
+            char **styles;
+            size_t count = 0;
+
+            styles = libreoffice_styles(&count);
+            for (size_t i = 0; i < count; i++) {
+                puts(styles[i]);
+                free(styles[i]);
+            }
+            free(styles);
+            return 0;
         }
         if (strcmp(argv[2], "daemon") == 0) {
             watch_libreoffice_icons();
