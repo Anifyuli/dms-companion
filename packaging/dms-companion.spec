@@ -7,7 +7,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        27%{?dist}
+Release:        28%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty and Kvantum
 
 License:        MIT
@@ -146,6 +146,10 @@ fi
 %endif
 
 %changelog
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-28
+- Restore muted pill surfaces for secondary panel actions
+- Even out sidebar group spacing and keep dividers consistent
+
 * Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-27
 - Use Material button variants for header, panel, input, and LibreOffice actions
 - Keep panel switch synced to CLI state after every command

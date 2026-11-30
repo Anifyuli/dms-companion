@@ -27,6 +27,7 @@ Button {
         switch (control.effectiveVariant) {
         case "filled": return control.style.primary
         case "tonal": return control.style.alpha(control.style.primary, 0.18)
+        case "outlined": return control.style.controlColor
         default: return "transparent"
         }
     }

@@ -127,7 +127,7 @@ Item {
 
                         Layout.fillWidth: true
                         Layout.preferredHeight: sidebar.style ? sidebar.style.sidebarRowHeight : 56
-                        Layout.topMargin: sidebar.startsGroup(rowIndex)
+                        Layout.topMargin: rowIndex > 0 && sidebar.startsGroup(rowIndex)
                                           ? (sidebar.style ? sidebar.style.spacingXL : 16)
                                           : 0
                         Accessible.role: Accessible.Button
@@ -201,7 +201,7 @@ Item {
                             anchors.leftMargin: 16
                             anchors.rightMargin: 16
                             height: 1
-                            visible: sidebar.nextInGroup(rowIndex) && !active
+                            visible: sidebar.nextInGroup(rowIndex)
                             color: sidebar.style ? sidebar.style.dividerColor : "#49454f"
                         }
 
