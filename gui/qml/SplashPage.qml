@@ -82,11 +82,12 @@ Item {
                     Layout.preferredWidth: 200
                     style: page.style
                     model: [page.tr.t("layoutCenter"), page.tr.t("layoutMinimal"),
-                            page.tr.t("layoutBottom")]
-                    property var values: ["center", "minimal", "bottom"]
+                            page.tr.t("layoutBottom"), page.tr.t("layoutBrand")]
+                    property var values: ["center", "minimal", "bottom", "brand"]
                     Component.onCompleted: {
                         const v = String(page.prefs.layout || "center")
-                        splashLayout.currentIndex = v === "minimal" ? 1 : v === "bottom" ? 2 : 0
+                        splashLayout.currentIndex = v === "minimal" ? 1 :
+                            v === "bottom" ? 2 : v === "brand" ? 3 : 0
                     }
                     onActivated: function(index) {
                         companion.setSplashPref("layout", splashLayout.values[index])
@@ -140,7 +141,6 @@ Item {
                 style: page.style
                 title: page.tr.t("duration")
                 glyphName: "status"
-                last: true
 
                 DuxNumberStepper {
                     style: page.style
@@ -152,6 +152,63 @@ Item {
                     onRequested: function(next) {
                         companion.setSplashPref("duration", String(next))
                     }
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashLogo")
+                glyphName: "splash"
+
+                DuxField {
+                    id: logoField
+                    Layout.preferredWidth: 260
+                    style: page.style
+                    text: page.prefs.logo || ""
+                    onEditingFinished: companion.setSplashPref("logo", text)
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashFont")
+                glyphName: "status"
+
+                DuxField {
+                    id: fontField
+                    Layout.preferredWidth: 200
+                    style: page.style
+                    text: page.prefs.font || ""
+                    onEditingFinished: companion.setSplashPref("font", text)
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashBgColor")
+                glyphName: "palette"
+
+                DuxField {
+                    id: bgColorField
+                    Layout.preferredWidth: 200
+                    style: page.style
+                    text: page.prefs.bgColor || ""
+                    onEditingFinished: companion.setSplashPref("bgColor", text)
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashTextColor")
+                glyphName: "palette"
+                last: true
+
+                DuxField {
+                    id: textColorField
+                    Layout.preferredWidth: 200
+                    style: page.style
+                    text: page.prefs.textColor || ""
+                    onEditingFinished: companion.setSplashPref("textColor", text)
                 }
             }
         }

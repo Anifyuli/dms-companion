@@ -857,6 +857,10 @@ QVariantMap CompanionBridge::splashPrefs() const
     prefs[QStringLiteral("message")] = QStringLiteral("Desktop starting…");
     prefs[QStringLiteral("duration")] = 1800;
     prefs[QStringLiteral("layout")] = QStringLiteral("center");
+    prefs[QStringLiteral("logo")] = QString();
+    prefs[QStringLiteral("font")] = QString();
+    prefs[QStringLiteral("bgColor")] = QString();
+    prefs[QStringLiteral("textColor")] = QString();
     prefs[QStringLiteral("splashAvailable")] = !companionSplashPath().isEmpty();
 
     const QVariantMap stored = readIni(splashPrefsPath());
@@ -871,10 +875,24 @@ QVariantMap CompanionBridge::splashPrefs() const
     }
     const QString layout = stored.value(QStringLiteral("layout")).toString();
     if (layout == QStringLiteral("center") || layout == QStringLiteral("minimal") ||
-        layout == QStringLiteral("bottom")) {
+        layout == QStringLiteral("bottom") || layout == QStringLiteral("brand")) {
         prefs[QStringLiteral("layout")] = layout;
     }
+    const QString logo = stored.value(QStringLiteral("logo")).toString();
+    if (logo.length() <= 300) {
+        prefs[QStringLiteral("logo")] = logo;
+    }
+    const QString font = stored.value(QStringLiteral("font")).toString();
+    if (font.length() <= 64) {
+        prefs[QStringLiteral("font")] = font;
+    }
     static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+    for (const char *key : {"bgColor", "textColor"}) {
+        const QString color = stored.value(QLatin1String(key)).toString();
+        if (hexColor.match(color).hasMatch()) {
+            prefs[QLatin1String(key)] = color;
+        }
+    }
     const QString accent = stored.value(QStringLiteral("accent")).toString();
     if (hexColor.match(accent).hasMatch()) {
         prefs[QStringLiteral("accent")] = accent;
@@ -906,10 +924,17 @@ bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
                 v == QStringLiteral("system") || v == QStringLiteral("accent");
     } else if (key == QStringLiteral("layout")) {
         valid = v == QStringLiteral("center") || v == QStringLiteral("minimal") ||
-                v == QStringLiteral("bottom");
+                v == QStringLiteral("bottom") || v == QStringLiteral("brand");
     } else if (key == QStringLiteral("accent")) {
         static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
         valid = hexColor.match(v).hasMatch();
+    } else if (key == QStringLiteral("logo")) {
+        valid = v.length() <= 300;
+    } else if (key == QStringLiteral("font")) {
+        valid = v.length() <= 64;
+    } else if (key == QStringLiteral("bgColor") || key == QStringLiteral("textColor")) {
+        static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+        valid = v.isEmpty() || hexColor.match(v).hasMatch();
     } else if (key == QStringLiteral("title")) {
         valid = !v.isEmpty() && v.length() <= 120;
     } else if (key == QStringLiteral("message")) {
@@ -978,6 +1003,9 @@ void CompanionBridge::previewSplash()
         values[QStringLiteral("title")] = prefs.value(QStringLiteral("title")).toString();
         values[QStringLiteral("message")] = prefs.value(QStringLiteral("message")).toString();
         values[QStringLiteral("layout")] = prefs.value(QStringLiteral("layout")).toString();
+        for (const char *key : {"logo", "font", "bgColor", "textColor"}) {
+            values[QLatin1String(key)] = prefs.value(QLatin1String(key)).toString();
+        }
         const int duration = prefs.value(QStringLiteral("duration")).toInt();
         values[QStringLiteral("duration")] =
             QString::number(qMin(duration > 0 ? duration : kSplashPreviewMs,

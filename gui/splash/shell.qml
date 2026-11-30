@@ -19,6 +19,8 @@ ShellRoot {
     property string configPath: configOverride || configRoot + "/dms-companion-gui/prefs.conf"
     property bool started: false
     property real progress: 0
+    property real angle: 0
+    property string dmsVersion: ""
     property var prefs: ({
         theme: "dark",
         accent: "#8ab4f8",
@@ -26,6 +28,10 @@ ShellRoot {
         message: "Desktop starting…",
         duration: 1800,
         layout: "center",
+        logo: "",
+        font: "",
+        bgColor: "",
+        textColor: "",
         enabled: true
     })
 
@@ -46,19 +52,46 @@ ShellRoot {
             theme = Qt.styleHints.colorScheme === Qt.Light ? "light" : "dark";
         }
         const accent = root.prefs.accent || "#8ab4f8";
+        let p;
         if (theme === "accent") {
             const light = luminance(accent) > 0.55;
-            return {
+            p = {
                 bg: accent,
                 bar: light ? "#10131a" : "#f6f7f9",
                 text: light ? "#10131a" : "#f6f7f9",
-                message: light ? "#2b2f36" : "#d7dce4"
+                message: light ? "#2b2f36" : "#d7dce4",
+                track: light ? "rgba(16,19,26,0.25)" : "rgba(246,247,249,0.25)"
             };
+        } else if (theme === "light") {
+            p = { bg: "#f6f7f9", bar: accent, text: "#202124", message: "#444444",
+                  track: "rgba(0,0,0,0.15)" };
+        } else {
+            p = { bg: "#10131a", bar: accent, text: "#f2f3f5", message: "#b8bec9",
+                  track: "rgba(255,255,255,0.25)" };
         }
-        if (theme === "light") {
-            return { bg: "#f6f7f9", bar: accent, text: "#202124", message: "#444444" };
+        // Optional per-key colour overrides beat the theme palette.
+        if (/^#[0-9a-fA-F]{6}$/.test(root.prefs.bgColor || ""))
+            p.bg = root.prefs.bgColor;
+        if (/^#[0-9a-fA-F]{6}$/.test(root.prefs.textColor || "")) {
+            p.text = root.prefs.textColor;
+            p.message = root.prefs.textColor;
         }
-        return { bg: "#10131a", bar: accent, text: "#f2f3f5", message: "#b8bec9" };
+        return p;
+    }
+
+    function logoSource() {
+        const l = root.prefs.logo || "";
+        if (l === "")
+            return "";
+        if (/^(file|https?):\/\//.test(l))
+            return l;
+        if (l.charAt(0) === "/")
+            return "file://" + l;
+        return "";
+    }
+
+    function fontFamily() {
+        return root.prefs.font || "Noto Sans";
     }
 
     readonly property var pal: root.palette()
@@ -71,6 +104,10 @@ ShellRoot {
             message: root.prefs.message,
             duration: root.prefs.duration,
             layout: root.prefs.layout,
+            logo: root.prefs.logo,
+            font: root.prefs.font,
+            bgColor: root.prefs.bgColor,
+            textColor: root.prefs.textColor,
             enabled: root.prefs.enabled
         };
         const lines = String(text || "").split("\n");
@@ -94,8 +131,16 @@ ShellRoot {
                 if (duration >= 200 && duration <= 15000)
                     next.duration = duration;
             } else if (key === "layout" &&
-                       (value === "center" || value === "minimal" || value === "bottom"))
+                       (value === "center" || value === "minimal" ||
+                        value === "bottom" || value === "brand"))
                 next.layout = value;
+            else if (key === "logo" && value.length <= 300)
+                next.logo = value;
+            else if (key === "font" && value.length <= 64)
+                next.font = value;
+            else if ((key === "bgColor" || key === "textColor") &&
+                     (value === "" || /^#[0-9a-fA-F]{6}$/.test(value)))
+                next[key] = value;
             else if (key === "enabled")
                 next.enabled = value === "true";
         }
@@ -153,8 +198,120 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "dms-companion-splash"
 
-        // Layout "center": floating progress bar above the text block.
-        Rectangle {
+    // Layout "brand": the classic DMS splash — distro logo, spinner and
+    // branding strip, recoloured through the active palette.
+    Column {
+        visible: root.prefs.layout === "brand"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 12
+
+        Image {
+            anchors.horizontalCenter: parent.horizontalCenter
+            source: root.logoSource() !== "" ? root.logoSource()
+                   : "file:///usr/share/icons/hicolor/256x256/apps/fedora-logo-icon.png"
+            width: 96
+            height: 96
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+        }
+
+        Canvas {
+            id: spinner
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 32
+            height: 32
+            antialiasing: true
+            visible: root.prefs.layout === "brand"
+
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const cx = width / 2;
+                const cy = height / 2;
+                const radius = cx - 5;
+
+                ctx.lineWidth = 4;
+                ctx.lineCap = "round";
+                ctx.strokeStyle = root.pal.track;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = root.pal.bar;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, root.angle * Math.PI / 180,
+                    (root.angle + 235) * Math.PI / 180);
+                ctx.stroke();
+            }
+        }
+    }
+
+    Column {
+        visible: root.prefs.layout === "brand"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 32
+        spacing: 8
+
+        Image {
+            anchors.horizontalCenter: parent.horizontalCenter
+            source: "file:///usr/share/quickshell/dms/assets/danklogo.svg"
+            width: 40
+            height: 40
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+        }
+
+        Column {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 2
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.prefs.title
+                color: root.pal.text
+                font.family: root.fontFamily()
+                font.pixelSize: 14
+                font.bold: true
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.dmsVersion
+                color: root.pal.message
+                font.family: root.fontFamily()
+                font.pixelSize: 14
+                visible: root.dmsVersion !== ""
+            }
+        }
+    }
+
+    Timer {
+        interval: 16
+        repeat: true
+        running: root.started && root.prefs.enabled && root.prefs.layout === "brand"
+        onTriggered: {
+            root.angle = (root.angle + 8) % 360;
+            spinner.requestPaint();
+        }
+    }
+
+    Process {
+        running: root.started && root.prefs.layout === "brand"
+        command: ["dms", "version"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const match = /^dms\s+v(\S+)/.exec(text.trim());
+                if (match)
+                    root.dmsVersion = match[1];
+            }
+        }
+        stderr: StdioCollector {}
+    }
+
+    // Layout "center": floating progress bar above the text block.
+    Rectangle {
             visible: root.prefs.layout === "center"
             width: Math.min(220, splash.width / 2)
             height: 4
@@ -190,15 +347,27 @@ ShellRoot {
         }
 
         Column {
+            visible: root.prefs.layout !== "brand"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: root.prefs.layout === "bottom" ? -24 : 8
             spacing: root.prefs.layout === "minimal" ? 6 : 10
 
+            Image {
+                anchors.horizontalCenter: parent.horizontalCenter
+                source: root.logoSource()
+                width: 64
+                height: 64
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                visible: source !== ""
+            }
+
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.prefs.title
                 color: root.pal.text
+                font.family: root.fontFamily()
                 font.pixelSize: root.prefs.layout === "minimal" ? 20 : 26
                 font.bold: true
             }
@@ -207,6 +376,7 @@ ShellRoot {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.prefs.message
                 color: root.pal.message
+                font.family: root.fontFamily()
                 font.pixelSize: 14
                 visible: root.prefs.layout !== "minimal" || root.prefs.message !== ""
             }

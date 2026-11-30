@@ -32,11 +32,20 @@ Button {
         implicitWidth: 32
         implicitHeight: 32
         radius: 16
+        // DMS DWindowHeader: ghost buttons, but Close keeps a filled
+        // secondaryContainer surface with a contrasting glyph.
         color: !button.style ? "transparent"
-               : button.down ? button.style.pressColor
-               : button.hovered ? button.style.hoverColor
-               : button.muted ? button.style.selectedPill
+               : button.muted ? button.style.secondaryContainer
                : "transparent"
+
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: !button.style ? "transparent"
+                   : button.down ? button.style.pressColor
+                   : button.hovered ? button.style.hoverColor
+                   : "transparent"
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -56,7 +65,9 @@ Button {
             anchors.centerIn: parent
             name: button.glyphName
             size: 20
-            color: button.style ? button.style.onSurfaceVariant : "#cac4cf"
+            color: !button.style ? "#cac4cf"
+                   : button.muted ? button.style.onSecondaryContainer
+                   : button.style.onSurfaceVariant
         }
     }
 }

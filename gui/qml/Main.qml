@@ -88,7 +88,8 @@ ApplicationWindow {
                             font.pixelSize: win.style ? win.style.headerFontSize : 16
                             font.weight: Font.Medium
                             color: win.style ? win.style.onSurface : "#e6e0e9"
-                            horizontalAlignment: Text.AlignHCenter
+                            horizontalAlignment: win.width > 860
+                                               ? Text.AlignHCenter : Text.AlignLeft
                             elide: Text.ElideRight
                         }
                     }
@@ -205,6 +206,13 @@ ApplicationWindow {
         running: win.visible && !smokeMode
         onTriggered: companion.refresh()
     }
+
+    onVisibleChanged: {
+        if (visible)
+            companion.refresh()
+    }
+
+    onCurrentPageChanged: companion.refresh()
 
     Component.onCompleted: companion.refresh()
 }
