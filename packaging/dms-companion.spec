@@ -39,7 +39,6 @@ Requires:       %{dms_provider}
 Requires:       %{quickshell_provider}
 Requires:       qt6-qtbase
 Requires:       qt6-qtdeclarative
-Requires:       qt6-qtdeclarative
 
 %description -n dms-companion-gui
 A separate Qt/QML Material control plane for previewing splash settings,
