@@ -46,6 +46,46 @@ Item {
 
             SettingRow {
                 style: page.style
+                title: page.tr.t("creditsAuthor")
+                glyphName: "actions"
+                last: true
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Anifyuli"
+                    font.family: page.style ? page.style.fontFamily : ""
+                    font.pixelSize: 13
+                    color: page.style ? page.style.onSurfaceVariant : "#cac4cf"
+                }
+            }
+        }
+
+        SectionLabel {
+            Layout.fillWidth: true
+            style: page.style
+            text: page.tr.t("creditsTech")
+        }
+
+        Label {
+            Layout.fillWidth: true
+            text: page.tr.t("creditsStack")
+            font.family: page.style ? page.style.fontFamily : ""
+            font.pixelSize: 13
+            color: page.style ? page.style.onSurfaceVariant : "#cac4cf"
+            wrapMode: Text.Wrap
+        }
+
+        SectionLabel {
+            Layout.fillWidth: true
+            style: page.style
+            text: page.tr.t("creditsLicense")
+        }
+
+        SettingsGroup {
+            style: page.style
+
+            SettingRow {
+                style: page.style
                 title: page.tr.t("creditsLicense")
                 glyphName: "check"
 

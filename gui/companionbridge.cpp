@@ -66,6 +66,25 @@ fi
 state="${XDG_STATE_HOME:-$HOME/.local/state}"
 [ -n "$power" ] || power=$(cat "$state/bluetooth/power" 2>/dev/null || true)
 printf 'bluetooth.power=%s\n' "$power"
+for u in dms.service dms-splash.service niri.service; do
+  s=$(systemctl --user is-active "$u" 2>/dev/null)
+  [ -z "$s" ] && s=inactive
+  e=$(systemctl --user is-enabled "$u" 2>/dev/null)
+  [ -z "$e" ] && e=disabled
+  key=${u%.service}
+  printf 'unit.%s.active=%s\n' "$key" "$s"
+  printf 'unit.%s.enabled=%s\n' "$key" "$e"
+done
+for u in bluetooth.service dms-battery-threshold.service \
+         dms-companion-bluetooth-early.service; do
+  s=$(systemctl is-active "$u" 2>/dev/null)
+  [ -z "$s" ] && s=inactive
+  e=$(systemctl is-enabled "$u" 2>/dev/null)
+  [ -z "$e" ] && e=disabled
+  key=${u%.service}
+  printf 'unit.%s.active=%s\n' "$key" "$s"
+  printf 'unit.%s.enabled=%s\n' "$key" "$e"
+done
 )SH";
 
 // Reads live DMS settings/theme through IPC and jq. No config file is written.

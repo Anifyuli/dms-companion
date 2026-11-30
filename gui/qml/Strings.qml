@@ -163,6 +163,7 @@ QtObject {
         hintStatus: "Status modul & log perintah",
         hintCredits: "Tentang aplikasi",
         statusModules: "Modul",
+        statusRelated: "Layanan terkait",
         statusService: "Layanan",
         modIcons: "Ikon aplikasi",
         modLoIcons: "Ikon LibreOffice",
@@ -174,9 +175,12 @@ QtObject {
         creditsApp: "Aplikasi",
         creditsLicense: "Lisensi",
         creditsContributors: "Kontributor",
-        creditsMade: "Dibangun dengan C++20 dan Qt",
+        creditsMade: "Dibangun dengan C++20 dan Qt untuk DMS & Niri",
         creditsThanks: "Terima kasih untuk DMS, Quickshell, dan komunitas",
-        creditsLicenseText: "GPL-3.0-only"
+                creditsLicenseText: "GPL-3.0-only",
+        creditsAuthor: "Pembuat",
+        creditsTech: "Tech stack",
+        creditsStack: "• QML / Qt Quick\n• C++20\n• QuickShell\n• systemd & D-Bus\n• BlueZ\n• Niri\n• DMS"
     })
 
     readonly property var enData: ({
@@ -339,6 +343,7 @@ QtObject {
         hintStatus: "Module status & command log",
         hintCredits: "About this app",
         statusModules: "Modules",
+        statusRelated: "Related services",
         statusService: "Service",
         modIcons: "App icons",
         modLoIcons: "LibreOffice icons",
@@ -350,9 +355,12 @@ QtObject {
         creditsApp: "Application",
         creditsLicense: "License",
         creditsContributors: "Contributors",
-        creditsMade: "Built with C++20 and Qt",
+        creditsMade: "Built with C++20 and Qt for DMS & Niri",
         creditsThanks: "Thanks to DMS, Quickshell, and the community",
-        creditsLicenseText: "GPL-3.0-only"
+                creditsLicenseText: "GPL-3.0-only",
+        creditsAuthor: "Author",
+        creditsTech: "Tech stack",
+        creditsStack: "• QML / Qt Quick\n• C++20\n• QuickShell\n• systemd & D-Bus\n• BlueZ\n• Niri\n• DMS"
     })
 
 
@@ -513,6 +521,7 @@ QtObject {
         hintStatus: "Estado de módulos y registro",
         hintCredits: "Acerca de esta app",
         statusModules: "Módulos",
+        statusRelated: "Servicios relacionados",
         statusService: "Servicio",
         modIcons: "Iconos de apps",
         modLoIcons: "Iconos de LibreOffice",
@@ -524,9 +533,12 @@ QtObject {
         creditsApp: "Aplicación",
         creditsLicense: "Licencia",
         creditsContributors: "Colaboradores",
-        creditsMade: "Hecho con C++20 y Qt",
+        creditsMade: "Hecho con C++20 y Qt para DMS y Niri",
         creditsThanks: "Gracias a DMS, Quickshell y la comunidad",
-        creditsLicenseText: "GPL-3.0-only"
+                creditsLicenseText: "GPL-3.0-only",
+        creditsAuthor: "Autor",
+        creditsTech: "Tech stack",
+        creditsStack: "• QML / Qt Quick\n• C++20\n• QuickShell\n• systemd & D-Bus\n• BlueZ\n• Niri\n• DMS"
     })
 
     readonly property var jaData: ({
@@ -687,6 +699,7 @@ QtObject {
         hintStatus: "モジュール状態とコマンドログ",
         hintCredits: "このアプリについて",
         statusModules: "モジュール",
+        statusRelated: "関連サービス",
         statusService: "サービス",
         modIcons: "アプリアイコン",
         modLoIcons: "LibreOffice アイコン",
@@ -698,9 +711,12 @@ QtObject {
         creditsApp: "アプリケーション",
         creditsLicense: "ライセンス",
         creditsContributors: "貢献者",
-        creditsMade: "C++20 と Qt で構築",
+        creditsMade: "C++20 と Qt で構築 — DMS & Niri 向け",
         creditsThanks: "DMS、Quickshell、コミュニティに感謝",
-        creditsLicenseText: "GPL-3.0-only"
+                creditsLicenseText: "GPL-3.0-only",
+        creditsAuthor: "作者",
+        creditsTech: "Tech stack",
+        creditsStack: "• QML / Qt Quick\n• C++20\n• QuickShell\n• systemd & D-Bus\n• BlueZ\n• Niri\n• DMS"
     })
 
     readonly property var zhData: ({
@@ -861,6 +877,7 @@ QtObject {
         hintStatus: "模块状态与命令日志",
         hintCredits: "关于本应用",
         statusModules: "模块",
+        statusRelated: "相关服务",
         statusService: "服务",
         modIcons: "应用图标",
         modLoIcons: "LibreOffice 图标",
@@ -872,9 +889,12 @@ QtObject {
         creditsApp: "应用",
         creditsLicense: "许可证",
         creditsContributors: "贡献者",
-        creditsMade: "使用 C++20 和 Qt 构建",
+        creditsMade: "使用 C++20 和 Qt 构建，面向 DMS 与 Niri",
         creditsThanks: "感谢 DMS、Quickshell 和社区",
-        creditsLicenseText: "GPL-3.0-only"
+                creditsLicenseText: "GPL-3.0-only",
+        creditsAuthor: "作者",
+        creditsTech: "Tech stack",
+        creditsStack: "• QML / Qt Quick\n• C++20\n• QuickShell\n• systemd & D-Bus\n• BlueZ\n• Niri\n• DMS"
     })
 
     function t(key) {

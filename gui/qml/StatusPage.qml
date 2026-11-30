@@ -17,6 +17,27 @@ Item {
         { key: "bluetooth", nameKey: "modBtService" }
     ]
 
+    readonly property var units: [
+        { key: "dms" },
+        { key: "dms-splash" },
+        { key: "niri" },
+        { key: "bluetooth" },
+        { key: "dms-battery-threshold" },
+        { key: "dms-companion-bluetooth-early" }
+    ]
+
+    function unitValue(key, suffix) {
+        return String(page.status["unit." + key + "." + suffix] || "")
+    }
+
+    function unitRunning(key) {
+        return page.unitValue(key, "active") === "active"
+    }
+
+    function moduleUnit(key) {
+        return "dms-companion-" + key + ".service"
+    }
+
     function stateValue(key, suffix) {
         return String(page.status[key + "." + suffix] || "")
     }
@@ -69,6 +90,7 @@ Item {
                     required property int index
                     style: page.style
                     title: page.tr.t(modelData.nameKey)
+                    subtitle: page.moduleUnit(modelData.key)
                     glyphName: "status"
                     last: index === page.modules.length - 1
 
@@ -112,6 +134,76 @@ Item {
                         Label {
                             anchors.verticalCenter: parent.verticalCenter
                             text: page.enabledText(modelData.key)
+                            font.family: page.style ? page.style.fontFamily : ""
+                            font.pixelSize: 11
+                            color: page.style ? page.style.onSurfaceVariant : "#cac4cf"
+                        }
+                    }
+                }
+            }
+        }
+
+        SectionLabel {
+            Layout.fillWidth: true
+            style: page.style
+            text: page.tr.t("statusRelated")
+        }
+
+        SettingsGroup {
+            style: page.style
+
+            Repeater {
+                model: page.units
+
+                delegate: SettingRow {
+                    required property var modelData
+                    required property int index
+                    style: page.style
+                    title: modelData.key + ".service"
+                    glyphName: "status"
+                    last: index === page.units.length - 1
+
+                    RowLayout {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+
+                        Rectangle {
+                            radius: 14
+                            implicitWidth: unitPill.implicitWidth + 20
+                            implicitHeight: 28
+                            color: page.style
+                                   ? page.style.alpha(page.style.primary,
+                                                        page.unitRunning(modelData.key) ? 0.16 : 0.08)
+                                   : "#2a2a33"
+
+                            Row {
+                                id: unitPill
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Rectangle {
+                                    width: 7
+                                    height: 7
+                                    radius: 4
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: page.stateColor(page.unitRunning(modelData.key))
+                                }
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: page.unitRunning(modelData.key)
+                                          ? page.tr.t("active") : page.tr.t("inactive")
+                                    font.family: page.style ? page.style.fontFamily : ""
+                                    font.pixelSize: 11
+                                    color: page.unitRunning(modelData.key)
+                                           ? (page.style ? page.style.selectedText : "#d0bcff")
+                                           : (page.style ? page.style.onSurfaceVariant : "#cac4cf")
+                                }
+                            }
+                        }
+
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: page.unitValue(modelData.key, "enabled")
                             font.family: page.style ? page.style.fontFamily : ""
                             font.pixelSize: 11
                             color: page.style ? page.style.onSurfaceVariant : "#cac4cf"
