@@ -76,6 +76,7 @@ Item {
                 statusKey: "bluetooth"
                 valueKey: "bluetooth.power"
                 toggleCommand: ["bluetooth", "toggle"]
+                powerSwitch: true
                 daemonUnit: "dms-companion-bluetooth.service"
                 last: true
             }

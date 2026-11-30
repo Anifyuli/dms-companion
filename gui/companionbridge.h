@@ -38,7 +38,7 @@ public:
 
     QVariantMap splashInfo() const;
     Q_INVOKABLE void refreshSplashInfo();
-    Q_INVOKABLE void previewSplash();
+    Q_INVOKABLE void previewSplash(const QVariantMap &overrides = QVariantMap());
     QVariantMap splashPrefs() const;
     Q_INVOKABLE bool setSplashPref(const QString &key, const QString &value);
     Q_INVOKABLE void resetSplashPrefs();

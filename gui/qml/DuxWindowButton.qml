@@ -66,7 +66,9 @@ Button {
             name: button.glyphName
             size: 20
             color: !button.style ? "#cac4cf"
-                   : button.muted ? button.style.onSecondaryContainer
+                   : button.muted
+                     ? (button.style.isLight ? button.style.onSecondaryContainer
+                                              : "#f2f3f5")
                    : button.style.onSurfaceVariant
         }
     }

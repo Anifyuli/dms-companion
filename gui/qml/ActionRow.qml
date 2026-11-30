@@ -15,6 +15,7 @@ Item {
     property var command: []
     property var toggleCommand: []
     property string daemonUnit: ""
+    property bool powerSwitch: false
     property bool last: false
 
     Layout.fillWidth: true
@@ -77,13 +78,26 @@ Item {
                         text: action.statusText()
                         font.family: action.style ? action.style.fontFamily : "Noto Sans"
                         font.pixelSize: 11
-                        color: action.style ? action.style.onSurfaceVariant : "#cac4cf"
+                        color: action.isActive()
+                               ? (action.style ? action.style.selectedText : "#d0bcff")
+                               : (action.style ? action.style.onSurfaceVariant : "#cac4cf")
                     }
                 }
             }
 
+            DuxSwitch {
+                visible: action.powerSwitch
+                style: action.style
+                checked: action.isActive()
+                enabled: !companion.busy
+                onToggled: function(desired) {
+                    if (desired !== action.isActive())
+                        companion.run(action.toggleCommand)
+                }
+            }
+
             DuxButton {
-                visible: action.command.length > 0
+                visible: action.command.length > 0 && !action.powerSwitch
                 style: action.style
                 variant: "filled"
                 text: action.tr.t("apply")
@@ -92,7 +106,7 @@ Item {
             }
 
             DuxButton {
-                visible: action.toggleCommand.length > 0
+                visible: action.toggleCommand.length > 0 && !action.powerSwitch
                 style: action.style
                 text: action.tr.t("btGui")
                 enabled: !companion.busy
@@ -100,7 +114,7 @@ Item {
             }
 
             DuxButton {
-                visible: action.daemonUnit.length > 0
+                visible: action.daemonUnit.length > 0 && !action.powerSwitch
                 style: action.style
                 quiet: true
                 text: action.isActive() ? action.tr.t("stop") : action.tr.t("start")

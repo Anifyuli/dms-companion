@@ -9,11 +9,59 @@ Item {
     property var tr
     property var info: companion.splashInfo
     property var prefs: companion.splashPrefs
+    property var draft: ({})
     readonly property bool companionSplashAvailable:
         companion.splashPrefs.splashAvailable === true
 
     function boolText(value) {
         return value ? page.tr.t("on") : page.tr.t("off")
+    }
+
+    function resetDraft() {
+        const p = page.prefs || {};
+        page.draft = {
+            enabled: p.enabled === true || p.enabled === "true",
+            theme: String(p.theme || "dark"),
+            layout: String(p.layout || "center"),
+            accent: String(p.accent || "#8ab4f8"),
+            title: String(p.title || ""),
+            message: String(p.message || ""),
+            duration: Number(p.duration) || 1800,
+            logo: String(p.logo || ""),
+            font: String(p.font || ""),
+            bgColor: String(p.bgColor || ""),
+            textColor: String(p.textColor || ""),
+            indicator: String(p.indicator || "bar"),
+            logoSize: Number(p.logoSize) || 0,
+            showVersion: p.showVersion === true || p.showVersion === "true"
+        };
+    }
+
+    function applyDraft() {
+        const d = page.draft || {};
+        companion.setSplashPref("enabled", d.enabled ? "true" : "false");
+        companion.setSplashPref("theme", String(d.theme || "dark"));
+        companion.setSplashPref("layout", String(d.layout || "center"));
+        companion.setSplashPref("accent", String(d.accent || "#8ab4f8"));
+        companion.setSplashPref("title", String(d.title || ""));
+        companion.setSplashPref("message", String(d.message || ""));
+        companion.setSplashPref("duration", String(d.duration || 1800));
+        companion.setSplashPref("logo", String(d.logo || ""));
+        companion.setSplashPref("font", String(d.font || ""));
+        companion.setSplashPref("bgColor", String(d.bgColor || ""));
+        companion.setSplashPref("textColor", String(d.textColor || ""));
+        companion.setSplashPref("indicator", String(d.indicator || "bar"));
+        companion.setSplashPref("logoSize", String(d.logoSize || 0));
+        companion.setSplashPref("showVersion", d.showVersion ? "true" : "false");
+    }
+
+    Component.onCompleted: page.resetDraft()
+
+    Connections {
+        target: companion
+        function onPrefsChanged() {
+            page.resetDraft()
+        }
     }
 
     SettingsPane {
@@ -44,9 +92,9 @@ Item {
                 glyphName: "splash"
 
                 DuxSwitch {
-                    checked: page.prefs.enabled === true || page.prefs.enabled === "true"
+                    checked: page.draft.enabled === true
                     onToggled: function(desired) {
-                        companion.setSplashPref("enabled", desired ? "true" : "false")
+                        page.draft.enabled = desired
                     }
                 }
             }
@@ -63,11 +111,11 @@ Item {
                     model: [page.tr.t("dark"), page.tr.t("light"), page.tr.t("accent")]
                     property var values: ["dark", "light", "accent"]
                     Component.onCompleted: {
-                        const v = String(page.prefs.theme || "dark")
+                        const v = String(page.draft.theme || "dark")
                         splashTheme.currentIndex = v === "light" ? 1 : v === "accent" ? 2 : 0
                     }
                     onActivated: function(index) {
-                        companion.setSplashPref("theme", splashTheme.values[index])
+                        page.draft.theme = splashTheme.values[index]
                     }
                 }
             }
@@ -85,12 +133,12 @@ Item {
                             page.tr.t("layoutBottom"), page.tr.t("layoutBrand")]
                     property var values: ["center", "minimal", "bottom", "brand"]
                     Component.onCompleted: {
-                        const v = String(page.prefs.layout || "center")
+                        const v = String(page.draft.layout || "center")
                         splashLayout.currentIndex = v === "minimal" ? 1 :
                             v === "bottom" ? 2 : v === "brand" ? 3 : 0
                     }
                     onActivated: function(index) {
-                        companion.setSplashPref("layout", splashLayout.values[index])
+                        page.draft.layout = splashLayout.values[index]
                     }
                 }
             }
@@ -104,8 +152,8 @@ Item {
                     id: accentField
                     Layout.preferredWidth: 200
                     style: page.style
-                    text: page.prefs.accent || ""
-                    onEditingFinished: companion.setSplashPref("accent", text)
+                    text: page.draft.accent || ""
+                    onEditingFinished: page.draft.accent = text
                 }
             }
 
@@ -118,8 +166,8 @@ Item {
                     id: titleField
                     Layout.preferredWidth: 260
                     style: page.style
-                    text: page.prefs.title || ""
-                    onEditingFinished: companion.setSplashPref("title", text)
+                    text: page.draft.title || ""
+                    onEditingFinished: page.draft.title = text
                 }
             }
 
@@ -132,8 +180,8 @@ Item {
                     id: messageField
                     Layout.preferredWidth: 260
                     style: page.style
-                    text: page.prefs.message || ""
-                    onEditingFinished: companion.setSplashPref("message", text)
+                    text: page.draft.message || ""
+                    onEditingFinished: page.draft.message = text
                 }
             }
 
@@ -144,13 +192,13 @@ Item {
 
                 DuxNumberStepper {
                     style: page.style
-                    value: Number(page.prefs.duration) || 1800
+                    value: Number(page.draft.duration) || 1800
                     minimum: 200
                     maximum: 15000
                     step: 100
                     suffix: " ms"
                     onRequested: function(next) {
-                        companion.setSplashPref("duration", String(next))
+                        page.draft.duration = next
                     }
                 }
             }
@@ -164,8 +212,8 @@ Item {
                     id: logoField
                     Layout.preferredWidth: 260
                     style: page.style
-                    text: page.prefs.logo || ""
-                    onEditingFinished: companion.setSplashPref("logo", text)
+                    text: page.draft.logo || ""
+                    onEditingFinished: page.draft.logo = text
                 }
             }
 
@@ -180,17 +228,19 @@ Item {
                     spacing: 8
                     DuxButton {
                         style: page.style
+                        variant: "outlined"
                         text: page.tr.t("logoDistro")
                         visible: (page.prefs.logoDistro || "") !== ""
                         enabled: !companion.busy
-                        onClicked: companion.setSplashPref("logo", String(page.prefs.logoDistro))
+                        onClicked: page.draft.logo = String(page.prefs.logoDistro)
                     }
                     DuxButton {
                         style: page.style
+                        variant: "outlined"
                         text: page.tr.t("logoDux")
                         visible: (page.prefs.logoDux || "") !== ""
                         enabled: !companion.busy
-                        onClicked: companion.setSplashPref("logo", String(page.prefs.logoDux))
+                        onClicked: page.draft.logo = String(page.prefs.logoDux)
                     }
                 }
             }
@@ -204,8 +254,8 @@ Item {
                     id: fontField
                     Layout.preferredWidth: 200
                     style: page.style
-                    text: page.prefs.font || ""
-                    onEditingFinished: companion.setSplashPref("font", text)
+                    text: page.draft.font || ""
+                    onEditingFinished: page.draft.font = text
                 }
             }
 
@@ -218,8 +268,8 @@ Item {
                     id: bgColorField
                     Layout.preferredWidth: 200
                     style: page.style
-                    text: page.prefs.bgColor || ""
-                    onEditingFinished: companion.setSplashPref("bgColor", text)
+                    text: page.draft.bgColor || ""
+                    onEditingFinished: page.draft.bgColor = text
                 }
             }
 
@@ -227,14 +277,69 @@ Item {
                 style: page.style
                 title: page.tr.t("splashTextColor")
                 glyphName: "palette"
-                last: true
 
                 DuxField {
                     id: textColorField
                     Layout.preferredWidth: 200
                     style: page.style
-                    text: page.prefs.textColor || ""
-                    onEditingFinished: companion.setSplashPref("textColor", text)
+                    text: page.draft.textColor || ""
+                    onEditingFinished: page.draft.textColor = text
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashIndicator")
+                glyphName: "status"
+
+                DuxCombo {
+                    id: splashIndicator
+                    Layout.preferredWidth: 200
+                    style: page.style
+                    model: [page.tr.t("indicatorBar"), page.tr.t("indicatorSpinner"),
+                            page.tr.t("indicatorNone")]
+                    property var values: ["bar", "spinner", "none"]
+                    Component.onCompleted: {
+                        const v = String(page.draft.indicator || "bar")
+                        splashIndicator.currentIndex = v === "spinner" ? 1 :
+                            v === "none" ? 2 : 0
+                    }
+                    onActivated: function(index) {
+                        page.draft.indicator = splashIndicator.values[index]
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashLogoSize")
+                subtitle: page.tr.t("logoSizeAuto")
+                glyphName: "splash"
+
+                DuxNumberStepper {
+                    style: page.style
+                    value: Number(page.draft.logoSize) || 0
+                    minimum: 0
+                    maximum: 256
+                    step: 8
+                    suffix: " px"
+                    onRequested: function(next) {
+                        page.draft.logoSize = next
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashShowVersion")
+                glyphName: "version"
+                last: true
+
+                DuxSwitch {
+                    checked: page.draft.showVersion === true
+                    onToggled: function(desired) {
+                        page.draft.showVersion = desired
+                    }
                 }
             }
         }
@@ -463,12 +568,19 @@ Item {
 
             DuxButton {
                 style: page.style
-                accent: true
                 glyphName: "splash"
                 text: page.tr.t("previewSplash")
                 enabled: (page.info.available || page.companionSplashAvailable) &&
                          !companion.busy
-                onClicked: companion.previewSplash()
+                onClicked: companion.previewSplash(page.draft)
+            }
+
+            DuxButton {
+                style: page.style
+                accent: true
+                text: page.tr.t("saveSplash")
+                enabled: !companion.busy
+                onClicked: page.applyDraft()
             }
         }
 

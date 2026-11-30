@@ -32,6 +32,9 @@ ShellRoot {
         font: "",
         bgColor: "",
         textColor: "",
+        indicator: "bar",
+        logoSize: 0,
+        showVersion: "false",
         enabled: true
     })
 
@@ -94,6 +97,15 @@ ShellRoot {
         return root.prefs.font || "Noto Sans";
     }
 
+    function logoPx() {
+        return root.prefs.logoSize > 0 ? root.prefs.logoSize
+                                      : (root.prefs.layout === "brand" ? 96 : 64);
+    }
+
+    function showVersionText() {
+        return root.prefs.showVersion === true || root.prefs.showVersion === "true";
+    }
+
     readonly property var pal: root.palette()
 
     function applyPrefs(text) {
@@ -108,6 +120,9 @@ ShellRoot {
             font: root.prefs.font,
             bgColor: root.prefs.bgColor,
             textColor: root.prefs.textColor,
+            indicator: root.prefs.indicator,
+            logoSize: root.prefs.logoSize,
+            showVersion: root.prefs.showVersion,
             enabled: root.prefs.enabled
         };
         const lines = String(text || "").split("\n");
@@ -141,6 +156,16 @@ ShellRoot {
             else if ((key === "bgColor" || key === "textColor") &&
                      (value === "" || /^#[0-9a-fA-F]{6}$/.test(value)))
                 next[key] = value;
+            else if (key === "indicator" &&
+                     (value === "bar" || value === "spinner" || value === "none"))
+                next.indicator = value;
+            else if (key === "logoSize") {
+                const size = Number(value);
+                if (size === 0 || (size >= 32 && size <= 256))
+                    next.logoSize = size;
+            } else if (key === "showVersion" &&
+                       (value === "true" || value === "false"))
+                next.showVersion = value;
             else if (key === "enabled")
                 next.enabled = value === "true";
         }
@@ -210,8 +235,8 @@ ShellRoot {
             anchors.horizontalCenter: parent.horizontalCenter
             source: root.logoSource() !== "" ? root.logoSource()
                    : "file:///usr/share/icons/hicolor/256x256/apps/fedora-logo-icon.png"
-            width: 96
-            height: 96
+            width: root.logoPx()
+            height: root.logoPx()
             fillMode: Image.PreserveAspectFit
             smooth: true
         }
@@ -290,15 +315,20 @@ ShellRoot {
     Timer {
         interval: 16
         repeat: true
-        running: root.started && root.prefs.enabled && root.prefs.layout === "brand"
+        running: root.started && root.prefs.enabled &&
+                 (root.prefs.layout === "brand" ||
+                  (root.prefs.indicator === "spinner" &&
+                   root.prefs.layout !== "brand" && root.prefs.layout !== "bottom"))
         onTriggered: {
             root.angle = (root.angle + 8) % 360;
             spinner.requestPaint();
+            floatSpinner.requestPaint();
         }
     }
 
     Process {
-        running: root.started && root.prefs.layout === "brand"
+        running: root.started &&
+                 (root.prefs.layout === "brand" || root.showVersionText())
         command: ["dms", "version"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -312,7 +342,9 @@ ShellRoot {
 
     // Layout "center": floating progress bar above the text block.
     Rectangle {
-            visible: root.prefs.layout === "center"
+            visible: root.prefs.layout !== "brand" &&
+                     root.prefs.layout !== "bottom" &&
+                     root.prefs.indicator === "bar"
             width: Math.min(220, splash.width / 2)
             height: 4
             radius: 2
@@ -326,6 +358,39 @@ ShellRoot {
                 to: Math.min(220, splash.width / 2)
                 duration: root.prefs.duration
                 easing.type: Easing.InOutQuad
+            }
+        }
+
+        // Floating spinner for center/minimal layouts when indicator=spinner.
+        Canvas {
+            id: floatSpinner
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -46
+            width: 32
+            height: 32
+            antialiasing: true
+            visible: root.prefs.layout !== "brand" &&
+                     root.prefs.layout !== "bottom" &&
+                     root.prefs.indicator === "spinner"
+
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const cx = width / 2;
+                const cy = height / 2;
+                const radius = cx - 5;
+                ctx.lineWidth = 4;
+                ctx.lineCap = "round";
+                ctx.strokeStyle = root.pal.track;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.strokeStyle = root.pal.bar;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, root.angle * Math.PI / 180,
+                    (root.angle + 235) * Math.PI / 180);
+                ctx.stroke();
             }
         }
 
@@ -356,8 +421,8 @@ ShellRoot {
             Image {
                 anchors.horizontalCenter: parent.horizontalCenter
                 source: root.logoSource()
-                width: 64
-                height: 64
+                width: root.logoPx()
+                height: root.logoPx()
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 visible: source !== ""
@@ -379,6 +444,15 @@ ShellRoot {
                 font.family: root.fontFamily()
                 font.pixelSize: 14
                 visible: root.prefs.layout !== "minimal" || root.prefs.message !== ""
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.dmsVersion
+                color: root.pal.message
+                font.family: root.fontFamily()
+                font.pixelSize: 12
+                visible: root.showVersionText() && root.dmsVersion !== ""
             }
         }
     }

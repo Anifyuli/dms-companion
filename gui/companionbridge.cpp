@@ -930,6 +930,9 @@ QVariantMap CompanionBridge::splashPrefs() const
     prefs[QStringLiteral("textColor")] = QString();
     prefs[QStringLiteral("logoDistro")] = detectDistroLogo();
     prefs[QStringLiteral("logoDux")] = detectDuxLogo();
+    prefs[QStringLiteral("indicator")] = QStringLiteral("bar");
+    prefs[QStringLiteral("logoSize")] = 0;
+    prefs[QStringLiteral("showVersion")] = QStringLiteral("false");
     prefs[QStringLiteral("splashAvailable")] = !companionSplashPath().isEmpty();
 
     const QVariantMap stored = readIni(splashPrefsPath());
@@ -961,6 +964,20 @@ QVariantMap CompanionBridge::splashPrefs() const
         if (hexColor.match(color).hasMatch()) {
             prefs[QLatin1String(key)] = color;
         }
+    }
+    const QString indicator = stored.value(QStringLiteral("indicator")).toString();
+    if (indicator == QStringLiteral("bar") || indicator == QStringLiteral("spinner") ||
+        indicator == QStringLiteral("none")) {
+        prefs[QStringLiteral("indicator")] = indicator;
+    }
+    bool logoSizeOk = false;
+    const int logoSize = stored.value(QStringLiteral("logoSize")).toInt(&logoSizeOk);
+    if (logoSizeOk && (logoSize == 0 || (logoSize >= 32 && logoSize <= 256))) {
+        prefs[QStringLiteral("logoSize")] = logoSize;
+    }
+    const QString showVersion = stored.value(QStringLiteral("showVersion")).toString();
+    if (showVersion == QStringLiteral("true") || showVersion == QStringLiteral("false")) {
+        prefs[QStringLiteral("showVersion")] = showVersion;
     }
     const QString accent = stored.value(QStringLiteral("accent")).toString();
     if (hexColor.match(accent).hasMatch()) {
@@ -1004,6 +1021,15 @@ bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
     } else if (key == QStringLiteral("bgColor") || key == QStringLiteral("textColor")) {
         static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
         valid = v.isEmpty() || hexColor.match(v).hasMatch();
+    } else if (key == QStringLiteral("indicator")) {
+        valid = v == QStringLiteral("bar") || v == QStringLiteral("spinner") ||
+                v == QStringLiteral("none");
+    } else if (key == QStringLiteral("logoSize")) {
+        bool ok = false;
+        const int size = v.toInt(&ok);
+        valid = ok && (size == 0 || (size >= 32 && size <= 256));
+    } else if (key == QStringLiteral("showVersion")) {
+        valid = v == QStringLiteral("true") || v == QStringLiteral("false");
     } else if (key == QStringLiteral("title")) {
         valid = !v.isEmpty() && v.length() <= 120;
     } else if (key == QStringLiteral("message")) {
@@ -1042,7 +1068,7 @@ void CompanionBridge::resetSplashPrefs()
     emit prefsChanged();
 }
 
-void CompanionBridge::previewSplash()
+void CompanionBridge::previewSplash(const QVariantMap &overrides)
 {
     if (m_previewProcess.state() != QProcess::NotRunning) {
         appendLog(QStringLiteral("pratinjau masih berjalan / preview already running"));
@@ -1083,13 +1109,34 @@ void CompanionBridge::previewSplash()
         values[QStringLiteral("title")] = prefs.value(QStringLiteral("title")).toString();
         values[QStringLiteral("message")] = prefs.value(QStringLiteral("message")).toString();
         values[QStringLiteral("layout")] = prefs.value(QStringLiteral("layout")).toString();
-        for (const char *key : {"logo", "font", "bgColor", "textColor"}) {
+        for (const char *key : {"logo", "font", "bgColor", "textColor", "indicator",
+                                "logoSize", "showVersion"}) {
             values[QLatin1String(key)] = prefs.value(QLatin1String(key)).toString();
         }
         const int duration = prefs.value(QStringLiteral("duration")).toInt();
         values[QStringLiteral("duration")] =
             QString::number(qMin(duration > 0 ? duration : kSplashPreviewMs,
                                 kSplashPreviewMs));
+        // Draft overrides from the GUI let the preview reflect unsaved edits.
+        for (const char *key : {"enabled", "theme", "layout", "accent", "title",
+                                "message", "duration", "logo", "font", "bgColor",
+                                "textColor", "indicator", "logoSize", "showVersion"}) {
+            const QVariant ov = overrides.value(QLatin1String(key));
+            if (ov.isValid()) {
+                values[QLatin1String(key)] = ov.toString();
+            }
+        }
+        if (overrides.contains(QStringLiteral("enabled"))) {
+            values[QStringLiteral("enabled")] =
+                overrides.value(QStringLiteral("enabled")).toBool() ? QStringLiteral("true")
+                                                                  : QStringLiteral("false");
+        }
+        if (overrides.contains(QStringLiteral("showVersion"))) {
+            values[QStringLiteral("showVersion")] =
+                overrides.value(QStringLiteral("showVersion")).toBool()
+                    ? QStringLiteral("true")
+                    : QStringLiteral("false");
+        }
         const QString previewPrefs = m_previewDir->filePath(QStringLiteral("prefs.conf"));
         if (!writeIni(previewPrefs, values)) {
             appendLog(QStringLiteral("gagal menulis pratinjau / preview write failed"));
