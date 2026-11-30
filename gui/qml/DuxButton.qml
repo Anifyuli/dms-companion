@@ -198,7 +198,7 @@ Button {
             visible: control.text.length > 0
             width: Math.min(implicitWidth, Math.max(0, control.maximumLabelWidth))
             text: control.text
-            font.family: control.style ? control.style.fontFamily : "Noto Sans"
+            font.family: control.style ? control.style.fontFamily : ""
             font.pixelSize: 14
             font.weight: Font.Medium
             color: control.labelColor()

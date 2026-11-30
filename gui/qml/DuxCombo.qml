@@ -65,7 +65,7 @@ Item {
         anchors.rightMargin: 36
         leftPadding: 16
         text: combo.displayText
-        font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
+        font.family: combo.style ? combo.style.fontFamily : ""
         font.pixelSize: 14
         color: combo.style ? combo.style.onSurface : "#e6e0e9"
         elide: Text.ElideRight
@@ -82,7 +82,7 @@ Item {
         topPadding: 0
         bottomPadding: 0
         text: combo.editText
-        font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
+        font.family: combo.style ? combo.style.fontFamily : ""
         font.pixelSize: 14
         color: combo.style ? combo.style.onSurface : "#e6e0e9"
         selectedTextColor: combo.style ? combo.style.primaryText : "#ffffff"
@@ -155,7 +155,7 @@ Item {
 
                 contentItem: Text {
                     text: modelData
-                    font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
+                    font.family: combo.style ? combo.style.fontFamily : ""
                     font.pixelSize: 14
                     color: combo.style ? combo.style.onSurface : "#e6e0e9"
                     elide: Text.ElideRight

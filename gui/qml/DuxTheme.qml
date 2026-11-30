@@ -53,7 +53,7 @@ QtObject {
     readonly property real toggleWidth: 52
     readonly property real toggleHeight: 32
 
-    readonly property string fontFamily: "Noto Sans"
+    readonly property string fontFamily: ""
     readonly property string monoFontFamily: "monospace"
 
     readonly property color black: "#000000"
@@ -126,6 +126,7 @@ QtObject {
         case "appearance": return secondary
         case "input": return "#8ab4f8"
         case "integrations": return "#81c995"
+        case "about": return "#e8c07d"
         default: return primary
         }
     }

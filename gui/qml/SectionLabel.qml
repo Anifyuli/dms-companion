@@ -19,7 +19,7 @@ Item {
 
         Text {
             text: label.text
-            font.family: label.style ? label.style.fontFamily : "Noto Sans"
+            font.family: label.style ? label.style.fontFamily : ""
             font.pixelSize: 14
             font.weight: Font.Medium
             color: label.style ? label.style.primary : "#d0bcff"
@@ -29,7 +29,7 @@ Item {
             visible: label.hint.length > 0
             width: parent.width
             text: label.hint
-            font.family: label.style ? label.style.fontFamily : "Noto Sans"
+            font.family: label.style ? label.style.fontFamily : ""
             font.pixelSize: 12
             color: label.style ? label.style.onSurfaceVariant : "#cac4cf"
             wrapMode: Text.Wrap

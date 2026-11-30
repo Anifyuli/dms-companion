@@ -26,6 +26,8 @@
         <file alias="InputsPage.qml">qml/InputsPage.qml</file>
         <file alias="ShortcutsPage.qml">qml/ShortcutsPage.qml</file>
         <file alias="LibreOfficePage.qml">qml/LibreOfficePage.qml</file>
+        <file alias="StatusPage.qml">qml/StatusPage.qml</file>
+        <file alias="CreditsPage.qml">qml/CreditsPage.qml</file>
         <file alias="Main.qml">qml/Main.qml</file>
     </qresource>
     <qresource prefix="/assets">

@@ -23,7 +23,7 @@ Label {
     Layout.alignment: Qt.AlignVCenter
     Layout.maximumWidth: 360
     text: value.capitalizeWords(value.rawText)
-    font.family: style ? style.fontFamily : "Noto Sans"
+    font.family: style ? style.fontFamily : ""
     font.pixelSize: 13
     color: style ? style.onSurfaceVariant : "#777777"
     elide: Text.ElideRight

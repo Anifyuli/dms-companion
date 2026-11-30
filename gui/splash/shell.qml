@@ -94,7 +94,7 @@ ShellRoot {
     }
 
     function fontFamily() {
-        return root.prefs.font || "Noto Sans";
+        return root.prefs.font || "";
     }
 
     function logoPx() {

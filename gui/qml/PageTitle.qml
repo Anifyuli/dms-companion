@@ -23,7 +23,7 @@ Item {
         Label {
             width: parent.width
             text: heading.tr ? heading.tr.t(heading.titleKey) : heading.titleKey
-            font.family: heading.style ? heading.style.fontFamily : "Noto Sans"
+            font.family: heading.style ? heading.style.fontFamily : ""
             font.pixelSize: heading.style ? heading.style.pageTitleFontSize : 20
             font.weight: Font.Medium
             color: heading.style ? heading.style.onSurface : "#e6e0e9"
@@ -34,7 +34,7 @@ Item {
             visible: heading.hint !== ""
             width: parent.width
             text: heading.hint
-            font.family: heading.style ? heading.style.fontFamily : "Noto Sans"
+            font.family: heading.style ? heading.style.fontFamily : ""
             font.pixelSize: 12
             color: heading.style ? heading.style.onSurfaceVariant : "#cac4cf"
             elide: Text.ElideRight

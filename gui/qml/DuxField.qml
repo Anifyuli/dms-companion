@@ -13,7 +13,7 @@ TextField {
     rightPadding: field.trailingInset > 0 ? field.trailingInset : 16
     topPadding: 8
     bottomPadding: 8
-    font.family: field.style ? field.style.fontFamily : "Noto Sans"
+    font.family: field.style ? field.style.fontFamily : ""
     font.pixelSize: 14
     color: field.style ? field.style.onSurface : "#e6e0e9"
     placeholderTextColor: field.style ? field.style.alpha(field.style.onSurfaceVariant, 0.78) : "#888888"

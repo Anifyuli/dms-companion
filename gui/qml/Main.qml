@@ -17,7 +17,7 @@ ApplicationWindow {
     property var tr: Strings {}
     property QtObject style: DuxTheme { source: companion.dmsTheme }
     property int currentPage: 0
-    property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle"]
+    property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle", "status", "creditsTitle"]
     readonly property bool compactNav: win.width < 820
 
     DuxWindowControls {
@@ -75,7 +75,7 @@ ApplicationWindow {
                         id: headerTitle
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
-                        anchors.leftMargin: headerArea.inset + 8
+                        anchors.leftMargin: win.style ? win.style.pagePaddingH : 40
                         anchors.right: parent.right
                         anchors.rightMargin: headerArea.reserve
                         z: 1
@@ -84,7 +84,7 @@ ApplicationWindow {
                             anchors.centerIn: parent
                             width: parent.width
                             text: win.tr.t("appTitle")
-                            font.family: win.style ? win.style.fontFamily : "Noto Sans"
+                            font.family: win.style ? win.style.fontFamily : ""
                             font.pixelSize: win.style ? win.style.headerFontSize : 16
                             font.weight: Font.Medium
                             color: win.style ? win.style.onSurface : "#e6e0e9"
@@ -102,22 +102,18 @@ ApplicationWindow {
                         spacing: headerArea.inset
                         z: 1
 
-                        DuxButton {
+                        DuxCombo {
                             visible: headerArea.width > 420
+                            id: languageCombo
                             style: win.style
-                            variant: "text"
-                            glyphName: "language"
-                            text: win.tr.language === "id" ? "EN" : "ID"
-                            onClicked: win.tr.language = win.tr.language === "id" ? "en" : "id"
-                        }
-
-                        DuxButton {
-                            visible: headerArea.width > 320
-                            style: win.style
-                            variant: "icon"
-                            glyphName: "refresh"
-                            enabled: !companion.busy
-                            onClicked: companion.refresh()
+                            model: ["Bahasa Indonesia", "English", "Español",
+                                    "日本語", "中文"]
+                            property var values: ["id", "en", "es", "ja", "zh"]
+                            implicitWidth: 120
+                            currentIndex: Math.max(0, languageCombo.values.indexOf(win.tr.language))
+                            onActivated: function(index) {
+                                win.tr.language = languageCombo.values[index]
+                            }
                         }
                     }
 
@@ -185,6 +181,16 @@ ApplicationWindow {
                     }
 
                     LibreOfficePage {
+                        style: win.style
+                        tr: win.tr
+                    }
+
+                    StatusPage {
+                        style: win.style
+                        tr: win.tr
+                    }
+
+                    CreditsPage {
                         style: win.style
                         tr: win.tr
                     }

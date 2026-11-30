@@ -159,7 +159,7 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("splashScreenTitle")
+                title: page.tr.t("splashBrand")
                 glyphName: "status"
 
                 DuxField {
@@ -173,7 +173,7 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("message")
+                title: page.tr.t("splashSecondary")
                 glyphName: "status"
 
                 DuxField {
@@ -261,7 +261,7 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("splashBgColor")
+                title: page.tr.t("splashBackground")
                 glyphName: "palette"
 
                 DuxField {
@@ -348,7 +348,7 @@ Item {
             Layout.fillWidth: true
             Layout.topMargin: -8
             text: page.tr.t("splashNotice")
-            font.family: page.style ? page.style.fontFamily : "Noto Sans"
+            font.family: page.style ? page.style.fontFamily : ""
             font.pixelSize: 12
             color: page.style ? page.style.onSurfaceVariant : "#777777"
             wrapMode: Text.Wrap

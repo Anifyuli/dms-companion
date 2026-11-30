@@ -18,6 +18,20 @@ Item {
             hint: page.tr.t("actionsHint")
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+
+            Item { Layout.fillWidth: true }
+
+            DuxButton {
+                style: page.style
+                variant: "outlined"
+                glyphName: "refresh"
+                text: page.tr.t("refresh")
+                enabled: !companion.busy
+                onClicked: companion.refresh()
+            }
+        }
 
         SettingsGroup {
             Layout.fillWidth: true
@@ -77,6 +91,7 @@ Item {
                 valueKey: "bluetooth.power"
                 toggleCommand: ["bluetooth", "toggle"]
                 powerSwitch: true
+                showServiceStatus: true
                 daemonUnit: "dms-companion-bluetooth.service"
                 last: true
             }

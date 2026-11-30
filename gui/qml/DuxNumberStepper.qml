@@ -41,7 +41,7 @@ Item {
             Label {
                 anchors.centerIn: parent
                 text: "\u2212"
-                font.family: stepper.style ? stepper.style.fontFamily : "Noto Sans"
+                font.family: stepper.style ? stepper.style.fontFamily : ""
                 font.pixelSize: 22
                 font.weight: Font.Bold
                 color: stepper.style ? stepper.style.primaryText : "#ffffff"
@@ -82,7 +82,7 @@ Item {
             Label {
                 anchors.centerIn: parent
                 text: "+"
-                font.family: stepper.style ? stepper.style.fontFamily : "Noto Sans"
+                font.family: stepper.style ? stepper.style.fontFamily : ""
                 font.pixelSize: 22
                 font.weight: Font.Bold
                 color: stepper.style ? stepper.style.primaryText : "#ffffff"

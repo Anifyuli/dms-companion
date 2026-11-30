@@ -19,7 +19,9 @@ Item {
         { id: "panel", titleKey: "panelTitle", hintKey: "hintPanel", glyph: "panel", group: "appearance" },
         { id: "shortcuts", titleKey: "shortcutsTitle", hintKey: "hintShortcuts", glyph: "inputs", group: "input" },
         { id: "binds", titleKey: "bindsTitle", hintKey: "hintBinds", glyph: "binds", group: "input" },
-        { id: "libreoffice", titleKey: "loTitle", hintKey: "hintLibreOffice", glyph: "libreoffice", group: "integrations" }
+        { id: "libreoffice", titleKey: "loTitle", hintKey: "hintLibreOffice", glyph: "libreoffice", group: "integrations" },
+        { id: "status", titleKey: "status", hintKey: "hintStatus", glyph: "status", group: "integrations" },
+        { id: "credits", titleKey: "creditsTitle", hintKey: "hintCredits", glyph: "version", group: "about" }
     ]
 
     function visiblePages() {
@@ -173,7 +175,7 @@ Item {
                             Label {
                                 Layout.fillWidth: true
                                 text: sidebar.tr.t(modelData.titleKey)
-                                font.family: sidebar.style ? sidebar.style.fontFamily : "Noto Sans"
+                                font.family: sidebar.style ? sidebar.style.fontFamily : ""
                                 font.pixelSize: 14
                                 font.weight: Font.Medium
                                 color: sidebar.style ? sidebar.style.onSurface : "#e6e0e9"
@@ -183,7 +185,7 @@ Item {
                             Label {
                                 Layout.fillWidth: true
                                 text: sidebar.tr.t(modelData.hintKey)
-                                font.family: sidebar.style ? sidebar.style.fontFamily : "Noto Sans"
+                                font.family: sidebar.style ? sidebar.style.fontFamily : ""
                                 font.pixelSize: 12
                                 color: sidebar.style ? sidebar.style.onSurfaceVariant : "#cac4cf"
                                 elide: Text.ElideRight

@@ -53,7 +53,7 @@ Item {
             Label {
                 Layout.fillWidth: true
                 text: row.title
-                font.family: row.style ? row.style.fontFamily : "Noto Sans"
+                font.family: row.style ? row.style.fontFamily : ""
                 font.pixelSize: 14
                 font.weight: Font.Medium
                 color: row.style ? row.style.onSurface : "#e6e0e9"
@@ -64,7 +64,7 @@ Item {
                 visible: row.subtitle.length > 0
                 Layout.fillWidth: true
                 text: row.subtitle
-                font.family: row.style ? row.style.fontFamily : "Noto Sans"
+                font.family: row.style ? row.style.fontFamily : ""
                 font.pixelSize: 12
                 color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
                 elide: Text.ElideRight
