@@ -74,6 +74,28 @@ Item {
 
             SettingRow {
                 style: page.style
+                title: page.tr.t("splashLayout")
+                glyphName: "overview"
+
+                DuxCombo {
+                    id: splashLayout
+                    Layout.preferredWidth: 200
+                    style: page.style
+                    model: [page.tr.t("layoutCenter"), page.tr.t("layoutMinimal"),
+                            page.tr.t("layoutBottom")]
+                    property var values: ["center", "minimal", "bottom"]
+                    Component.onCompleted: {
+                        const v = String(page.prefs.layout || "center")
+                        splashLayout.currentIndex = v === "minimal" ? 1 : v === "bottom" ? 2 : 0
+                    }
+                    onActivated: function(index) {
+                        companion.setSplashPref("layout", splashLayout.values[index])
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
                 title: page.tr.t("accent")
                 glyphName: "palette"
 

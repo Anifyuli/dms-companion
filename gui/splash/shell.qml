@@ -18,12 +18,14 @@ ShellRoot {
     property string configOverride: Quickshell.env("DMS_COMPANION_SPLASH_CONFIG") || ""
     property string configPath: configOverride || configRoot + "/dms-companion-gui/prefs.conf"
     property bool started: false
+    property real progress: 0
     property var prefs: ({
         theme: "dark",
         accent: "#8ab4f8",
         title: "DMS Companion",
         message: "Desktop starting…",
         duration: 1800,
+        layout: "center",
         enabled: true
     })
 
@@ -68,6 +70,7 @@ ShellRoot {
             title: root.prefs.title,
             message: root.prefs.message,
             duration: root.prefs.duration,
+            layout: root.prefs.layout,
             enabled: root.prefs.enabled
         };
         const lines = String(text || "").split("\n");
@@ -90,7 +93,10 @@ ShellRoot {
                 const duration = Number(value);
                 if (duration >= 200 && duration <= 15000)
                     next.duration = duration;
-            } else if (key === "enabled")
+            } else if (key === "layout" &&
+                       (value === "center" || value === "minimal" || value === "bottom"))
+                next.layout = value;
+            else if (key === "enabled")
                 next.enabled = value === "true";
         }
         root.prefs = next;
@@ -107,6 +113,14 @@ ShellRoot {
             reload();
             root.applyPrefs(text());
         }
+    }
+
+    NumberAnimation on progress {
+        from: 0
+        to: 1
+        duration: root.prefs.duration
+        easing.type: Easing.InOutQuad
+        running: root.started && root.prefs.enabled
     }
 
     Timer {
@@ -139,7 +153,9 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "dms-companion-splash"
 
+        // Layout "center": floating progress bar above the text block.
         Rectangle {
+            visible: root.prefs.layout === "center"
             width: Math.min(220, splash.width / 2)
             height: 4
             radius: 2
@@ -156,17 +172,34 @@ ShellRoot {
             }
         }
 
+        // Layout "bottom": full-width progress line pinned to the bottom edge.
+        Rectangle {
+            visible: root.prefs.layout === "bottom"
+            width: splash.width
+            height: 3
+            color: root.pal.bar
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+
+            Rectangle {
+                height: parent.height
+                width: parent.width * root.progress
+                color: root.pal.bar
+            }
+        }
+
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: 8
-            spacing: 10
+            anchors.verticalCenterOffset: root.prefs.layout === "bottom" ? -24 : 8
+            spacing: root.prefs.layout === "minimal" ? 6 : 10
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.prefs.title
                 color: root.pal.text
-                font.pixelSize: 26
+                font.pixelSize: root.prefs.layout === "minimal" ? 20 : 26
                 font.bold: true
             }
 
@@ -175,6 +208,7 @@ ShellRoot {
                 text: root.prefs.message
                 color: root.pal.message
                 font.pixelSize: 14
+                visible: root.prefs.layout !== "minimal" || root.prefs.message !== ""
             }
         }
     }

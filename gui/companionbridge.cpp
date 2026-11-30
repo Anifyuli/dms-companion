@@ -856,6 +856,7 @@ QVariantMap CompanionBridge::splashPrefs() const
     prefs[QStringLiteral("title")] = QStringLiteral("DMS Companion");
     prefs[QStringLiteral("message")] = QStringLiteral("Desktop starting…");
     prefs[QStringLiteral("duration")] = 1800;
+    prefs[QStringLiteral("layout")] = QStringLiteral("center");
     prefs[QStringLiteral("splashAvailable")] = !companionSplashPath().isEmpty();
 
     const QVariantMap stored = readIni(splashPrefsPath());
@@ -867,6 +868,11 @@ QVariantMap CompanionBridge::splashPrefs() const
     if (theme == QStringLiteral("dark") || theme == QStringLiteral("light") ||
         theme == QStringLiteral("system") || theme == QStringLiteral("accent")) {
         prefs[QStringLiteral("theme")] = theme;
+    }
+    const QString layout = stored.value(QStringLiteral("layout")).toString();
+    if (layout == QStringLiteral("center") || layout == QStringLiteral("minimal") ||
+        layout == QStringLiteral("bottom")) {
+        prefs[QStringLiteral("layout")] = layout;
     }
     static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
     const QString accent = stored.value(QStringLiteral("accent")).toString();
@@ -898,6 +904,9 @@ bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
     } else if (key == QStringLiteral("theme")) {
         valid = v == QStringLiteral("dark") || v == QStringLiteral("light") ||
                 v == QStringLiteral("system") || v == QStringLiteral("accent");
+    } else if (key == QStringLiteral("layout")) {
+        valid = v == QStringLiteral("center") || v == QStringLiteral("minimal") ||
+                v == QStringLiteral("bottom");
     } else if (key == QStringLiteral("accent")) {
         static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
         valid = hexColor.match(v).hasMatch();
@@ -968,6 +977,7 @@ void CompanionBridge::previewSplash()
         values[QStringLiteral("accent")] = prefs.value(QStringLiteral("accent")).toString();
         values[QStringLiteral("title")] = prefs.value(QStringLiteral("title")).toString();
         values[QStringLiteral("message")] = prefs.value(QStringLiteral("message")).toString();
+        values[QStringLiteral("layout")] = prefs.value(QStringLiteral("layout")).toString();
         const int duration = prefs.value(QStringLiteral("duration")).toInt();
         values[QStringLiteral("duration")] =
             QString::number(qMin(duration > 0 ? duration : kSplashPreviewMs,
