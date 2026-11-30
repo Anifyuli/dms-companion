@@ -1,6 +1,6 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
 // Keybind recorder. Empty binds show one compact centered Add button; once set,
 // the field is clickable to re-record. Optional clear control is for DMS

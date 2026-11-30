@@ -1,5 +1,5 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Controls
 
 // Local combo implementation: the platform ComboBox contentItem consumes the
 // pointer events that should open the popup, especially in editable mode.

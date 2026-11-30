@@ -1,7 +1,7 @@
 CC ?= cc
 CXX ?= c++
 CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Wpedantic
-CXXFLAGS ?= -O2 -std=c++11 -Wall -Wextra -Wpedantic
+CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -Wpedantic
 PREFIX ?= /usr
 VERSION ?= 0.1.0
 
@@ -14,20 +14,20 @@ GUI_MOC := $(GUI_BUILD)/moc_companionbridge.cpp
 GUI_QRC := $(GUI_BUILD)/qml.qrc.cpp
 GUI_QML := $(wildcard gui/qml/*.qml)
 GUI_ASSETS := gui/assets/dms-companion-gui-256.png gui/assets/dms-companion-gui-512.png gui/assets/dms-companion-gui.svg $(wildcard gui/assets/icons/*.svg) $(wildcard gui/assets/flags/*.svg)
-MOC ?= moc-qt5
-RCC ?= rcc-qt5
+MOC ?= /usr/lib64/qt6/libexec/moc
+RCC ?= /usr/lib64/qt6/libexec/rcc
 PKG_CONFIG ?= pkg-config
-GUI_QT_MODULES ?= Qt5Core Qt5Gui Qt5Qml Qt5Quick
-LOCAL_QT_PC ?= /tmp/opencode/qt5devel/usr/lib/pkgconfig
-LOCAL_QT_LIB ?= /tmp/opencode/qt5devel/usr/lib
+GUI_QT_MODULES ?= Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6Network
+LOCAL_QT_PC ?=
+LOCAL_QT_LIB ?=
 SYSTEM_GUI_QT_CFLAGS := $(shell PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" $(PKG_CONFIG) --cflags $(GUI_QT_MODULES) 2>/dev/null)
 SYSTEM_GUI_QT_LIBS := $(shell PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" $(PKG_CONFIG) --libs $(GUI_QT_MODULES) 2>/dev/null)
 ifneq ($(SYSTEM_GUI_QT_LIBS),)
-# System Qt5 development packages win so RPM builds get a clean runpath.
+# System Qt6 development packages win so RPM builds get a clean runpath.
 GUI_PC_PATH := $(PKG_CONFIG_PATH)
 GUI_QT_CFLAGS ?= $(SYSTEM_GUI_QT_CFLAGS)
 GUI_QT_LIBS ?= $(SYSTEM_GUI_QT_LIBS)
-else ifneq ($(wildcard $(LOCAL_QT_PC)/Qt5Qml.pc),)
+else ifneq ($(wildcard $(LOCAL_QT_PC)/Qt6Qml.pc),)
 GUI_PC_PATH := $(LOCAL_QT_PC)$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
 GUI_QT_LDFLAGS ?= -L$(LOCAL_QT_LIB) -Wl,-rpath,$(LOCAL_QT_LIB)
 GUI_QT_CFLAGS ?= $(shell PKG_CONFIG_PATH="$(GUI_PC_PATH)" $(PKG_CONFIG) --cflags $(GUI_QT_MODULES) 2>/dev/null)

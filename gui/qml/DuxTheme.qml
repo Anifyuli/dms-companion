@@ -1,4 +1,5 @@
-import QtQml 2.15
+import QtQuick
+import QtQml
 
 QtObject {
     id: theme

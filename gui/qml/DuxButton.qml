@@ -1,5 +1,5 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Controls
 
 // Metrics, roles, and state layers follow Dux DButton/DActionButton and Style/Shape.js:
 // https://raw.githubusercontent.com/duxlabs-dev/dux-qml-common/master/DCommon/Widgets/DButton.qml

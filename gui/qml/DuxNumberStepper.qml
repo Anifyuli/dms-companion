@@ -1,6 +1,6 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
 // Numeric input with separate + / - controls, visually distinct from the
 // keybind recorder. The value is always an integer inside [minimum, maximum].

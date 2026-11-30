@@ -20,8 +20,8 @@ BuildRequires:  jq
 BuildRequires:  systemd-rpm-macros
 %if %{with gui}
 BuildRequires:  gcc-c++
-BuildRequires:  qt5-qtbase-devel
-BuildRequires:  qt5-qtdeclarative-devel
+BuildRequires:  qt6-qtbase-devel
+BuildRequires:  qt6-qtdeclarative-devel
 %endif
 
 Requires:       coreutils
@@ -37,9 +37,9 @@ Summary:        Qt/QML Material control plane for dms-companion
 Requires:       dms-companion = %{version}-%{release}
 Requires:       %{dms_provider}
 Requires:       %{quickshell_provider}
-Requires:       qt5-qtbase
-Requires:       qt5-qtdeclarative
-Requires:       qt5-qtquickcontrols2
+Requires:       qt6-qtbase
+Requires:       qt6-qtdeclarative
+Requires:       qt6-qtdeclarative
 
 %description -n dms-companion-gui
 A separate Qt/QML Material control plane for previewing splash settings,

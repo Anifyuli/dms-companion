@@ -1,6 +1,6 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
 // One trailing-value treatment for Overview rows. Values are Title Cased
 // without flattening existing acronyms such as DMS or hex colors.

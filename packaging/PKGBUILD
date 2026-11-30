@@ -9,7 +9,7 @@ _dms_provider=${_dms_provider:-dms}
 _quickshell_provider=${_quickshell_provider:-quickshell}
 _dms_splash_host=${_dms_splash_host:-'!*'}
 depends=('glib2' 'jq' 'coreutils' 'polkit')
-makedepends=('gcc' 'make' 'qt5-base' 'qt5-declarative')
+makedepends=('gcc' 'make' 'qt6-base' 'qt6-declarative')
 optdepends=(
   "$_dms_provider: read light/dark mode and icon theme settings"
   'niri: workspace cycling commands'
@@ -44,7 +44,7 @@ package_dms-companion() {
 
 package_dms-companion-gui() {
   pkgdesc='Qt/QML Material control plane for dms-companion'
-  depends=('dms-companion' "$_dms_provider" "$_quickshell_provider" 'qt5-base' 'qt5-declarative' 'qt5-quickcontrols2')
+  depends=('dms-companion' "$_dms_provider" "$_quickshell_provider" 'qt6-base' 'qt6-declarative')
 
   cd "dms-companion-$pkgver"
   make DESTDIR="$pkgdir" PREFIX=/usr install-gui

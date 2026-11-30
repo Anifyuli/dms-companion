@@ -1,5 +1,5 @@
-import QtQuick 2.15
-import QtGraphicalEffects 1.15
+import QtQuick
+import QtQuick.Effects
 
 Item {
     id: icon
@@ -21,10 +21,11 @@ Item {
         visible: false
     }
 
-    ColorOverlay {
+    MultiEffect {
         anchors.fill: glyph
         source: glyph
-        color: icon.color
+        colorization: 1.0
+        colorizationColor: icon.color
     }
 
     function path(name) {

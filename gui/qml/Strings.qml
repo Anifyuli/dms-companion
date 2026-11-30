@@ -1,4 +1,4 @@
-import QtQml 2.15
+import QtQml
 
 QtObject {
     property string language: Qt.locale().name.toLowerCase().indexOf("id") === 0 ? "id" : "en"

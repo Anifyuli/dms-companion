@@ -1,5 +1,5 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Controls
 
 // DMS Settings-style header button: 32px circle (radius 16), 20px monochrome
 // glyph matching the header refresh icon, neutral state layer, keyboard-only

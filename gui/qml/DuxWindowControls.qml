@@ -1,5 +1,5 @@
-import QtQuick 2.15
-import QtQuick.Window 2.15
+import QtQuick
+import QtQuick.Window
 
 // Frameless-window behavior follows DMS DWindowHeader/FloatingWindowControls:
 // system drag, double-click maximize, and eight resize edges.
