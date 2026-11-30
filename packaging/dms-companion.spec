@@ -7,7 +7,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        28%{?dist}
+Release:        29%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty and Kvantum
 
 License:        MIT
@@ -146,6 +146,10 @@ fi
 %endif
 
 %changelog
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-29
+- Make selected sidebar and combo pills opaque muted surfaces
+- Keep all secondary button pills on the same muted surface
+
 * Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-28
 - Restore muted pill surfaces for secondary panel actions
 - Even out sidebar group spacing and keep dividers consistent

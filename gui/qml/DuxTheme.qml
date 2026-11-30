@@ -65,6 +65,7 @@ QtObject {
     readonly property color controlNestedColor: chipSurfaceNested
 
     readonly property color selectedContainer: alpha(primary, 0.18)
+    readonly property color selectedPill: chipSurfaceNested
     readonly property color selectedText: primary
     readonly property color hoverColor: alpha(onSurface, 0.08)
     readonly property color pressColor: alpha(onSurface, 0.12)

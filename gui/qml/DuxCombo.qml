@@ -68,7 +68,7 @@ ComboBox {
                 background: Rectangle {
                     radius: combo.style ? combo.style.radiusXS : 4
                     color: parent.highlighted && combo.style
-                           ? combo.style.selectedContainer
+                           ? combo.style.selectedPill
                            : "transparent"
                 }
 

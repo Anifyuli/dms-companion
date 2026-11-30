@@ -138,9 +138,9 @@ Item {
                             anchors.margins: 4
                             radius: sidebar.style ? sidebar.style.radiusL : 16
                             color: active
-                                   ? (sidebar.style ? sidebar.style.selectedContainer : "#36343a")
+                                   ? (sidebar.style ? sidebar.style.selectedPill : "#36343a")
                                    : rowHovered
-                                      ? (sidebar.style ? sidebar.style.hoverColor : "#2b292f")
+                                      ? (sidebar.style ? sidebar.style.controlColor : "#2b292f")
                                       : "transparent"
                         }
 
