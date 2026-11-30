@@ -106,8 +106,11 @@ ApplicationWindow {
                             visible: headerArea.width > 420
                             id: languageCombo
                             style: win.style
-                            model: ["🇮🇩  Bahasa Indonesia", "🇬🇧  English",
-                                    "🇪🇸  Español", "🇯🇵  日本語", "🇨🇳  中文"]
+                            model: ["Bahasa Indonesia", "English", "Español",
+                                    "日本語", "中文"]
+                            icons: ["qrc:/assets/flags/id.svg", "qrc:/assets/flags/gb.svg",
+                                    "qrc:/assets/flags/es.svg", "qrc:/assets/flags/jp.svg",
+                                    "qrc:/assets/flags/cn.svg"]
                             property var values: ["id", "en", "es", "ja", "zh"]
                             implicitWidth: 190
                             currentIndex: Math.max(0, languageCombo.values.indexOf(win.tr.language))

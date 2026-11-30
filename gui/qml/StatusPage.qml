@@ -86,8 +86,6 @@ Item {
                 model: page.modules
 
                 delegate: SettingRow {
-                    required property var modelData
-                    required property int index
                     style: page.style
                     title: page.tr.t(modelData.nameKey)
                     subtitle: page.moduleUnit(modelData.key)
@@ -156,8 +154,6 @@ Item {
                 model: page.units
 
                 delegate: SettingRow {
-                    required property var modelData
-                    required property int index
                     style: page.style
                     title: modelData.key + ".service"
                     glyphName: "status"

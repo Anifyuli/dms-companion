@@ -57,5 +57,10 @@
         <file alias="icons/maximize.svg">assets/icons/maximize.svg</file>
         <file alias="icons/restore.svg">assets/icons/restore.svg</file>
         <file alias="icons/close.svg">assets/icons/close.svg</file>
+        <file alias="flags/id.svg">assets/flags/id.svg</file>
+        <file alias="flags/gb.svg">assets/flags/gb.svg</file>
+        <file alias="flags/es.svg">assets/flags/es.svg</file>
+        <file alias="flags/jp.svg">assets/flags/jp.svg</file>
+        <file alias="flags/cn.svg">assets/flags/cn.svg</file>
     </qresource>
 </RCC>

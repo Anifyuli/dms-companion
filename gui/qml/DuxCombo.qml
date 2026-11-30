@@ -9,9 +9,13 @@ Item {
 
     property var style
     property var model: []
+    property var icons: []
     property int currentIndex: -1
     property bool editable: false
     property string editText: ""
+
+    readonly property bool hasIcon: icons.length > 0 &&
+                                   currentIndex >= 0 && currentIndex < icons.length
 
     readonly property string displayText: currentIndex >= 0 && currentIndex < model.length
                                           ? String(model[currentIndex]) : editText
@@ -59,11 +63,23 @@ Item {
         border.color: combo.style ? combo.style.focusColor : "#6750a4"
     }
 
+    Image {
+        visible: combo.hasIcon
+        anchors.left: parent.left
+        anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        width: 24
+        height: 16
+        source: combo.icons[combo.currentIndex]
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+    }
+
     Label {
         visible: !combo.editable
         anchors.fill: parent
         anchors.rightMargin: 36
-        leftPadding: 16
+        leftPadding: combo.hasIcon ? 44 : 16
         text: combo.displayText
         font.family: combo.style ? combo.style.fontFamily : ""
         font.pixelSize: 14
@@ -153,13 +169,28 @@ Item {
                            : "transparent"
                 }
 
-                contentItem: Text {
-                    text: modelData
-                    font.family: combo.style ? combo.style.fontFamily : ""
-                    font.pixelSize: 14
-                    color: combo.style ? combo.style.onSurface : "#e6e0e9"
-                    elide: Text.ElideRight
-                    verticalAlignment: Text.AlignVCenter
+                contentItem: Row {
+                    spacing: 8
+
+                    Image {
+                        visible: index >= 0 && index < combo.icons.length
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 24
+                        height: 16
+                        source: index >= 0 && index < combo.icons.length
+                                ? combo.icons[index] : ""
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData
+                        font.family: combo.style ? combo.style.fontFamily : ""
+                        font.pixelSize: 14
+                        color: combo.style ? combo.style.onSurface : "#e6e0e9"
+                        elide: Text.ElideRight
+                    }
                 }
 
                 onClicked: {
