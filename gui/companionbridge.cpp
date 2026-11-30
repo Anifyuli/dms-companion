@@ -6,11 +6,15 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QKeySequence>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QStandardPaths>
 #include <QTextStream>
 
 namespace {
@@ -28,23 +32,40 @@ QStringList captures(const QString &text, const QRegularExpression &pattern)
     return result;
 }
 
-const char *const kStatusScript =
-    "set +e\n"
-    "for u in dms-companion-icons.service dms-companion-libreoffice-icons.service "
-    "dms-companion-kitty.service dms-companion-kvantum.service dms-companion-bluetooth.service; do\n"
-    "  s=$(systemctl --user is-active \"$u\" 2>/dev/null)\n"
-    "  [ -z \"$s\" ] && s=inactive\n"
-    "  e=$(systemctl --user is-enabled \"$u\" 2>/dev/null)\n"
-    "  [ -z \"$e\" ] && e=disabled\n"
-    "  key=${u%.service}\n"
-    "  key=${key#dms-companion-}\n"
-    "  printf '%s.active=%s\\n' \"$key\" \"$s\"\n"
-    "  printf '%s.enabled=%s\\n' \"$key\" \"$e\"\n"
-    "done\n"
-    "mode=$(timeout 3 dms ipc call theme getMode 2>/dev/null | tr -d '\"[:space:]')\n"
-    "printf 'mode=%s\\n' \"$mode\"\n"
-    "state=\"${XDG_STATE_HOME:-$HOME/.local/state}\"\n"
-    "printf 'bluetooth.power=%s\\n' \"$(cat \"$state/bluetooth/power\" 2>/dev/null || true)\"\n";
+const char *const kStatusScript = R"SH(
+set +e
+for u in dms-companion-icons.service dms-companion-libreoffice-icons.service \
+         dms-companion-kitty.service dms-companion-kvantum.service \
+         dms-companion-bluetooth.service; do
+  s=$(systemctl --user is-active "$u" 2>/dev/null)
+  [ -z "$s" ] && s=inactive
+  e=$(systemctl --user is-enabled "$u" 2>/dev/null)
+  [ -z "$e" ] && e=disabled
+  key=${u%.service}
+  key=${key#dms-companion-}
+  printf '%s.active=%s\n' "$key" "$s"
+  printf '%s.enabled=%s\n' "$key" "$e"
+done
+mode=$(timeout 3 dms ipc call theme getMode 2>/dev/null | tr -d '"[:space:]')
+printf 'mode=%s\n' "$mode"
+dms_version=$(timeout 3 dms version 2>/dev/null | head -n 1 | tr -d '\r')
+printf 'dms.version=%s\n' "$dms_version"
+adapter=$(gdbus introspect --system --dest org.bluez --object-path /org/bluez --recurse \
+          2>/dev/null | grep -o '/org/bluez/hci[0-9][0-9]*' | sort -V | head -n 1)
+power=
+if [ -n "$adapter" ]; then
+  power=$(timeout 3 gdbus call --system --dest org.bluez --object-path "$adapter" \
+          --method org.freedesktop.DBus.Properties.Get org.bluez.Adapter1 Powered 2>/dev/null)
+  case "$power" in
+    *true*) power=true ;;
+    *false*) power=false ;;
+    *) power= ;;
+  esac
+fi
+state="${XDG_STATE_HOME:-$HOME/.local/state}"
+[ -n "$power" ] || power=$(cat "$state/bluetooth/power" 2>/dev/null || true)
+printf 'bluetooth.power=%s\n' "$power"
+)SH";
 
 // Reads live DMS settings/theme through IPC and jq. No config file is written.
 const char *const kThemeScript = R"SH(
@@ -72,7 +93,7 @@ fi
 jq -n -r --arg mode "$mode" --arg file "$file" --argjson settings "$settings" --argjson theme "$theme" '
   def lightDefaults: {
     primary: "#6750a4", primaryText: "#ffffff", primaryContainer: "#eaddff",
-    secondary: "#7d5260", surface: "#f2e5bc", surfaceText: "#4f3829",
+    secondary: "#7d5260", surfaceTint: "#dadec0", surface: "#f2e5bc", surfaceText: "#4f3829",
     surfaceVariant: "#fbf1c7", surfaceVariantText: "#654735",
     background: "#fbf1c7", backgroundText: "#4f3829", outline: "#7c6f64",
     surfaceContainer: "#f4e8be", surfaceContainerHigh: "#eee0b7",
@@ -80,7 +101,7 @@ jq -n -r --arg mode "$mode" --arg file "$file" --argjson settings "$settings" --
   };
   def darkDefaults: {
     primary: "#a9b665", primaryText: "#1b1b1b", primaryContainer: "#555c34",
-    secondary: "#e78a4e", surface: "#1b1b1b", surfaceText: "#ddc7a1",
+    secondary: "#e78a4e", surfaceTint: "#374141", surface: "#1b1b1b", surfaceText: "#ddc7a1",
     surfaceVariant: "#282828", surfaceVariantText: "#d4be98",
     background: "#1d2021", backgroundText: "#ddc7a1", outline: "#a89984",
     surfaceContainer: "#282828", surfaceContainerHigh: "#3c3836",
@@ -110,6 +131,7 @@ jq -n -r --arg mode "$mode" --arg file "$file" --argjson settings "$settings" --
     "color.primaryText=\($c.primaryText // $d.primaryText)",
     "color.primaryContainer=\($c.primaryContainer // $d.primaryContainer)",
     "color.secondary=\($c.secondary // $d.secondary)",
+    "color.surfaceTint=\($c.surfaceTint // $d.surfaceTint)",
     "color.surface=\($c.surface // $d.surface)",
     "color.surfaceText=\($c.surfaceText // $d.surfaceText)",
     "color.surfaceVariant=\($c.surfaceVariant // $d.surfaceVariant)",
@@ -136,6 +158,7 @@ QVariantMap defaultTheme()
     theme["color.primaryText"] = QStringLiteral("#ffffff");
     theme["color.primaryContainer"] = QStringLiteral("#4f4685");
     theme["color.secondary"] = QStringLiteral("#cfc4e1");
+    theme["color.surfaceTint"] = QStringLiteral("#374141");
     theme["color.surface"] = QStringLiteral("#1b1b1b");
     theme["color.surfaceText"] = QStringLiteral("#ddc7a1");
     theme["color.surfaceVariant"] = QStringLiteral("#282828");
@@ -171,6 +194,60 @@ bool validToken(const QString &value, int maxLength)
 {
     static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9_.-]{1,%1}$").arg(maxLength));
     return pattern.match(value).hasMatch();
+}
+
+struct ShortcutSpec {
+    const char *name;
+    const char *action;
+    const char *description;
+};
+
+const ShortcutSpec kShortcutSpecs[] = {
+    {"open", "spawn dms-companion-gui", "Open DMS Companion"},
+    {"refresh", "spawn dms-companion panel reload", "Refresh DMS Companion"},
+    {"apply", "spawn dms-companion flatpak-icons apply", "Apply DMS Companion icons"},
+    {"bluetooth", "spawn dms-companion bluetooth toggle", "Toggle DMS Companion Bluetooth"},
+};
+
+bool runDmsJson(const QStringList &args, QJsonObject *result, QString *error)
+{
+    const QString binary = QStandardPaths::findExecutable(QStringLiteral("dms"));
+    if (binary.isEmpty()) {
+        if (error) {
+            *error = QStringLiteral("dms not found");
+        }
+        return false;
+    }
+
+    QProcess process;
+    process.start(binary, args);
+    if (!process.waitForStarted(3000)) {
+        if (error) {
+            *error = process.errorString();
+        }
+        return false;
+    }
+    if (!process.waitForFinished(5000)) {
+        process.kill();
+        process.waitForFinished(1000);
+        if (error) {
+            *error = QStringLiteral("dms keybinds timed out / keybinds timeout");
+        }
+        return false;
+    }
+
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(process.readAllStandardOutput(),
+                                                           &parseError);
+    if (!document.isObject()) {
+        if (error) {
+            const QString stderrText = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
+            *error = stderrText.isEmpty() ? parseError.errorString() : stderrText;
+        }
+        return false;
+    }
+    *result = document.object();
+    return true;
 }
 
 } // namespace
@@ -302,16 +379,33 @@ void CompanionBridge::refreshSplashInfo()
 QVariantMap CompanionBridge::guiShortcuts() const
 {
     QVariantMap shortcuts;
-    shortcuts["open"] = QStringLiteral("Ctrl+G");
-    shortcuts["refresh"] = QStringLiteral("Ctrl+R");
-    shortcuts["apply"] = QStringLiteral("Ctrl+Return");
-    shortcuts["bluetooth"] = QStringLiteral("Ctrl+B");
+    for (const ShortcutSpec &spec : kShortcutSpecs) {
+        shortcuts[QString::fromLatin1(spec.name)] = QString();
+    }
 
-    const QVariantMap stored = readIni(configDir(QStringLiteral("dms-companion-gui")) +
-                                       QStringLiteral("/shortcuts.conf"));
-    for (auto it = stored.cbegin(); it != stored.cend(); ++it) {
-        if (shortcuts.contains(it.key())) {
-            shortcuts[it.key()] = it.value();
+    QJsonObject document;
+    if (!runDmsJson(QStringList() << QStringLiteral("keybinds") << QStringLiteral("show")
+                                  << QStringLiteral("niri"), &document, nullptr)) {
+        return shortcuts;
+    }
+
+    const QJsonObject groups = document.value(QStringLiteral("binds")).toObject();
+    for (const ShortcutSpec &spec : kShortcutSpecs) {
+        const QString action = QString::fromLatin1(spec.action);
+        for (auto groupIt = groups.constBegin(); groupIt != groups.constEnd(); ++groupIt) {
+            const QJsonArray binds = groupIt.value().toArray();
+            for (const QJsonValue &entry : binds) {
+                const QJsonObject bind = entry.toObject();
+                if (bind.value(QStringLiteral("action")).toString() != action) {
+                    continue;
+                }
+                shortcuts[QString::fromLatin1(spec.name)] =
+                    bind.value(QStringLiteral("key")).toString();
+                break;
+            }
+            if (!shortcuts.value(QString::fromLatin1(spec.name)).toString().isEmpty()) {
+                break;
+            }
         }
     }
     return shortcuts;
@@ -323,12 +417,15 @@ QVariantMap CompanionBridge::niriBinds() const
     result["next"] = QString();
     result["prev"] = QString();
     result["path"] = niriBindsPath();
+    result["cooldownMs"] = 150;
 
     QFile file(niriBindsPath());
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return result;
     }
     const QStringList lines = QString::fromUtf8(file.readAll()).split('\n');
+    static const QRegularExpression cooldownPattern(
+        QStringLiteral("cooldown-ms=(\\d+)"));
     for (const QString &line : lines) {
         if (!line.contains(QStringLiteral("dms-companion")) ||
             !line.contains(QStringLiteral("workspace"))) {
@@ -338,7 +435,12 @@ QVariantMap CompanionBridge::niriBinds() const
         if (brace <= 0) {
             continue;
         }
-        const QString combo = line.left(brace).trimmed();
+        const QString prefix = line.left(brace).trimmed();
+        const QString combo = prefix.section(' ', 0, 0);
+        const QRegularExpressionMatch cooldown = cooldownPattern.match(prefix);
+        if (cooldown.hasMatch()) {
+            result["cooldownMs"] = cooldown.captured(1).toInt();
+        }
         if (line.contains(QStringLiteral("\"next\""))) {
             result["next"] = combo;
         } else if (line.contains(QStringLiteral("\"prev\""))) {
@@ -361,6 +463,7 @@ QVariantMap CompanionBridge::panelPrefs() const
 {
     QVariantMap prefs;
     prefs["autohide"] = true;
+    prefs["fullscreen_only"] = false;
     prefs["reveal_delay"] = 150;
     prefs["selector"] = QStringLiteral("index");
     prefs["value"] = QStringLiteral("0");
@@ -368,6 +471,7 @@ QVariantMap CompanionBridge::panelPrefs() const
     const QVariantMap stored =
         readIni(configDir(QStringLiteral("dms-companion")) + QStringLiteral("/panel.conf"));
     static const QStringList keys = {QStringLiteral("autohide"),
+                                     QStringLiteral("fullscreen_only"),
                                      QStringLiteral("reveal_delay"),
                                      QStringLiteral("selector"), QStringLiteral("value")};
     for (const QString &key : keys) {
@@ -397,10 +501,12 @@ QVariantMap CompanionBridge::panelPrefs() const
     return prefs;
 }
 
-bool CompanionBridge::setPanelAutohide(bool enabled)
+bool CompanionBridge::setPanelMode(const QString &mode)
 {
-    run(QStringList() << QStringLiteral("panel")
-                      << (enabled ? QStringLiteral("enable") : QStringLiteral("disable")));
+    const QString action = mode == QStringLiteral("always")   ? QStringLiteral("enable")
+                           : mode == QStringLiteral("fullscreen") ? QStringLiteral("fullscreen")
+                                                                 : QStringLiteral("disable");
+    run(QStringList() << QStringLiteral("panel") << action);
     return true;
 }
 
@@ -447,9 +553,31 @@ QString CompanionBridge::companionBinary() const
     return resolveBinary();
 }
 
-QString CompanionBridge::guiConfigDir() const
+bool CompanionBridge::openDmsSettings()
 {
-    return configDir(QStringLiteral("dms-companion-gui"));
+    return openDmsSettingsWith(QString());
+}
+
+bool CompanionBridge::openDmsSettingsWith(const QString &tab)
+{
+    const QString binary = QStandardPaths::findExecutable(QStringLiteral("dms"));
+    if (binary.isEmpty()) {
+        appendLog(QStringLiteral("dms tidak ditemukan / dms not found"));
+        return false;
+    }
+    QStringList args;
+    args << QStringLiteral("ipc") << QStringLiteral("call") << QStringLiteral("settings");
+    if (tab.isEmpty()) {
+        args << QStringLiteral("focusOrToggle");
+    } else {
+        args << QStringLiteral("focusOrToggleWith") << tab;
+    }
+    const int exitCode = QProcess::execute(binary, args);
+    const bool success = exitCode == 0;
+    appendLog(success ? QStringLiteral("membuka pengaturan DMS / opened DMS settings")
+                      : QStringLiteral("gagal membuka pengaturan DMS / DMS settings failed (exit %1)")
+                             .arg(exitCode));
+    return success;
 }
 
 void CompanionBridge::appendLog(const QString &line)
@@ -692,6 +820,114 @@ QString CompanionBridge::splashConfigPath() const
     return QString();
 }
 
+QString CompanionBridge::splashPrefsPath() const
+{
+    const QByteArray xdg = qgetenv("XDG_CONFIG_HOME");
+    const QString base = !xdg.isEmpty() ? QString::fromLocal8Bit(xdg)
+                                        : QDir::homePath() + QStringLiteral("/.config");
+    return base + QStringLiteral("/dms-companion-gui/prefs.conf");
+}
+
+QString CompanionBridge::companionSplashPath() const
+{
+    const QByteArray override = qgetenv("DMS_COMPANION_SPLASH");
+    QStringList candidates;
+    if (!override.isEmpty()) {
+        candidates.append(QString::fromLocal8Bit(override));
+    }
+    candidates.append(QCoreApplication::applicationDirPath() +
+                      QStringLiteral("/../share/dms-companion/splash/shell.qml"));
+    candidates.append(QStringLiteral("/usr/local/share/dms-companion/splash/shell.qml"));
+    candidates.append(QStringLiteral("/usr/share/dms-companion/splash/shell.qml"));
+    for (const QString &candidate : candidates) {
+        if (QFileInfo(candidate).isFile()) {
+            return candidate;
+        }
+    }
+    return QString();
+}
+
+QVariantMap CompanionBridge::splashPrefs() const
+{
+    QVariantMap prefs;
+    prefs[QStringLiteral("enabled")] = true;
+    prefs[QStringLiteral("theme")] = QStringLiteral("dark");
+    prefs[QStringLiteral("accent")] = QStringLiteral("#8ab4f8");
+    prefs[QStringLiteral("title")] = QStringLiteral("DMS Companion");
+    prefs[QStringLiteral("message")] = QStringLiteral("Desktop starting…");
+    prefs[QStringLiteral("duration")] = 1800;
+    prefs[QStringLiteral("splashAvailable")] = !companionSplashPath().isEmpty();
+
+    const QVariantMap stored = readIni(splashPrefsPath());
+    const QString enabled = stored.value(QStringLiteral("enabled")).toString();
+    if (enabled == QStringLiteral("true") || enabled == QStringLiteral("false")) {
+        prefs[QStringLiteral("enabled")] = enabled == QStringLiteral("true");
+    }
+    const QString theme = stored.value(QStringLiteral("theme")).toString();
+    if (theme == QStringLiteral("dark") || theme == QStringLiteral("light") ||
+        theme == QStringLiteral("system") || theme == QStringLiteral("accent")) {
+        prefs[QStringLiteral("theme")] = theme;
+    }
+    static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+    const QString accent = stored.value(QStringLiteral("accent")).toString();
+    if (hexColor.match(accent).hasMatch()) {
+        prefs[QStringLiteral("accent")] = accent;
+    }
+    const QString title = stored.value(QStringLiteral("title")).toString();
+    if (!title.isEmpty() && title.length() <= 120) {
+        prefs[QStringLiteral("title")] = title;
+    }
+    const QString message = stored.value(QStringLiteral("message")).toString();
+    if (message.length() <= 120) {
+        prefs[QStringLiteral("message")] = message;
+    }
+    bool ok = false;
+    const int duration = stored.value(QStringLiteral("duration")).toString().toInt(&ok);
+    if (ok && duration >= 200 && duration <= 15000) {
+        prefs[QStringLiteral("duration")] = duration;
+    }
+    return prefs;
+}
+
+bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
+{
+    const QString v = value.trimmed();
+    bool valid = false;
+    if (key == QStringLiteral("enabled")) {
+        valid = v == QStringLiteral("true") || v == QStringLiteral("false");
+    } else if (key == QStringLiteral("theme")) {
+        valid = v == QStringLiteral("dark") || v == QStringLiteral("light") ||
+                v == QStringLiteral("system") || v == QStringLiteral("accent");
+    } else if (key == QStringLiteral("accent")) {
+        static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+        valid = hexColor.match(v).hasMatch();
+    } else if (key == QStringLiteral("title")) {
+        valid = !v.isEmpty() && v.length() <= 120;
+    } else if (key == QStringLiteral("message")) {
+        valid = v.length() <= 120;
+    } else if (key == QStringLiteral("duration")) {
+        bool ok = false;
+        const int duration = v.toInt(&ok);
+        valid = ok && duration >= 200 && duration <= 15000;
+    }
+    if (!valid) {
+        appendLog(QStringLiteral("preferensi splash tidak valid / invalid splash pref: ") +
+                  key + QStringLiteral("=") + v);
+        return false;
+    }
+
+    QVariantMap values = readIni(splashPrefsPath());
+    values[key] = v;
+    if (!writeIni(splashPrefsPath(), values)) {
+        appendLog(QStringLiteral("gagal menyimpan preferensi splash / splash prefs save failed"));
+        return false;
+    }
+    appendLog(QStringLiteral("preferensi splash disimpan / splash pref saved: ") + key +
+              QStringLiteral("=") + v);
+    emit prefsChanged();
+    return true;
+}
+
 void CompanionBridge::previewSplash()
 {
     if (m_previewProcess.state() != QProcess::NotRunning) {
@@ -699,28 +935,15 @@ void CompanionBridge::previewSplash()
         return;
     }
 
-    const QString source = splashConfigPath();
+    // The active Quickshell dms-splash stays the primary splash; the packaged
+    // companion splash is only a fallback when no active config exists.
+    const QString companionSplash = companionSplashPath();
+    const QString activeSplash = splashConfigPath();
+    QString source = !activeSplash.isEmpty() ? activeSplash : companionSplash;
     if (source.isEmpty()) {
         appendLog(QStringLiteral("konfigurasi splash tidak ditemukan / splash config not found"));
         return;
     }
-    QFile sourceFile(source);
-    if (!sourceFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        appendLog(QStringLiteral("gagal membaca splash / cannot read splash: ") + source);
-        return;
-    }
-    QString text = QString::fromUtf8(sourceFile.readAll());
-
-    // Preview uses a temporary copy: ready-exit is neutralised and the long
-    // fallback timeout is shortened. The user's shell.qml is never written.
-    const int timeout = splashInfo().value(QStringLiteral("timeoutMs"), 60000).toInt();
-    if (timeout > 0) {
-        const QRegularExpression timeoutPattern(QStringLiteral("interval:\\s*") +
-                                                QString::number(timeout));
-        text.replace(timeoutPattern,
-                     QStringLiteral("interval: %1").arg(kSplashPreviewMs));
-    }
-    text.replace(QStringLiteral("onExited: Qt.exit(0)"), QStringLiteral("onExited: {}"));
 
     m_previewDir = new QTemporaryDir(QDir::tempPath() +
                                      QStringLiteral("/dms-companion-splash-XXXXXX"));
@@ -730,21 +953,71 @@ void CompanionBridge::previewSplash()
         m_previewDir = nullptr;
         return;
     }
-    const QString previewShell = m_previewDir->filePath(QStringLiteral("shell.qml"));
-    QFile previewFile(previewShell);
-    if (!previewFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        appendLog(QStringLiteral("gagal menulis pratinjau / preview write failed"));
-        cleanupPreview();
-        return;
-    }
-    previewFile.write(text.toUtf8());
-    previewFile.close();
 
-    m_previewProcess.setProcessEnvironment(QProcessEnvironment::systemEnvironment());
-    appendLog(QStringLiteral("pratinjau splash asli / native splash preview: ") + source);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    QStringList args;
+    QString label = source;
+
+    if (!companionSplash.isEmpty() && source == companionSplash) {
+        // The companion splash reads prefs.conf; preview uses a capped-duration
+        // copy so the real saved config stays untouched.
+        const QVariantMap prefs = splashPrefs();
+        QVariantMap values;
+        values[QStringLiteral("enabled")] = QStringLiteral("true");
+        values[QStringLiteral("theme")] = prefs.value(QStringLiteral("theme")).toString();
+        values[QStringLiteral("accent")] = prefs.value(QStringLiteral("accent")).toString();
+        values[QStringLiteral("title")] = prefs.value(QStringLiteral("title")).toString();
+        values[QStringLiteral("message")] = prefs.value(QStringLiteral("message")).toString();
+        const int duration = prefs.value(QStringLiteral("duration")).toInt();
+        values[QStringLiteral("duration")] =
+            QString::number(qMin(duration > 0 ? duration : kSplashPreviewMs,
+                                kSplashPreviewMs));
+        const QString previewPrefs = m_previewDir->filePath(QStringLiteral("prefs.conf"));
+        if (!writeIni(previewPrefs, values)) {
+            appendLog(QStringLiteral("gagal menulis pratinjau / preview write failed"));
+            cleanupPreview();
+            return;
+        }
+        env.insert(QStringLiteral("DMS_COMPANION_SPLASH_CONFIG"), previewPrefs);
+        args << QStringLiteral("-p") << companionSplash;
+        label = companionSplash + QStringLiteral(" (prefs preview)");
+    } else {
+        QFile sourceFile(source);
+        if (!sourceFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            appendLog(QStringLiteral("gagal membaca splash / cannot read splash: ") + source);
+            cleanupPreview();
+            return;
+        }
+        QString text = QString::fromUtf8(sourceFile.readAll());
+
+        // Preview uses a temporary copy: ready-exit is neutralised and the long
+        // fallback timeout is shortened. The user's shell.qml is never written.
+        const int timeout = splashInfo().value(QStringLiteral("timeoutMs"), 60000).toInt();
+        if (timeout > 0) {
+            const QRegularExpression timeoutPattern(QStringLiteral("interval:\\s*") +
+                                                    QString::number(timeout));
+            text.replace(timeoutPattern,
+                         QStringLiteral("interval: %1").arg(kSplashPreviewMs));
+        }
+        text.replace(QStringLiteral("onExited: Qt.exit(0)"), QStringLiteral("onExited: {}"));
+
+        const QString previewShell =
+            m_previewDir->filePath(QStringLiteral("shell.qml"));
+        QFile previewFile(previewShell);
+        if (!previewFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            appendLog(QStringLiteral("gagal menulis pratinjau / preview write failed"));
+            cleanupPreview();
+            return;
+        }
+        previewFile.write(text.toUtf8());
+        previewFile.close();
+        args << QStringLiteral("-p") << previewShell;
+    }
+
+    m_previewProcess.setProcessEnvironment(env);
+    appendLog(QStringLiteral("pratinjau splash asli / native splash preview: ") + label);
     setBusy(true);
-    m_previewProcess.start(QStringLiteral("quickshell"),
-                           QStringList() << QStringLiteral("-p") << previewShell);
+    m_previewProcess.start(QStringLiteral("quickshell"), args);
 }
 
 void CompanionBridge::cleanupPreview()
@@ -767,26 +1040,107 @@ void CompanionBridge::onPreviewFinished(int exitCode, QProcess::ExitStatus exitS
 
 bool CompanionBridge::setGuiShortcut(const QString &name, const QString &sequence)
 {
-    static const QStringList allowed = {QStringLiteral("open"), QStringLiteral("refresh"),
-                                        QStringLiteral("apply"), QStringLiteral("bluetooth")};
-    if (!allowed.contains(name)) {
+    const ShortcutSpec *spec = nullptr;
+    for (const ShortcutSpec &candidate : kShortcutSpecs) {
+        if (name == QLatin1String(candidate.name)) {
+            spec = &candidate;
+            break;
+        }
+    }
+    if (!spec) {
         return false;
     }
-    const QKeySequence key = QKeySequence::fromString(sequence, QKeySequence::PortableText);
+
+    const QString key = sequence.trimmed();
+    static const QRegularExpression comboPattern(
+        QStringLiteral("^[A-Za-z][A-Za-z0-9_]*(\\+[A-Za-z0-9_]+)+$"));
+    if (!comboPattern.match(key).hasMatch()) {
+        appendLog(QStringLiteral("shortcut DMS tidak valid / invalid DMS shortcut: ") + key);
+        return false;
+    }
+
+    QStringList args;
+    args << QStringLiteral("keybinds") << QStringLiteral("set") << QStringLiteral("niri")
+         << key << QString::fromLatin1(spec->action)
+         << QStringLiteral("--desc") << QString::fromLatin1(spec->description)
+         << QStringLiteral("--json");
+    const QString oldKey = guiShortcuts().value(name).toString();
+    if (!oldKey.isEmpty() && oldKey != key) {
+        args << QStringLiteral("--replace-key") << oldKey;
+    }
+
+    QJsonObject result;
+    QString error;
+    if (!runDmsJson(args, &result, &error)) {
+        appendLog(QStringLiteral("gagal menyetel keybind DMS / DMS keybind set failed: ") + error);
+        return false;
+    }
+    if (!result.value(QStringLiteral("success")).toBool()) {
+        const QString detail = result.value(QStringLiteral("error")).toString();
+        appendLog(QStringLiteral("gagal menyetel keybind DMS / DMS keybind set failed: ") +
+                  (detail.isEmpty() ? key : detail));
+        return false;
+    }
+
+    appendLog(QStringLiteral("keybind DMS disimpan / DMS keybind saved: ") + key + QStringLiteral(" -> ") +
+              QString::fromLatin1(spec->action));
+    emit prefsChanged();
+    return true;
+}
+
+bool CompanionBridge::clearGuiShortcut(const QString &name)
+{
+    const ShortcutSpec *spec = nullptr;
+    for (const ShortcutSpec &candidate : kShortcutSpecs) {
+        if (name == QLatin1String(candidate.name)) {
+            spec = &candidate;
+            break;
+        }
+    }
+    if (!spec) {
+        return false;
+    }
+
+    const QString key = guiShortcuts().value(name).toString();
     if (key.isEmpty()) {
-        appendLog(QStringLiteral("shortcut tidak valid / invalid shortcut: ") + sequence);
+        return true;
+    }
+
+    QJsonObject result;
+    QString error;
+    const QStringList args = QStringList() << QStringLiteral("keybinds")
+                                           << QStringLiteral("remove")
+                                           << QStringLiteral("niri") << key
+                                           << QStringLiteral("--json");
+    if (!runDmsJson(args, &result, &error)) {
+        appendLog(QStringLiteral("gagal menghapus keybind DMS / DMS keybind remove failed: ") + error);
         return false;
     }
-    QVariantMap shortcuts = guiShortcuts();
-    shortcuts[name] = key.toString(QKeySequence::PortableText);
-    const QString path = configDir(QStringLiteral("dms-companion-gui")) +
-                         QStringLiteral("/shortcuts.conf");
-    if (!writeIni(path, shortcuts)) {
-        appendLog(QStringLiteral("gagal menyimpan shortcut / save failed: ") + path);
+    if (!result.value(QStringLiteral("success")).toBool()) {
+        const QString detail = result.value(QStringLiteral("error")).toString();
+        appendLog(QStringLiteral("gagal menghapus keybind DMS / DMS keybind remove failed: ") +
+                  (detail.isEmpty() ? key : detail));
         return false;
     }
-    appendLog(QStringLiteral("shortcut disimpan / saved: ") + name + '=' +
-              shortcuts.value(name).toString());
+    appendLog(QStringLiteral("keybind DMS dihapus / DMS keybind removed: ") + key);
+    emit prefsChanged();
+    return true;
+}
+
+bool CompanionBridge::validateShortcuts()
+{
+    QJsonObject document;
+    QString error;
+    if (!runDmsJson(QStringList() << QStringLiteral("keybinds") << QStringLiteral("show")
+                                  << QStringLiteral("niri"), &document, &error)) {
+        appendLog(QStringLiteral("validasi keybind gagal / keybind validation failed: ") + error);
+        return false;
+    }
+    if (!document.contains(QStringLiteral("binds"))) {
+        appendLog(QStringLiteral("validasi keybind gagal / keybind validation failed: no binds"));
+        return false;
+    }
+    appendLog(QStringLiteral("keybind DMS valid / DMS keybinds valid: niri"));
     emit prefsChanged();
     return true;
 }
@@ -833,7 +1187,7 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
             continue;
         }
         const int brace = lines.at(i).indexOf('{');
-        if (brace > 0 && lines.at(i).left(brace).trimmed() == combo) {
+        if (brace > 0 && lines.at(i).left(brace).trimmed().section(' ', 0, 0) == combo) {
             appendLog(QStringLiteral("keybind sudah dipakai / combo already used: ") + combo);
             return false;
         }
@@ -843,7 +1197,15 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
     if (brace < 0) {
         return false;
     }
-    lines[target] = QStringLiteral("    ") + combo + QStringLiteral(" ") + lines.at(target).mid(brace);
+    const QString oldPrefix = lines.at(target).left(brace).trimmed();
+    const int space = oldPrefix.indexOf(' ');
+    const QString attributes = space > 0 ? oldPrefix.mid(space).trimmed() : QString();
+    QString prefix = combo;
+    if (!attributes.isEmpty()) {
+        prefix += ' ' + attributes;
+    }
+    lines[target] = QStringLiteral("    ") + prefix + QStringLiteral(" ") +
+                    lines.at(target).mid(brace);
 
     const QString backup = path + QStringLiteral(".bak");
     QFile::remove(backup);
@@ -864,6 +1226,76 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
     }
     appendLog(QStringLiteral("bind Niri disimpan / bind saved: ") + combo + QStringLiteral(" -> ") +
               command);
+    emit prefsChanged();
+    return true;
+}
+
+bool CompanionBridge::setNiriCooldown(int milliseconds)
+{
+    if (milliseconds < 0 || milliseconds > 5000) {
+        appendLog(QStringLiteral("cooldown Niri di luar rentang / cooldown out of range"));
+        return false;
+    }
+
+    const QString path = niriBindsPath();
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        appendLog(QStringLiteral("binds.kdl tidak ditemukan / not found: ") + path);
+        return false;
+    }
+    QStringList lines = QString::fromUtf8(file.readAll()).split('\n');
+    static const QRegularExpression cooldownPattern(
+        QStringLiteral("cooldown-ms=\\d+"));
+    int updated = 0;
+    for (int i = 0; i < lines.size(); ++i) {
+        const QString &line = lines.at(i);
+        if (!line.contains(QStringLiteral("dms-companion")) ||
+            !line.contains(QStringLiteral("workspace"))) {
+            continue;
+        }
+        const int brace = line.indexOf('{');
+        if (brace <= 0) {
+            continue;
+        }
+        QString prefix = line.left(brace).trimmed();
+        prefix.replace(cooldownPattern, QString());
+        const QString combo = prefix.section(' ', 0, 0).trimmed();
+        if (combo.isEmpty()) {
+            continue;
+        }
+        const int space = prefix.indexOf(' ');
+        const QString attributes = space > 0 ? prefix.mid(space).trimmed() : QString();
+        prefix = combo + QStringLiteral(" cooldown-ms=%1").arg(milliseconds);
+        if (!attributes.isEmpty()) {
+            prefix += ' ' + attributes;
+        }
+        lines[i] = QStringLiteral("    ") + prefix + QStringLiteral(" ") +
+                   line.mid(brace);
+        ++updated;
+    }
+    if (updated == 0) {
+        appendLog(QStringLiteral("bind workspace tidak ditemukan / no workspace bind"));
+        return false;
+    }
+
+    const QString backup = path + QStringLiteral(".bak");
+    QFile::remove(backup);
+    if (!QFile::copy(path, backup)) {
+        appendLog(QStringLiteral("gagal backup binds.kdl / backup failed"));
+        return false;
+    }
+    QSaveFile out(path);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        return false;
+    }
+    out.write(lines.join('\n').toUtf8());
+    out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup |
+                       QFileDevice::ReadOther);
+    if (!out.commit()) {
+        appendLog(QStringLiteral("gagal menulis binds.kdl / write failed"));
+        return false;
+    }
+    appendLog(QStringLiteral("cooldown Niri disimpan / cooldown saved: %1 ms").arg(milliseconds));
     emit prefsChanged();
     return true;
 }

@@ -7,7 +7,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        29%{?dist}
+Release:        34%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty and Kvantum
 
 License:        MIT
@@ -43,7 +43,7 @@ Requires:       qt5-qtquickcontrols2
 
 %description -n dms-companion-gui
 A separate Qt/QML Material control plane for previewing splash settings,
-editing internal and Niri shortcuts, and driving headless dms-companion
+editing DMS and Niri keybinds, and driving headless dms-companion
 commands. It never writes Kvantum or companion state files directly.
 
 %package -n dms-companion-gui-splash
@@ -135,10 +135,15 @@ fi
 %if %{with gui}
 %files -n dms-companion-gui
 %license %{_datadir}/licenses/dms-companion-gui/ICON-NOTICE.md
+%license %{_datadir}/licenses/dms-companion-gui/MATERIAL-LICENSE.txt
+%license %{_datadir}/licenses/dms-companion-gui/PAPIRUS-LICENSE.txt
+%license %{_datadir}/licenses/dms-companion-gui/DASHBOARD-LICENSE.txt
+%license %{_datadir}/licenses/dms-companion-gui/SIMPLEICONS-KITTY-LICENSE.txt
 %{_bindir}/dms-companion-gui
 %{_datadir}/applications/dms-companion-gui.desktop
 %{_datadir}/icons/hicolor/256x256/apps/dms-companion-gui.png
 %{_datadir}/icons/hicolor/512x512/apps/dms-companion-gui.png
+%{_datadir}/icons/hicolor/scalable/apps/dms-companion-gui.svg
 
 %files -n dms-companion-gui-splash
 %{_datadir}/dms-companion/splash/shell.qml
@@ -146,6 +151,50 @@ fi
 %endif
 
 %changelog
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-34
+- Derive LibreOffice palette colors from the active DMS color scheme
+- Bump LibreOffice theme cache key to include the palette fingerprint
+- Keep splash data read-only on the Splash page
+- Add keyboard recorders for DMS shortcuts and Niri binds; empty binds show a compact centered Add button
+- Add a cooldown stepper on the Niri binds page
+- Fix dropdown popups, popup height, and selected-text contrast with a local combo control
+- Open DMS Settings from the search-bar logo and restore frameless windows correctly
+- Match DMS Settings header controls: 32px circular buttons, unscaled 20px glyphs, muted close
+- Give the overview DMS version its own tag icon
+- Route overview rows to Wallpaper & colors, DMS About, and linked companion pages
+- Show LibreOffice theme status and icon family in the overview
+- Show live Bluetooth adapter power in the overview
+- Sync the Actions Bluetooth pill to real adapter power instead of daemon state
+- Avoid pkexec unless rfkill soft-blocks Bluetooth, verify power, and persist only the verified value
+- Expose LibreOffice system-theme sync on its page
+- Fix LibreOffice daemon status pill key and Title Case Overview values
+- Move page names into page content; shrink header title and fix close contrast
+- Collapse the sidebar at narrow restored widths
+- Match Dux window-control metrics and use the borderless Dux launcher mark
+- Install the launcher as a FreeDesktop hicolor scalable SVG plus PNG renders
+- Bind GUI shortcuts through DMS keybinds instead of a private shortcuts file
+- Use DMS-style frameless window controls with maximize/restore and close only
+- Refresh app icons, launcher badge, status pills, locale default, and licenses
+- Name the desktop launcher Companion only
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-33
+- Use monochrome Paper and Material icons for app and system rows
+- Align the GUI header with DMS breadcrumb typography
+- Ship Paper and Material icon license notices
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-32
+- Port buttons to Dux metrics: centered content, 40x58 sizing, pill and press morph
+- Use keyboard-only focus rings, hover and pressed state layers, and muted tonal containers
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-31
+- Align buttons with Material 3 filled, tonal, and outlined roles
+- Use tonal pills for secondary actions and theme-derived container colors
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-30
+- Add fullscreen-only panel autohide mode in CLI, GUI, docs, and completions
+- Follow live DMS light and dark surfaces in the GUI theme
+- Use uniform spacing between sidebar menu items
+
 * Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-29
 - Make selected sidebar and combo pills opaque muted surfaces
 - Keep all secondary button pills on the same muted surface

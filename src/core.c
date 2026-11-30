@@ -627,77 +627,241 @@ static char *dms_patch_xcu_scheme_color(const char *xml, const char *scheme,
     return dms_patch_xcu_prop(xml, flat, prop_name, value);
 }
 
-struct LibreOfficeColor {
-    const char *name;
-    unsigned int dark;
-    unsigned int light;
+static const unsigned int libreoffice_dark_defaults[DMS_LO_COLOR_COUNT] = {
+    0x32302f, 0xddc7a1, 0x1b1b1b, 0x45403d, 0xddc7a1, 0x7daea3, 0x3c3836,
+    0x928374, 0x1b1b1b, 0x504945, 0x45403d, 0x7daea3, 0x1b1b1b, 0x7daea3,
+    0x1b1b1b, 0x32302f, 0xddc7a1, 0x7daea3, 0x1b1b1b, 0x32302f, 0xddc7a1,
+    0x7daea3, 0x1b1b1b, 0x504945, 0x32302f, 0x928374, 0x504945, 0xffffff,
+    0x32302f, 0x1b1b1b, 0xc0c0c0, 0xc0c0c0, 0x315069, 0x5a3a78
 };
 
-/*
- * Built-in light/dark schemes leave these colors unset, so LibreOffice falls
- * back to native GTK settings and can render a light UI while DMS is dark.
- * Explicit values make the requested mode independent of the desktop theme.
- * The paper stays white. In dark mode everything else, including the ruler and
- * the area behind the page, stays dark.
- */
-static const struct LibreOfficeColor libreoffice_colors[] = {
-    { "WindowColor", 0x32302f, 0xffffff },
-    { "WindowTextColor", 0xddc7a1, 0x1b1b1b },
-    { "BaseColor", 0x1b1b1b, 0xffffff },
-    { "ButtonColor", 0x45403d, 0xf0f0f0 },
-    { "ButtonTextColor", 0xddc7a1, 0x1b1b1b },
-    { "AccentColor", 0x7daea3, 0x7daea3 },
-    { "DisabledColor", 0x3c3836, 0xe0e0e0 },
-    { "DisabledTextColor", 0x928374, 0x6c6c6c },
-    { "ShadeColor", 0x1b1b1b, 0xd0d0d0 },
-    { "SeparatorColor", 0x504945, 0xd0d0d0 },
-    { "FaceColor", 0x45403d, 0xf0f0f0 },
-    { "ActiveColor", 0x7daea3, 0x7daea3 },
-    { "ActiveTextColor", 0x1b1b1b, 0x1b1b1b },
-    { "ActiveBorderColor", 0x7daea3, 0x7daea3 },
-    { "FieldColor", 0x1b1b1b, 0xffffff },
-    { "MenuBarColor", 0x32302f, 0xf0f0f0 },
-    { "MenuBarTextColor", 0xddc7a1, 0x1b1b1b },
-    { "MenuBarHighlightColor", 0x7daea3, 0x7daea3 },
-    { "MenuBarHighlightTextColor", 0x1b1b1b, 0x1b1b1b },
-    { "MenuColor", 0x32302f, 0xffffff },
-    { "MenuTextColor", 0xddc7a1, 0x1b1b1b },
-    { "MenuHighlightColor", 0x7daea3, 0x7daea3 },
-    { "MenuHighlightTextColor", 0x1b1b1b, 0x1b1b1b },
-    { "MenuBorderColor", 0x504945, 0xd0d0d0 },
-    { "InactiveColor", 0x32302f, 0xf0f0f0 },
-    { "InactiveTextColor", 0x928374, 0x6c6c6c },
-    { "InactiveBorderColor", 0x504945, 0xd0d0d0 },
-    { "DocColor", 0xffffff, 0xffffff },
-    { "AppBackground", 0x32302f, 0xffffff },
-    { "FontColor", 0x1b1b1b, 0x1b1b1b },
-    { "DocBoundaries", 0xc0c0c0, 0xc0c0c0 },
-    { "TableBoundaries", 0xc0c0c0, 0xc0c0c0 },
-    { "Links", 0x315069, 0x315069 },
-    { "LinksVisited", 0x5a3a78, 0x5a3a78 },
-    { NULL, 0, 0 }
+static const unsigned int libreoffice_light_defaults[DMS_LO_COLOR_COUNT] = {
+    0xffffff, 0x1b1b1b, 0xffffff, 0xf0f0f0, 0x1b1b1b, 0x7daea3, 0xe0e0e0,
+    0x6c6c6c, 0xd0d0d0, 0xd0d0d0, 0xf0f0f0, 0x7daea3, 0x1b1b1b, 0x7daea3,
+    0xffffff, 0xf0f0f0, 0x1b1b1b, 0x7daea3, 0x1b1b1b, 0xffffff, 0x1b1b1b,
+    0x7daea3, 0x1b1b1b, 0xd0d0d0, 0xf0f0f0, 0x6c6c6c, 0xd0d0d0, 0xffffff,
+    0xffffff, 0x1b1b1b, 0xc0c0c0, 0xc0c0c0, 0x315069, 0x5a3a78
 };
 
-char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode)
+static char *dms_trim(char *text)
+{
+    char *end;
+
+    while (*text && isspace((unsigned char)*text)) {
+        text++;
+    }
+    end = text + strlen(text);
+    while (end > text && isspace((unsigned char)end[-1])) {
+        *--end = '\0';
+    }
+    return text;
+}
+
+static bool dms_parse_rgb(const char *text, unsigned int *rgb)
+{
+    int red;
+    int green;
+    int blue;
+
+    if (sscanf(text, "%d,%d,%d", &red, &green, &blue) != 3) {
+        return false;
+    }
+    if (red < 0 || red > 255 || green < 0 || green > 255 || blue < 0 || blue > 255) {
+        return false;
+    }
+    *rgb = ((unsigned int)red << 16) | ((unsigned int)green << 8) | (unsigned int)blue;
+    return true;
+}
+
+static void dms_palette_set(DmsPalette *palette, DmsPaletteColor slot, unsigned int rgb)
+{
+    palette->color[slot] = rgb;
+}
+
+static void dms_apply_scheme_key(DmsPalette *palette, const char *section,
+                                 const char *key, unsigned int rgb)
+{
+    if (strcmp(section, "[Colors:Window]") == 0) {
+        if (strcmp(key, "BackgroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_WINDOW_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_APP_BACKGROUND, rgb);
+        } else if (strcmp(key, "ForegroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_WINDOW_TEXT_COLOR, rgb);
+        } else if (strcmp(key, "BackgroundAlternate") == 0) {
+            dms_palette_set(palette, DMS_LO_SEPARATOR_COLOR, rgb);
+        }
+        return;
+    }
+    if (strcmp(section, "[Colors:View]") == 0) {
+        if (strcmp(key, "BackgroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_BASE_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_FIELD_COLOR, rgb);
+        } else if (strcmp(key, "BackgroundAlternate") == 0) {
+            dms_palette_set(palette, DMS_LO_DISABLED_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_SHADE_COLOR, rgb);
+        } else if (strcmp(key, "ForegroundInactive") == 0) {
+            dms_palette_set(palette, DMS_LO_DISABLED_TEXT_COLOR, rgb);
+        } else if (strcmp(key, "ForegroundLink") == 0) {
+            dms_palette_set(palette, DMS_LO_LINKS, rgb);
+        } else if (strcmp(key, "ForegroundVisited") == 0) {
+            dms_palette_set(palette, DMS_LO_LINKS_VISITED, rgb);
+        }
+        return;
+    }
+    if (strcmp(section, "[Colors:Button]") == 0) {
+        if (strcmp(key, "BackgroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_BUTTON_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_FACE_COLOR, rgb);
+        } else if (strcmp(key, "ForegroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_BUTTON_TEXT_COLOR, rgb);
+        }
+        return;
+    }
+    if (strcmp(section, "[Colors:Selection]") == 0) {
+        if (strcmp(key, "BackgroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_ACCENT_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_ACTIVE_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_MENU_HIGHLIGHT_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_MENU_BAR_HIGHLIGHT_COLOR, rgb);
+        } else if (strcmp(key, "BackgroundAlternate") == 0) {
+            dms_palette_set(palette, DMS_LO_ACTIVE_BORDER_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_MENU_BORDER_COLOR, rgb);
+        } else if (strcmp(key, "ForegroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_ACTIVE_TEXT_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_MENU_HIGHLIGHT_TEXT_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_MENU_BAR_HIGHLIGHT_TEXT_COLOR, rgb);
+        }
+        return;
+    }
+    if (strcmp(section, "[Colors:Header]") == 0) {
+        if (strcmp(key, "BackgroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_MENU_BAR_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_MENU_COLOR, rgb);
+        } else if (strcmp(key, "ForegroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_MENU_BAR_TEXT_COLOR, rgb);
+            dms_palette_set(palette, DMS_LO_MENU_TEXT_COLOR, rgb);
+        } else if (strcmp(key, "BackgroundAlternate") == 0) {
+            dms_palette_set(palette, DMS_LO_MENU_BORDER_COLOR, rgb);
+        }
+        return;
+    }
+    if (strcmp(section, "[Colors:Header][Inactive]") == 0) {
+        if (strcmp(key, "BackgroundNormal") == 0) {
+            dms_palette_set(palette, DMS_LO_INACTIVE_COLOR, rgb);
+        } else if (strcmp(key, "ForegroundInactive") == 0) {
+            dms_palette_set(palette, DMS_LO_INACTIVE_TEXT_COLOR, rgb);
+        } else if (strcmp(key, "BackgroundAlternate") == 0) {
+            dms_palette_set(palette, DMS_LO_INACTIVE_BORDER_COLOR, rgb);
+        }
+    }
+}
+
+void dms_palette_from_text(const char *text, DmsMode mode, DmsPalette *palette)
+{
+    char section[512] = "";
+    const char *cursor;
+
+    if (!palette) {
+        return;
+    }
+    memcpy(palette->color, mode == DMS_MODE_LIGHT ? libreoffice_light_defaults
+                                                  : libreoffice_dark_defaults,
+           sizeof(palette->color));
+    if (!text) {
+        return;
+    }
+
+    cursor = text;
+    while (*cursor) {
+        const char *end = strchr(cursor, '\n');
+        char line[512];
+        size_t len = end ? (size_t)(end - cursor) : strlen(cursor);
+        char *equals;
+        unsigned int rgb;
+
+        if (len >= sizeof(line)) {
+            len = sizeof(line) - 1;
+        }
+        memcpy(line, cursor, len);
+        line[len] = '\0';
+        cursor = end ? end + 1 : cursor + strlen(cursor);
+        dms_trim(line);
+        if (!*line) {
+            continue;
+        }
+        if (line[0] == '[') {
+            snprintf(section, sizeof(section), "%s", line);
+            continue;
+        }
+        equals = strchr(line, '=');
+        if (!equals) {
+            continue;
+        }
+        *equals = '\0';
+        if (!dms_parse_rgb(dms_trim(equals + 1), &rgb)) {
+            continue;
+        }
+        dms_apply_scheme_key(palette, section, dms_trim(line), rgb);
+    }
+}
+
+unsigned int dms_palette_fingerprint(const DmsPalette *palette)
+{
+    unsigned int hash = 2166136261u;
+
+    if (!palette) {
+        return 0;
+    }
+    for (size_t i = 0; i < DMS_LO_COLOR_COUNT; i++) {
+        for (size_t shift = 0; shift < 32; shift += 8) {
+            hash ^= (palette->color[i] >> shift) & 0xffu;
+            hash *= 16777619u;
+        }
+    }
+    return hash;
+}
+
+static const char *const libreoffice_color_names[DMS_LO_COLOR_COUNT] = {
+    "WindowColor", "WindowTextColor", "BaseColor", "ButtonColor",
+    "ButtonTextColor", "AccentColor", "DisabledColor", "DisabledTextColor",
+    "ShadeColor", "SeparatorColor", "FaceColor", "ActiveColor",
+    "ActiveTextColor", "ActiveBorderColor", "FieldColor", "MenuBarColor",
+    "MenuBarTextColor", "MenuBarHighlightColor", "MenuBarHighlightTextColor",
+    "MenuColor", "MenuTextColor", "MenuHighlightColor",
+    "MenuHighlightTextColor", "MenuBorderColor", "InactiveColor",
+    "InactiveTextColor", "InactiveBorderColor", "DocColor", "AppBackground",
+    "FontColor", "DocBoundaries", "TableBoundaries", "Links", "LinksVisited"
+};
+
+char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode,
+                                           const DmsPalette *palette)
 {
     static const char *appearance_path =
         "oor:path=\"/org.openoffice.Office.Common/Appearance\"";
     static const char *appearance_prop = "oor:name=\"ApplicationAppearance\"";
     static const char *scheme_path = "oor:path=\"/org.openoffice.Office.UI/ColorScheme\"";
     static const char *scheme_prop = "oor:name=\"CurrentColorScheme\"";
+    static const char *const color_props[] = {
+        "oor:name=\"Color\"",
+        "oor:name=\"Light\"",
+        "oor:name=\"Dark\""
+    };
+    DmsPalette fallback;
     const char *appearance;
     const char *scheme;
-    const char *white_doc;
     char *patched;
     char *result;
 
     if (!xml || (mode != DMS_MODE_LIGHT && mode != DMS_MODE_DARK)) {
         return NULL;
     }
+    if (!palette) {
+        dms_palette_from_text(NULL, mode, &fallback);
+        palette = &fallback;
+    }
     appearance = mode == DMS_MODE_LIGHT ? "1" : "2";
     scheme = mode == DMS_MODE_LIGHT ? "COLOR_SCHEME_LIBREOFFICE_LIGHT"
                                     : "COLOR_SCHEME_LIBREOFFICE_DARK";
-    white_doc = "true";
     patched = dms_patch_xcu_prop(xml, appearance_path, appearance_prop, appearance);
     if (!patched) {
         return NULL;
@@ -709,7 +873,7 @@ char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode)
     }
     patched = result;
     result = dms_patch_xcu_prop(patched, appearance_path,
-                                "oor:name=\"UseOnlyWhiteDocBackground\"", white_doc);
+                                 "oor:name=\"UseOnlyWhiteDocBackground\"", "true");
     free(patched);
     if (!result) {
         return NULL;
@@ -721,23 +885,15 @@ char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode)
     if (!result) {
         return NULL;
     }
-    for (size_t i = 0; libreoffice_colors[i].name; i++) {
+    for (size_t i = 0; i < DMS_LO_COLOR_COUNT; i++) {
         char value[16];
 
-        snprintf(value, sizeof(value), "%u", mode == DMS_MODE_LIGHT
-                                            ? libreoffice_colors[i].light
-                                            : libreoffice_colors[i].dark);
-        static const char *const color_props[] = {
-            "oor:name=\"Color\"",
-            "oor:name=\"Light\"",
-            "oor:name=\"Dark\""
-        };
-
+        snprintf(value, sizeof(value), "%u", palette->color[i]);
         for (size_t p = 0; p < sizeof(color_props) / sizeof(color_props[0]); p++) {
             patched = result;
             result = dms_patch_xcu_scheme_color(patched, scheme,
-                                                libreoffice_colors[i].name,
-                                                color_props[p], value);
+                                                 libreoffice_color_names[i],
+                                                 color_props[p], value);
             free(patched);
             if (!result) {
                 return NULL;
@@ -747,7 +903,8 @@ char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode)
     return result;
 }
 
-bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style)
+bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style,
+                                     const DmsPalette *palette)
 {
     char *icon_patched;
     char *patched;
@@ -760,7 +917,7 @@ bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *
     if (!icon_patched) {
         return false;
     }
-    patched = dms_libreoffice_patch_xcu_appearance(icon_patched, mode);
+    patched = dms_libreoffice_patch_xcu_appearance(icon_patched, mode, palette);
     free(icon_patched);
     if (!patched) {
         return false;
@@ -859,6 +1016,7 @@ bool dms_parse_panel_config(const char *text, DmsPanelConfig *config)
         return false;
     }
     config->autohide = true;
+    config->fullscreen_only = false;
     config->reveal_delay = 150;
     snprintf(config->selector, sizeof(config->selector), "%s", "index");
     snprintf(config->value, sizeof(config->value), "%s", "0");
@@ -909,15 +1067,22 @@ bool dms_parse_panel_config(const char *text, DmsPanelConfig *config)
             *--trimmed = '\0';
         }
 
-        if (strcmp(key, "autohide") == 0) {
+        if (strcmp(key, "autohide") == 0 || strcmp(key, "fullscreen_only") == 0) {
+            bool parsed = false;
             if (strcasecmp(value, "true") == 0 || strcasecmp(value, "yes") == 0 ||
                 strcmp(value, "1") == 0) {
-                config->autohide = true;
+                parsed = true;
             } else if (strcasecmp(value, "false") == 0 || strcasecmp(value, "no") == 0 ||
                        strcmp(value, "0") == 0) {
-                config->autohide = false;
+                parsed = false;
             } else {
                 valid = false;
+                continue;
+            }
+            if (strcmp(key, "autohide") == 0) {
+                config->autohide = parsed;
+            } else {
+                config->fullscreen_only = parsed;
             }
         } else if (strcmp(key, "reveal_delay") == 0) {
             char *endptr = NULL;

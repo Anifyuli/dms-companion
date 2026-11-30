@@ -16,6 +16,7 @@ class CompanionBridge : public QObject
     Q_PROPERTY(QVariantMap status READ status NOTIFY statusChanged)
     Q_PROPERTY(QVariantMap dmsTheme READ dmsTheme NOTIFY themeChanged)
     Q_PROPERTY(QVariantMap splashInfo READ splashInfo NOTIFY splashInfoChanged)
+    Q_PROPERTY(QVariantMap splashPrefs READ splashPrefs NOTIFY prefsChanged)
     Q_PROPERTY(QVariantMap guiShortcuts READ guiShortcuts NOTIFY prefsChanged)
     Q_PROPERTY(QVariantMap niriBinds READ niriBinds NOTIFY prefsChanged)
     Q_PROPERTY(QVariantMap panelPrefs READ panelPrefs NOTIFY prefsChanged)
@@ -38,15 +39,20 @@ public:
     QVariantMap splashInfo() const;
     Q_INVOKABLE void refreshSplashInfo();
     Q_INVOKABLE void previewSplash();
+    QVariantMap splashPrefs() const;
+    Q_INVOKABLE bool setSplashPref(const QString &key, const QString &value);
     QVariantMap guiShortcuts() const;
     Q_INVOKABLE bool setGuiShortcut(const QString &name, const QString &sequence);
+    Q_INVOKABLE bool clearGuiShortcut(const QString &name);
+    Q_INVOKABLE bool validateShortcuts();
 
     QVariantMap niriBinds() const;
     Q_INVOKABLE bool setNiriBind(const QString &command, const QString &combo);
+    Q_INVOKABLE bool setNiriCooldown(int milliseconds);
     Q_INVOKABLE QString niriBindsText() const;
 
     QVariantMap panelPrefs() const;
-    Q_INVOKABLE bool setPanelAutohide(bool enabled);
+    Q_INVOKABLE bool setPanelMode(const QString &mode);
     Q_INVOKABLE bool setPanelDelay(int delay);
     Q_INVOKABLE bool setPanelTarget(const QString &selector, const QString &value);
 
@@ -55,7 +61,8 @@ public:
     Q_INVOKABLE QStringList libreOfficeStyles() const;
 
     Q_INVOKABLE QString companionBinary() const;
-    Q_INVOKABLE QString guiConfigDir() const;
+    Q_INVOKABLE bool openDmsSettings();
+    Q_INVOKABLE bool openDmsSettingsWith(const QString &tab);
 
 signals:
     void logChanged();
@@ -84,6 +91,8 @@ private:
     void startCommand(const QString &program, const QStringList &args, const QString &label);
     QString resolveBinary() const;
     QString splashConfigPath() const;
+    QString splashPrefsPath() const;
+    QString companionSplashPath() const;
     QString configDir(const QString &name) const;
     QVariantMap readIni(const QString &path) const;
     bool writeIni(const QString &path, const QVariantMap &values) const;

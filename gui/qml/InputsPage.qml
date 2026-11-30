@@ -7,57 +7,19 @@ Item {
 
     property var style
     property var tr
-    property var shortcuts: companion.guiShortcuts
     property var binds: companion.niriBinds
-    property var shortcutKeys: ["open", "refresh", "apply", "bluetooth"]
-
-    function shortcutLabel(key) {
-        if (key === "open") return page.tr.t("openGui")
-        if (key === "refresh") return page.tr.t("refreshGui")
-        if (key === "apply") return page.tr.t("applyGui")
-        return page.tr.t("btGui")
-    }
 
     SettingsPane {
         anchors.fill: parent
         style: page.style
 
-        SectionLabel {
-            Layout.fillWidth: true
+        PageTitle {
             style: page.style
-            text: page.tr.t("shortcutsTitle")
-            hint: page.tr.t("shortcutsDesc")
-        }
-
-        SettingsGroup {
-            Layout.fillWidth: true
-            style: page.style
-
-            Repeater {
-                model: page.shortcutKeys
-
-                SettingRow {
-                    style: page.style
-                    title: page.shortcutLabel(modelData)
-                    glyphName: "inputs"
-                    last: index === page.shortcutKeys.length - 1
-                    DuxField {
-                        Layout.preferredWidth: 180
-                        style: page.style
-                        text: page.shortcuts[modelData] || ""
-                        onEditingFinished: companion.setGuiShortcut(modelData, text)
-                    }
-                }
-            }
-        }
-
-        SectionLabel {
-            Layout.fillWidth: true
-            Layout.topMargin: page.style ? page.style.spacingS : 8
-            style: page.style
-            text: page.tr.t("bindsTitle")
+            tr: page.tr
+            titleKey: "bindsTitle"
             hint: page.tr.t("bindsDesc")
         }
+
 
         SettingsGroup {
             Layout.fillWidth: true
@@ -66,24 +28,26 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("niriNext")
-                glyphName: "binds"
-                DuxField {
-                    Layout.preferredWidth: 180
+                glyphName: "chevron"
+                DuxKeyCapture {
+                    id: nextBind
                     style: page.style
-                    text: page.binds.next || ""
-                    onEditingFinished: companion.setNiriBind("next", text)
+                    tr: page.tr
+                    combo: page.binds.next || ""
+                    onCaptured: companion.setNiriBind("next", sequence)
                 }
             }
 
             SettingRow {
                 style: page.style
                 title: page.tr.t("niriPrev")
-                glyphName: "binds"
-                DuxField {
-                    Layout.preferredWidth: 180
+                glyphName: "back"
+                DuxKeyCapture {
+                    id: prevBind
                     style: page.style
-                    text: page.binds.prev || ""
-                    onEditingFinished: companion.setNiriBind("prev", text)
+                    tr: page.tr
+                    combo: page.binds.prev || ""
+                    onCaptured: companion.setNiriBind("prev", sequence)
                 }
             }
 
@@ -93,11 +57,48 @@ Item {
                 last: true
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: page.tr.t("sourceOfTruth")
+                    text: page.tr.t("captureFootnote")
                     font.pixelSize: 11
                     color: page.style ? page.style.onSurfaceVariant : "#777777"
                     elide: Text.ElideRight
-                    Layout.maximumWidth: 420
+                    Layout.maximumWidth: 480
+                }
+            }
+        }
+
+        SettingsGroup {
+            Layout.fillWidth: true
+            Layout.topMargin: page.style ? page.style.spacingL : 12
+            style: page.style
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("niriCooldown")
+                glyphName: "inputs"
+                DuxNumberStepper {
+                    id: cooldownStepper
+                    style: page.style
+                    value: Number(page.binds.cooldownMs || 150)
+                    minimum: 0
+                    maximum: 5000
+                    step: 50
+                    suffix: " ms"
+                    enabled: !companion.busy
+                    onRequested: companion.setNiriCooldown(nextValue)
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: ""
+                last: true
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: page.tr.t("cooldownFootnote")
+                    font.pixelSize: 11
+                    color: page.style ? page.style.onSurfaceVariant : "#777777"
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: 480
                 }
             }
         }
@@ -108,10 +109,10 @@ Item {
             Item { Layout.fillWidth: true }
             DuxButton {
                 style: page.style
-                variant: "outlined"
+                variant: "tonal"
                 text: page.tr.t("validation")
                 enabled: !companion.busy
-                onClicked: companion.run(["panel", "status"])
+                onClicked: companion.validateShortcuts()
             }
         }
     }

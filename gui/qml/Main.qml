@@ -10,35 +10,20 @@ ApplicationWindow {
     height: 940
     minimumWidth: 500
     minimumHeight: 400
+    flags: Qt.FramelessWindowHint
     title: tr.t("appTitle")
     color: win.style ? win.style.paneColor : "#1b191e"
 
     property var tr: Strings {}
     property QtObject style: DuxTheme { source: companion.dmsTheme }
     property int currentPage: 0
-    property var pageKeys: ["dashboard", "actions", "splashTitle", "panelTitle", "inputTitle", "loTitle"]
+    property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle"]
+    readonly property bool compactNav: win.width < 820
 
-    Shortcut {
-        sequence: companion.guiShortcuts.open || ""
-        onActivated: {
-            win.show()
-            win.raise()
-        }
-    }
-
-    Shortcut {
-        sequence: companion.guiShortcuts.refresh || ""
-        onActivated: companion.refresh()
-    }
-
-    Shortcut {
-        sequence: companion.guiShortcuts.apply || ""
-        onActivated: companion.run(["flatpak-icons", "apply"])
-    }
-
-    Shortcut {
-        sequence: companion.guiShortcuts.bluetooth || ""
-        onActivated: companion.run(["bluetooth", "toggle"])
+    DuxWindowControls {
+        id: windowControls
+        targetWindow: win
+        z: 20
     }
 
     RowLayout {
@@ -47,8 +32,13 @@ ApplicationWindow {
 
         NavSidebar {
             id: nav
-            Layout.preferredWidth: win.style ? win.style.sidebarWidth : 336
+            readonly property real targetWidth: win.compactNav ? 72
+                                                              : (win.style ? win.style.sidebarWidth : 336)
+            Layout.preferredWidth: nav.targetWidth
+            Layout.minimumWidth: nav.targetWidth
+            Layout.maximumWidth: nav.targetWidth
             Layout.fillHeight: true
+            compact: win.compactNav
             style: win.style
             tr: win.tr
             currentIndex: win.currentPage
@@ -65,41 +55,54 @@ ApplicationWindow {
                 spacing: 0
 
                 Item {
+                    id: headerArea
+
                     Layout.fillWidth: true
-                    Layout.preferredHeight: win.style ? win.style.headerHeight : 72
+                    Layout.preferredHeight: win.style ? win.style.headerHeight : 64
 
-                    RowLayout {
+                    readonly property real inset: win.style ? win.style.windowInset : 12
+                    readonly property real reserve: windowButtons.width + headerActions.width + inset * 2
+
+                    MouseArea {
                         anchors.fill: parent
-                        anchors.leftMargin: win.style ? win.style.pagePaddingH : 40
-                        anchors.rightMargin: win.style ? win.style.pagePaddingH : 40
-                        spacing: win.style ? win.style.spacingM : 8
+                        anchors.rightMargin: headerArea.reserve
+                        z: 0
+                        onPressed: windowControls.startMove()
+                        onDoubleClicked: windowControls.toggleMaximize()
+                    }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: win.style ? win.style.spacingXS : 2
+                    Item {
+                        id: headerTitle
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: headerArea.inset
+                        anchors.right: parent.right
+                        anchors.rightMargin: headerArea.reserve
+                        z: 1
 
-                            Label {
-                                Layout.fillWidth: true
-                                text: win.tr.t("appTitle") + "  ›  " +
-                                      win.tr.t(win.pageKeys[win.currentPage])
-                                font.family: win.style ? win.style.fontFamily : "Noto Sans"
-                                font.pixelSize: 12
-                                color: win.style ? win.style.onSurfaceVariant : "#cac4cf"
-                                elide: Text.ElideRight
-                            }
-
-                            Label {
-                                Layout.fillWidth: true
-                                text: win.tr.t(win.pageKeys[win.currentPage])
-                                font.family: win.style ? win.style.fontFamily : "Noto Sans"
-                                font.pixelSize: 28
-                                font.weight: Font.Medium
-                                color: win.style ? win.style.onSurface : "#e6e0e9"
-                                elide: Text.ElideRight
-                            }
+                        Label {
+                            anchors.centerIn: parent
+                            width: parent.width
+                            text: win.tr.t("appTitle")
+                            font.family: win.style ? win.style.fontFamily : "Noto Sans"
+                            font.pixelSize: win.style ? win.style.headerFontSize : 16
+                            font.weight: Font.Medium
+                            color: win.style ? win.style.onSurface : "#e6e0e9"
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
                         }
+                    }
+
+                    Row {
+                        id: headerActions
+                        anchors.right: windowButtons.left
+                        anchors.rightMargin: headerArea.inset
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: headerArea.inset
+                        z: 1
 
                         DuxButton {
+                            visible: headerArea.width > 420
                             style: win.style
                             variant: "text"
                             glyphName: "language"
@@ -108,11 +111,36 @@ ApplicationWindow {
                         }
 
                         DuxButton {
+                            visible: headerArea.width > 320
                             style: win.style
                             variant: "icon"
                             glyphName: "refresh"
                             enabled: !companion.busy
                             onClicked: companion.refresh()
+                        }
+                    }
+
+                    Row {
+                        id: windowButtons
+                        anchors.right: parent.right
+                        anchors.rightMargin: headerArea.inset
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: headerArea.inset
+                        z: 1
+
+                        DuxWindowButton {
+                            style: win.style
+                            glyphName: windowControls.maximized ? "restore" : "maximize"
+                            Accessible.name: win.tr.t(windowControls.maximized ? "restore" : "maximize")
+                            onClicked: windowControls.toggleMaximize()
+                        }
+
+                        DuxWindowButton {
+                            style: win.style
+                            glyphName: "close"
+                            muted: true
+                            Accessible.name: win.tr.t("closeWindow")
+                            onClicked: win.close()
                         }
                     }
                 }
@@ -127,6 +155,7 @@ ApplicationWindow {
                     OverviewPage {
                         style: win.style
                         tr: win.tr
+                        onPageRequested: win.currentPage = index
                     }
 
                     ActionsPage {
@@ -144,6 +173,11 @@ ApplicationWindow {
                         tr: win.tr
                     }
 
+                    ShortcutsPage {
+                        style: win.style
+                        tr: win.tr
+                    }
+
                     InputsPage {
                         style: win.style
                         tr: win.tr
@@ -156,6 +190,20 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    Connections {
+        target: companion
+        onCommandFinished: companion.refresh()
+    }
+
+    // Live values (e.g. Bluetooth power toggled from the desktop widget)
+    // change outside this process, so poll while the window is visible.
+    Timer {
+        interval: 5000
+        repeat: true
+        running: win.visible && !smokeMode
+        onTriggered: companion.refresh()
     }
 
     Component.onCompleted: companion.refresh()

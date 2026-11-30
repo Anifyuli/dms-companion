@@ -863,6 +863,18 @@ static char *libreoffice_configured_family(void)
     return family;
 }
 
+static void libreoffice_palette(DmsMode mode, DmsPalette *palette)
+{
+    const char *override = getenv("DMS_TEST_COLOR_SCHEME");
+    char *path = override && *override ? strdup(override)
+                                      : home_path(".local/share/color-schemes/DankMatugen.colors");
+    char *text = read_state(path);
+
+    dms_palette_from_text(text, mode, palette);
+    free(text);
+    free(path);
+}
+
 static bool libreoffice_installed(void)
 {
     const char *argv[] = {"sh", "-c", "command -v soffice >/dev/null 2>&1", NULL};
@@ -872,7 +884,14 @@ static bool libreoffice_installed(void)
 static bool libreoffice_running(void)
 {
     static const char *name = "soffice.bin";
-    DIR *dir = opendir("/proc");
+    DIR *dir;
+
+    /* Integration tests supply a fake soffice and mode file. Host LibreOffice
+       processes must not change the test result. */
+    if (getenv("DMS_TEST_MODE_FILE") != NULL) {
+        return false;
+    }
+    dir = opendir("/proc");
     struct dirent *entry;
     bool found = false;
 
@@ -915,7 +934,8 @@ static bool wait_for_libreoffice_close(int seconds)
     return !stopped && !libreoffice_running();
 }
 
-static bool write_libreoffice_style(DmsMode mode, const char *style)
+static bool write_libreoffice_style(DmsMode mode, const char *style,
+                                    const DmsPalette *palette)
 {
     char *path = libreoffice_xcu_path();
     char *xml;
@@ -934,7 +954,7 @@ static bool write_libreoffice_style(DmsMode mode, const char *style)
         free(path);
         return false;
     }
-    patched = dms_libreoffice_patch_xcu_appearance(icon_patched, mode);
+    patched = dms_libreoffice_patch_xcu_appearance(icon_patched, mode, palette);
     free(icon_patched);
     if (!patched) {
         fputs("dms-companion: cannot patch LibreOffice appearance\n", stderr);
@@ -949,7 +969,8 @@ static bool write_libreoffice_style(DmsMode mode, const char *style)
     return true;
 }
 
-static bool libreoffice_profile_current(DmsMode mode, const char *style)
+static bool libreoffice_profile_current(DmsMode mode, const char *style,
+                                        const DmsPalette *palette)
 {
     char *path = libreoffice_xcu_path();
     char *xml;
@@ -959,7 +980,7 @@ static bool libreoffice_profile_current(DmsMode mode, const char *style)
         return false;
     }
     xml = read_state(path);
-    current = dms_libreoffice_profile_current(xml, mode, style);
+    current = dms_libreoffice_profile_current(xml, mode, style, palette);
     free(xml);
     free(path);
     return current;
@@ -968,6 +989,7 @@ static bool libreoffice_profile_current(DmsMode mode, const char *style)
 static bool sync_libreoffice_icons(bool force, bool wait)
 {
     DmsMode mode = current_dms_mode();
+    DmsPalette palette;
     char *family = libreoffice_configured_family();
     char **available;
     size_t available_count = 0;
@@ -1006,14 +1028,16 @@ static bool sync_libreoffice_icons(bool force, bool wait)
         free(family);
         return false;
     }
-    snprintf(style_key, sizeof(style_key), "%s:theme-v4", style);
+    libreoffice_palette(mode, &palette);
+    snprintf(style_key, sizeof(style_key), "%s:theme-v5:%08x", style,
+             dms_palette_fingerprint(&palette));
     snprintf(expected, sizeof(expected), "%s:%s", dms_mode_name(mode), style_key);
     cache_path = state_path("dms-libreoffice-icons");
     pending_path = state_path("dms-libreoffice-icons.pending");
     cached = read_state(cache_path);
     pending = read_state(pending_path);
     needs = dms_should_apply(cached, mode, style_key, force) || *pending ||
-            !libreoffice_profile_current(mode, style);
+            !libreoffice_profile_current(mode, style, &palette);
 
     if (needs && libreoffice_running()) {
         write_state(pending_path, expected);
@@ -1023,7 +1047,7 @@ static bool sync_libreoffice_icons(bool force, bool wait)
             goto done;
         }
     }
-    if (needs && write_libreoffice_style(mode, style)) {
+    if (needs && write_libreoffice_style(mode, style, &palette)) {
         write_state(cache_path, expected);
         unlink(pending_path);
         ok = true;
@@ -1249,6 +1273,19 @@ static int bt_set_powered(const char *adapter, const char *value)
     return status;
 }
 
+static bool bt_soft_blocked(void)
+{
+    const char *argv[] = {"rfkill", "list", "bluetooth", NULL};
+    Buffer output = {0};
+    bool blocked = false;
+
+    if (run_command(argv, NULL, &output, NULL) == 0 && output.data) {
+        blocked = strstr(output.data, "Soft blocked: yes") != NULL;
+    }
+    buffer_free(&output);
+    return blocked;
+}
+
 static int pkexec_script(const char *script)
 {
     const char *argv[] = {"pkexec", "bash", "-c", script, NULL};
@@ -1349,11 +1386,38 @@ static int bluetooth_apply_saved(void)
     return 0;
 }
 
+static bool bt_power_to(const char *adapter, const char *desired, char *actual, size_t len)
+{
+    for (int attempt = 0; attempt < 3 && !stopped; attempt++) {
+        if (bt_set_powered(adapter, desired) == 0 &&
+            bt_powered(adapter, actual, len) && strcmp(actual, desired) == 0) {
+            return true;
+        }
+        sleep(1);
+    }
+    return false;
+}
+
+static bool bt_unblock_and_wait(char *adapter, size_t len)
+{
+    if (!pkexec_script(UNBLOCK_SCRIPT)) {
+        return false;
+    }
+    for (int i = 0; i < 15 && !stopped; i++) {
+        if (bt_adapter(adapter, len)) {
+            return true;
+        }
+        sleep(1);
+    }
+    return false;
+}
+
 static int bluetooth_toggle(void)
 {
     char adapter[64] = "";
     char current[8] = "";
     char desired[8];
+    char actual[8] = "";
     char *path;
     char *saved;
     bool has_adapter = bt_adapter(adapter, sizeof(adapter));
@@ -1363,39 +1427,46 @@ static int bluetooth_toggle(void)
     if (has_adapter) {
         bt_powered(adapter, current, sizeof(current));
     } else {
-        snprintf(current, sizeof(current), "%s", saved);
+        snprintf(current, sizeof(current), "%s", saved ? saved : "false");
     }
     if (strcmp(current, "true") != 0 && strcmp(current, "false") != 0) {
         snprintf(current, sizeof(current), "false");
     }
     snprintf(desired, sizeof(desired), "%s", strcmp(current, "true") == 0 ? "false" : "true");
 
-    if (strcmp(desired, "true") == 0) {
-        if (!pkexec_script(UNBLOCK_SCRIPT)) {
-            free(saved);
-            free(path);
-            return 1;
-        }
-        for (int i = 0; i < 15 && !stopped; i++) {
-            has_adapter = bt_adapter(adapter, sizeof(adapter));
-            if (has_adapter) {
-                break;
-            }
-            sleep(1);
-        }
-        if (!has_adapter) {
-            fputs("hci0 tidak muncul setelah unblock\n", stderr);
-            free(saved);
-            free(path);
-            return 1;
-        }
-        bt_set_powered(adapter, "true");
-    } else if (has_adapter) {
-        bt_set_powered(adapter, "false");
+    /* No adapter: a power-on request may still need an rfkill unblock first. */
+    if (!has_adapter && strcmp(desired, "true") == 0 && bt_soft_blocked()) {
+        has_adapter = bt_unblock_and_wait(adapter, sizeof(adapter));
     }
 
-    write_state(path, desired);
-    puts(desired);
+    if (!has_adapter) {
+        /* No adapter: only a power-off request can be honoured. */
+        if (strcmp(desired, "true") == 0) {
+            fputs("Adapter Bluetooth tidak tersedia\n", stderr);
+            free(saved);
+            free(path);
+            return 1;
+        }
+        snprintf(actual, sizeof(actual), "false");
+    } else if (!bt_power_to(adapter, desired, actual, sizeof(actual))) {
+        /* BlueZ refused the change: escalate to pkexec only for a real rfkill
+         * soft block, matching what the desktop widget can already do. */
+        bool recovered = false;
+        if (strcmp(desired, "true") == 0 && bt_soft_blocked() &&
+            bt_unblock_and_wait(adapter, sizeof(adapter))) {
+            recovered = bt_power_to(adapter, desired, actual, sizeof(actual));
+        }
+        if (!recovered) {
+            fputs("Gagal mengubah daya Bluetooth\n", stderr);
+            free(saved);
+            free(path);
+            return 1;
+        }
+    }
+
+    /* Persist the verified power value, never the unconfirmed request. */
+    write_state(path, actual);
+    puts(actual);
     free(saved);
     free(path);
     return 0;
@@ -1583,8 +1654,9 @@ static int panel_write(const DmsPanelConfig *config)
     char content[512];
 
     snprintf(content, sizeof(content),
-             "[panel]\nautohide=%s\nreveal_delay=%d\nselector=%s\nvalue=%s",
-             config->autohide ? "true" : "false", config->reveal_delay,
+             "[panel]\nautohide=%s\nfullscreen_only=%s\nreveal_delay=%d\nselector=%s\nvalue=%s",
+             config->autohide ? "true" : "false",
+             config->fullscreen_only ? "true" : "false", config->reveal_delay,
              config->selector, config->value);
     if (!write_state(config_path("dms-companion/panel.conf"), content)) {
         fputs("dms-companion: cannot write panel config\n", stderr);
@@ -1608,6 +1680,7 @@ static int panel_print_status(const DmsPanelConfig *config)
     int status = 0;
 
     printf("panel.autohide=%s\n", config->autohide ? "true" : "false");
+    printf("panel.fullscreen_only=%s\n", config->fullscreen_only ? "true" : "false");
     printf("panel.reveal_delay=%d\n", config->reveal_delay);
     printf("panel.selector=%s\n", config->selector);
     printf("panel.value=%s\n", config->value);
@@ -1629,16 +1702,16 @@ static int panel_patch_settings(const DmsPanelConfig *config)
         "tmp=$(mktemp \"$(dirname \"$1\")/.settings.XXXXXX\") || exit 1\n"
         "cp -p \"$1\" \"$1.bak\" 2>/dev/null || true\n"
         "if jq --arg selector \"$2\" --arg value \"$3\" --argjson delay \"$4\" "
-        "--argjson autohide \"$5\" '\n"
+        "--argjson autohide \"$5\" --argjson fullscreen \"$6\" '\n"
         "  if $selector == \"index\" then\n"
         "    .barConfigs |= (if .[($value|tonumber)] != null then "
         ".[($value|tonumber)].autoHide = $autohide | "
         ".[($value|tonumber)].autoHideDelay = $delay | "
-        ".[($value|tonumber)].hideOnFullscreen = $autohide else . end)\n"
+        ".[($value|tonumber)].hideOnFullscreen = $fullscreen else . end)\n"
         "  else\n"
         "    .barConfigs |= map(if .[$selector] == $value then "
         ".autoHide = $autohide | .autoHideDelay = $delay | "
-        ".hideOnFullscreen = $autohide else . end)\n"
+        ".hideOnFullscreen = $fullscreen else . end)\n"
         "  end\n"
         "' \"$1\" > \"$tmp\"; then\n"
         "  mv \"$tmp\" \"$1\"\n"
@@ -1649,17 +1722,22 @@ static int panel_patch_settings(const DmsPanelConfig *config)
     char *path = config_path("dms/settings.json");
     char delay[16];
     char autohide[8];
+    char fullscreen[8];
     Buffer error = {0};
     const char *argv[] = {"sh",  "-c",   script,   "sh",     path,
-                          config->selector, config->value, delay, autohide, NULL};
+                          config->selector, config->value, delay, autohide, fullscreen,
+                          NULL};
     int status;
+    bool auto_hide = config->autohide && !config->fullscreen_only;
 
     if (access(path, F_OK) != 0) {
         free(path);
         return 1;
     }
     snprintf(delay, sizeof(delay), "%d", config->reveal_delay);
-    snprintf(autohide, sizeof(autohide), "%s", config->autohide ? "true" : "false");
+    snprintf(autohide, sizeof(autohide), "%s", auto_hide ? "true" : "false");
+    snprintf(fullscreen, sizeof(fullscreen), "%s",
+             auto_hide || config->fullscreen_only ? "true" : "false");
     status = run_command(argv, NULL, NULL, &error);
     if (status != 0 && error.data && *error.data) {
         fprintf(stderr, "dms-companion: cannot patch DMS settings: %s", error.data);
@@ -1680,7 +1758,8 @@ static int panel_apply(const DmsPanelConfig *config)
         return 0;
     }
 
-    status = panel_ipc(config->autohide ? "autoHide" : "manualHide", config, &output);
+    status = panel_ipc(config->autohide && !config->fullscreen_only
+                           ? "autoHide" : "manualHide", config, &output);
     if (status != 0) {
         fprintf(stderr, "dms-companion: DMS bar IPC unavailable; config saved but not applied\n");
     } else {
@@ -1708,7 +1787,9 @@ static int panel_command(int argc, char **argv)
         return panel_apply(&config);
     }
     if (argc == 3 && (strcmp(argv[2], "enable") == 0 ||
-                      strcmp(argv[2], "disable") == 0)) {
+                      strcmp(argv[2], "disable") == 0 ||
+                      strcmp(argv[2], "fullscreen") == 0)) {
+        config.fullscreen_only = strcmp(argv[2], "fullscreen") == 0;
         config.autohide = strcmp(argv[2], "enable") == 0;
         status = panel_write(&config);
         if (status == 0) {
@@ -1721,8 +1802,9 @@ static int panel_command(int argc, char **argv)
         char text[512];
 
         snprintf(text, sizeof(text),
-                 "[panel]\nautohide=%s\nreveal_delay=%s\nselector=%s\nvalue=%s",
-                 config.autohide ? "true" : "false", argv[3], config.selector,
+                 "[panel]\nautohide=%s\nfullscreen_only=%s\nreveal_delay=%s\nselector=%s\nvalue=%s",
+                 config.autohide ? "true" : "false",
+                 config.fullscreen_only ? "true" : "false", argv[3], config.selector,
                  config.value);
         if (!dms_parse_panel_config(text, &next)) {
             fprintf(stderr, "dms-companion: reveal_delay must be 0-5000 ms\n");
@@ -1739,8 +1821,9 @@ static int panel_command(int argc, char **argv)
         char text[512];
 
         snprintf(text, sizeof(text),
-                 "[panel]\nautohide=%s\nreveal_delay=%d\nselector=%s\nvalue=%s",
-                 config.autohide ? "true" : "false", config.reveal_delay,
+                 "[panel]\nautohide=%s\nfullscreen_only=%s\nreveal_delay=%d\nselector=%s\nvalue=%s",
+                 config.autohide ? "true" : "false",
+                 config.fullscreen_only ? "true" : "false", config.reveal_delay,
                  argv[3], argv[4]);
         if (!dms_parse_panel_config(text, &next)) {
             fprintf(stderr, "dms-companion: selector must be id|name|index and value a token\n");
@@ -1788,8 +1871,9 @@ static void usage(FILE *stream)
           "\n"
           "  panel status              Print panel config and DMS bar status\n"
           "  panel reload              Re-apply saved panel config to DMS bar IPC\n"
-          "  panel enable              Enable autohide and apply it to DMS\n"
-          "  panel disable             Disable autohide and apply it to DMS\n"
+          "  panel enable              Autohide in every condition and apply it to DMS\n"
+          "  panel disable             Disable panel autohide and apply it to DMS\n"
+          "  panel fullscreen          Autohide only on fullscreen and apply it to DMS\n"
           "  panel delay <ms>          Set reveal delay (0-5000 ms)\n"
           "  panel target <sel> <val>  Choose DMS bar by id, name, or index\n"
           "\n"

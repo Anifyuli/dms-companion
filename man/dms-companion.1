@@ -110,7 +110,12 @@ The default family is
 .BR papirus .
 Explicit values are used instead of Automatic because desktop detection can
 stay light while DMS is dark. UI colors in the selected scheme are written
-explicitly for the same reason. The document paper stays white in both modes.
+explicitly for the same reason. They come from
+.IR ~/.local/share/color-schemes/DankMatugen.colors :
+window, view, button, selection, header, and inactive roles map to the
+LibreOffice palette; missing keys keep built-in light/dark defaults. Document
+paper, font color, and boundaries stay constant. The document paper stays white
+in both modes.
 In dark mode everything else, including the ruler and the area behind the page,
 stays dark. Native LibreOffice is supported.
 When
@@ -127,8 +132,9 @@ freedesktop Settings portal for
 .B color-scheme
 changes, and check every five seconds for queued changes and family config
 changes that can be applied after LibreOffice exits. Identical
-.B mode:style:theme-v4
-states are cached, but the profile is revalidated: values dropped by a
+.B mode:style:theme-v5:<palette fingerprint>
+states are cached, but palette edits reapply colors without a mode change and
+the profile is revalidated: values dropped by a
 LibreOffice rewrite are reapplied after it exits.
 .TP
 .B kitty apply
@@ -202,9 +208,19 @@ copy. Otherwise the command falls back to DMS bar IPC.
 .B panel enable
 .br
 .B panel disable
-Set
-.B autohide
-to true or false, save it, and re-apply.
+.br
+.B panel fullscreen
+Set the panel mode, save it, and re-apply.
+.B enable
+hides the panel in every condition,
+.B disable
+never hides it, and
+.B fullscreen
+hides it only on fullscreen by clearing
+.B autoHide
+while keeping
+.B hideOnFullscreen
+enabled.
 .TP
 .B panel delay
 .I ms
@@ -363,7 +379,7 @@ pair. Defaults to
 .TP
 .I $XDG_STATE_HOME/dms-libreoffice-icons
 Last applied
-.B mode:style:theme-v4
+.B mode:style:theme-v5:<palette fingerprint>
 state. Defaults to
 .IR ~/.local/state/dms-libreoffice-icons .
 .TP
@@ -444,7 +460,7 @@ Configure fullscreen panel autohide with a 300 ms reveal delay:
 .RS
 dms-companion panel target index 0
 dms-companion panel delay 300
-dms-companion panel enable
+dms-companion panel fullscreen
 dms-companion panel status
 .RE
 .fi

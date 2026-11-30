@@ -11,12 +11,13 @@ Item {
         anchors.fill: parent
         style: page.style
 
-        SectionLabel {
-            Layout.fillWidth: true
+        PageTitle {
             style: page.style
-            text: page.tr.t("actions")
+            tr: page.tr
+            titleKey: "actions"
             hint: page.tr.t("actionsHint")
         }
+
 
         SettingsGroup {
             Layout.fillWidth: true
@@ -27,6 +28,7 @@ Item {
                 tr: page.tr
                 title: page.tr.t("flatpakTitle")
                 description: page.tr.t("flatpakDesc")
+                glyphName: "flatpak"
                 statusKey: "icons"
                 command: ["flatpak-icons", "apply"]
                 daemonUnit: "dms-companion-icons.service"
@@ -37,7 +39,8 @@ Item {
                 tr: page.tr
                 title: page.tr.t("loTitle")
                 description: page.tr.t("loDesc")
-                statusKey: "libreoffice"
+                glyphName: "libreoffice"
+                statusKey: "libreoffice-icons"
                 command: ["libreoffice-icons", "apply"]
                 daemonUnit: "dms-companion-libreoffice-icons.service"
             }
@@ -47,6 +50,7 @@ Item {
                 tr: page.tr
                 title: page.tr.t("kittyTitle")
                 description: page.tr.t("kittyDesc")
+                glyphName: "kitty"
                 statusKey: "kitty"
                 command: ["kitty", "apply"]
                 daemonUnit: "dms-companion-kitty.service"
@@ -57,6 +61,7 @@ Item {
                 tr: page.tr
                 title: page.tr.t("kvantumTitle")
                 description: page.tr.t("kvantumDesc")
+                glyphName: "kvantum"
                 statusKey: "kvantum"
                 command: ["kvantum", "apply"]
                 daemonUnit: "dms-companion-kvantum.service"
@@ -67,7 +72,9 @@ Item {
                 tr: page.tr
                 title: page.tr.t("btTitle")
                 description: page.tr.t("btDesc")
+                glyphName: "bluetooth"
                 statusKey: "bluetooth"
+                valueKey: "bluetooth.power"
                 toggleCommand: ["bluetooth", "toggle"]
                 daemonUnit: "dms-companion-bluetooth.service"
                 last: true

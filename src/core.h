@@ -19,6 +19,48 @@ typedef struct {
     bool focused;
 } Workspace;
 
+typedef enum {
+    DMS_LO_WINDOW_COLOR,
+    DMS_LO_WINDOW_TEXT_COLOR,
+    DMS_LO_BASE_COLOR,
+    DMS_LO_BUTTON_COLOR,
+    DMS_LO_BUTTON_TEXT_COLOR,
+    DMS_LO_ACCENT_COLOR,
+    DMS_LO_DISABLED_COLOR,
+    DMS_LO_DISABLED_TEXT_COLOR,
+    DMS_LO_SHADE_COLOR,
+    DMS_LO_SEPARATOR_COLOR,
+    DMS_LO_FACE_COLOR,
+    DMS_LO_ACTIVE_COLOR,
+    DMS_LO_ACTIVE_TEXT_COLOR,
+    DMS_LO_ACTIVE_BORDER_COLOR,
+    DMS_LO_FIELD_COLOR,
+    DMS_LO_MENU_BAR_COLOR,
+    DMS_LO_MENU_BAR_TEXT_COLOR,
+    DMS_LO_MENU_BAR_HIGHLIGHT_COLOR,
+    DMS_LO_MENU_BAR_HIGHLIGHT_TEXT_COLOR,
+    DMS_LO_MENU_COLOR,
+    DMS_LO_MENU_TEXT_COLOR,
+    DMS_LO_MENU_HIGHLIGHT_COLOR,
+    DMS_LO_MENU_HIGHLIGHT_TEXT_COLOR,
+    DMS_LO_MENU_BORDER_COLOR,
+    DMS_LO_INACTIVE_COLOR,
+    DMS_LO_INACTIVE_TEXT_COLOR,
+    DMS_LO_INACTIVE_BORDER_COLOR,
+    DMS_LO_DOC_COLOR,
+    DMS_LO_APP_BACKGROUND,
+    DMS_LO_FONT_COLOR,
+    DMS_LO_DOC_BOUNDARIES,
+    DMS_LO_TABLE_BOUNDARIES,
+    DMS_LO_LINKS,
+    DMS_LO_LINKS_VISITED,
+    DMS_LO_COLOR_COUNT
+} DmsPaletteColor;
+
+typedef struct {
+    unsigned int color[DMS_LO_COLOR_COUNT];
+} DmsPalette;
+
 void dms_parse_value(const char *text, char *out, size_t len);
 DmsMode dms_parse_color_scheme(const char *line);
 const char *dms_mode_name(DmsMode mode);
@@ -37,12 +79,17 @@ bool dms_libreoffice_style_available(const char *style,
 char *dms_libreoffice_symbol_style(DmsMode mode, const char *family,
                                    const char *const *available, size_t count);
 char *dms_libreoffice_patch_xcu(const char *xml, const char *style);
-char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode);
-bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style);
+void dms_palette_from_text(const char *text, DmsMode mode, DmsPalette *palette);
+unsigned int dms_palette_fingerprint(const DmsPalette *palette);
+char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode,
+                                           const DmsPalette *palette);
+bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style,
+                                     const DmsPalette *palette);
 bool dms_find_newest_state_file(const char *root, char *out, size_t len);
 
 typedef struct {
     bool autohide;
+    bool fullscreen_only;
     int reveal_delay;
     char selector[DMS_PANEL_SELECTOR_LEN];
     char value[DMS_PANEL_VALUE_LEN];

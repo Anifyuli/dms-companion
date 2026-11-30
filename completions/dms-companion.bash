@@ -33,7 +33,7 @@ _dms_companion() {
             COMPREPLY=( $(compgen -W 'apply daemon' -- "$cur") )
             ;;
         panel)
-            COMPREPLY=( $(compgen -W 'status reload enable disable delay target' -- "$cur") )
+            COMPREPLY=( $(compgen -W 'status reload enable disable fullscreen delay target' -- "$cur") )
             ;;
     esac
     return 0

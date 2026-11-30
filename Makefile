@@ -12,8 +12,8 @@ GUI_BUILD := $(BUILD)/gui
 GUI_BIN := $(BUILD)/dms-companion-gui
 GUI_MOC := $(GUI_BUILD)/moc_companionbridge.cpp
 GUI_QRC := $(GUI_BUILD)/qml.qrc.cpp
-GUI_QML := gui/qml/Main.qml gui/qml/Strings.qml gui/qml/DuxTheme.qml gui/qml/DuxIcon.qml gui/qml/DuxButton.qml gui/qml/DuxField.qml gui/qml/DuxCombo.qml gui/qml/DuxSwitch.qml gui/qml/SettingsPane.qml gui/qml/SectionLabel.qml gui/qml/SettingsGroup.qml gui/qml/SettingRow.qml gui/qml/ActionRow.qml gui/qml/NavSidebar.qml gui/qml/OverviewPage.qml gui/qml/ActionsPage.qml gui/qml/SplashPage.qml gui/qml/PanelPage.qml gui/qml/InputsPage.qml gui/qml/LibreOfficePage.qml
-GUI_ASSETS := gui/assets/dms-companion-gui-256.png $(wildcard gui/assets/icons/*.svg)
+GUI_QML := gui/qml/Main.qml gui/qml/Strings.qml gui/qml/DuxTheme.qml gui/qml/DuxIcon.qml gui/qml/DuxButton.qml gui/qml/DuxWindowButton.qml gui/qml/DuxWindowControls.qml gui/qml/DuxField.qml gui/qml/DuxCombo.qml gui/qml/DuxSwitch.qml gui/qml/SettingsPane.qml gui/qml/SectionLabel.qml gui/qml/SettingsGroup.qml gui/qml/SettingRow.qml gui/qml/ValueLabel.qml gui/qml/PageTitle.qml gui/qml/ActionRow.qml gui/qml/DuxKeyCapture.qml gui/qml/DuxNumberStepper.qml gui/qml/NavSidebar.qml gui/qml/OverviewPage.qml gui/qml/ActionsPage.qml gui/qml/SplashPage.qml gui/qml/PanelPage.qml gui/qml/ShortcutsPage.qml gui/qml/InputsPage.qml gui/qml/LibreOfficePage.qml
+GUI_ASSETS := gui/assets/dms-companion-gui-256.png gui/assets/dms-companion-gui-512.png gui/assets/dms-companion-gui.svg $(wildcard gui/assets/icons/*.svg)
 MOC ?= moc-qt5
 RCC ?= rcc-qt5
 PKG_CONFIG ?= pkg-config
@@ -32,6 +32,7 @@ GUI_QT_LIBS ?= $(shell PKG_CONFIG_PATH="$(GUI_PC_PATH)" $(PKG_CONFIG) --libs $(G
 DESKTOP_DIR ?= $(PREFIX)/share/applications
 ICON_256_DIR ?= $(PREFIX)/share/icons/hicolor/256x256/apps
 ICON_512_DIR ?= $(PREFIX)/share/icons/hicolor/512x512/apps
+ICON_SCALABLE_DIR ?= $(PREFIX)/share/icons/hicolor/scalable/apps
 SPLASH_DIR ?= $(PREFIX)/share/dms-companion/splash
 USER_UNIT_DIR ?= $(PREFIX)/lib/systemd/user
 DMS_SPLASH_HOST ?= !*
@@ -61,6 +62,8 @@ $(GUI_BIN): gui/main.cpp gui/companionbridge.cpp gui/companionbridge.h $(GUI_MOC
 
 test-gui: $(GUI_BIN)
 	QT_QPA_PLATFORM=offscreen QT_QUICK_CONTROLS_STYLE=Material ./$(GUI_BIN) --smoke
+	./tests/test_gui_status_keys.sh
+	./tests/test_gui_forms.sh
 
 $(BIN): src/main.c src/core.c src/core.h
 	@mkdir -p $(BUILD)
@@ -128,8 +131,18 @@ install-gui: $(GUI_BIN)
 		$(DESTDIR)$(ICON_256_DIR)/dms-companion-gui.png
 	install -Dm644 gui/assets/dms-companion-gui-512.png \
 		$(DESTDIR)$(ICON_512_DIR)/dms-companion-gui.png
+	install -Dm644 gui/assets/dms-companion-gui.svg \
+		$(DESTDIR)$(ICON_SCALABLE_DIR)/dms-companion-gui.svg
 	install -Dm644 gui/assets/ICON-NOTICE.md \
 		$(DESTDIR)$(PREFIX)/share/licenses/dms-companion-gui/ICON-NOTICE.md
+	install -Dm644 gui/assets/licenses/MATERIAL-LICENSE.txt \
+		$(DESTDIR)$(PREFIX)/share/licenses/dms-companion-gui/MATERIAL-LICENSE.txt
+	install -Dm644 gui/assets/licenses/PAPIRUS-LICENSE.txt \
+		$(DESTDIR)$(PREFIX)/share/licenses/dms-companion-gui/PAPIRUS-LICENSE.txt
+	install -Dm644 gui/assets/licenses/DASHBOARD-LICENSE.txt \
+		$(DESTDIR)$(PREFIX)/share/licenses/dms-companion-gui/DASHBOARD-LICENSE.txt
+	install -Dm644 gui/assets/licenses/SIMPLEICONS-KITTY-LICENSE.txt \
+		$(DESTDIR)$(PREFIX)/share/licenses/dms-companion-gui/SIMPLEICONS-KITTY-LICENSE.txt
 
 install-splash:
 	@mkdir -p $(BUILD)/systemd

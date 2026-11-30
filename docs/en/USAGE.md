@@ -47,7 +47,7 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
 | Apply the one-time Bluetooth boot fix | `dms-companion bluetooth root-fix` |
 | Inspect panel autohide config and DMS bar status | `dms-companion panel status` |
-| Save and re-apply panel autohide settings | `dms-companion panel reload\|enable\|disable\|delay\|target` |
+| Save and re-apply panel autohide settings | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target` |
 
 ## Shell completion
 
@@ -161,19 +161,25 @@ New Flatpak apps do not inherit the cached result. Run
    colors stay white and `UseOnlyWhiteDocBackground` is enabled in both modes.
    In dark mode everything else, including the ruler and the area behind the
    page, stays dark.
-5. The companion scans `/proc` for `soffice.bin`.
-6. With LibreOffice closed, it atomically replaces `SymbolStyle`,
+5. UI colors come from
+   `~/.local/share/color-schemes/DankMatugen.colors`. Window, view, button,
+   selection, header, and inactive roles map to the LibreOffice palette;
+   missing keys keep the built-in light/dark defaults. Document paper, font
+   color, and boundaries stay constant.
+6. The companion scans `/proc` for `soffice.bin`.
+7. With LibreOffice closed, it atomically replaces `SymbolStyle`,
    `ApplicationAppearance`, `CurrentColorScheme`,
    `UseOnlyWhiteDocBackground`, and the scheme colors in
    `$XDG_CONFIG_HOME/libreoffice/4/user/registrymodifications.xcu`, or
    `~/.config/libreoffice/4/user/registrymodifications.xcu` when
    `XDG_CONFIG_HOME` is unset.
-7. With LibreOffice running, it writes
+8. With LibreOffice running, it writes
    `$XDG_STATE_HOME/dms-libreoffice-icons.pending` and retries after exit, so
    LibreOffice cannot overwrite the profile on shutdown.
-8. The applied `mode:style:theme-v4` state is cached in
-   `$XDG_STATE_HOME/dms-libreoffice-icons`.
-9. The daemon revalidates the profile every five seconds. If LibreOffice drops
+9. The applied `mode:style:theme-v5:<palette fingerprint>` state is cached in
+   `$XDG_STATE_HOME/dms-libreoffice-icons`, so palette edits reapply colors
+   without a mode change.
+10. The daemon revalidates the profile every five seconds. If LibreOffice drops
    `Light`/`Dark` values when it rewrites `registrymodifications.xcu`, they are
    reapplied after it exits.
 
@@ -247,24 +253,39 @@ The two theme directories must already exist. This command does not install
 theme assets. Qt applications read the new selection on launch; reopen Kvantum
 Manager if it was already running.
 
+## Splash data
+
+Splash configuration is read-only. The Splash page shows the timeout, colors,
+spinner, and source without editing the Quickshell shell. The `+`/`−` stepper
+on the Niri binds page changes the Niri workspace cooldown in `binds.kdl`.
+
 ## How panel autohide works
 
 Panel settings live in `$XDG_CONFIG_HOME/dms-companion/panel.conf`: `autohide`,
-`reveal_delay`, `selector`, and `value`. Defaults are `true`, `150` ms, `index`,
-and `0`.
+`fullscreen_only`, `reveal_delay`, `selector`, and `value`. Defaults are `true`,
+`false`, `150` ms, `index`, and `0`.
 
 ```sh
 $ dms-companion panel target index 0
 $ dms-companion panel delay 300
-$ dms-companion panel enable
+$ dms-companion panel fullscreen
 $ dms-companion panel status
 ```
 
-`enable`, `disable`, `delay`, `target`, and `reload` save the config and apply it.
-When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS bar config is
-patched atomically with `jq`, keeping a `.bak` copy, and receives `autoHide`,
-`autoHideDelay`, and `hideOnFullscreen`. Without that file, the CLI falls back to
-`dms ipc call bar autoHide|manualHide`.
+Modes map to DMS fields:
+
+| Command | `autoHide` | `hideOnFullscreen` |
+| --- | --- | --- |
+| `panel enable` | `true` | `true` |
+| `panel disable` | `false` | `false` |
+| `panel fullscreen` | `false` | `true` |
+
+`enable`, `disable`, `fullscreen`, `delay`, `target`, and `reload` save the config
+and apply it. When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS
+bar config is patched atomically with `jq`, keeping a `.bak` copy, and receives
+`autoHide`, `autoHideDelay`, and `hideOnFullscreen`. Without that file, the CLI
+falls back to `dms ipc call bar autoHide|manualHide`; `fullscreen` uses
+`manualHide` because DMS keeps fullscreen hiding in `hideOnFullscreen`.
 
 Hover detection and reveal-on-hover during fullscreen stay in DMS/QuickShell and
 the layer shell. The companion does not poll the cursor, issue per-hover reveal
@@ -275,14 +296,20 @@ commands, or override fullscreen from userspace.
 The optional `dms-companion-gui` binary is a Qt 5 / QML application with a
 Dux-style sidebar, live DMS theme tokens, and Indonesian/English labels. It is
 separate from the headless CLI: it reads the active Quickshell splash config,
-previews it with real Quickshell, edits shortcuts, validates Niri binds, and
+previews it with real Quickshell, edits DMS keybinds, validates Niri binds, and
 calls `dms-companion` or `systemctl`. It never writes `kvantum.kvconfig`,
-companion state files, or the splash source.
+companion state files, or the splash source. The launcher is named `Companion`
+only, and the frameless window uses DMS-style maximize/restore and close
+buttons.
 
-GUI shortcuts live in `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf`. The
-splash is read from `~/.config/quickshell/dms-splash/shell.qml`, optionally
-overridden by `DMS_COMPANION_SPLASH_SHELL`; it is never treated as a GUI
-preference. Niri workspace binds stay the source of truth in
+The four GUI shortcuts are DMS Niri keybinds written through
+`dms keybinds set niri`: `spawn dms-companion-gui`,
+`spawn dms-companion panel reload`, `spawn dms-companion flatpak-icons apply`,
+and `spawn dms-companion bluetooth toggle`. There is no GUI-only
+`shortcuts.conf`. The splash is read from
+`~/.config/quickshell/dms-splash/shell.qml`, optionally overridden by
+`DMS_COMPANION_SPLASH_SHELL`; it is never treated as a GUI preference. Niri
+workspace binds stay the source of truth in
 `~/.config/niri/dms/binds.kdl`; the GUI saves a `.bak` copy and validates the
 file.
 
@@ -343,11 +370,11 @@ Only run it if the adapter is blocked again after reboot.
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Optional LibreOffice icon family |
 | `$XDG_CONFIG_HOME/dms-companion/panel.conf` | Panel autohide, reveal delay, bar selector and value |
-| `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf` | GUI-only shortcuts |
+| `~/.config/niri/dms/binds.kdl` | DMS keybinds edited by the GUI |
 | `~/.config/quickshell/dms-splash/shell.qml` | Splash source of truth; read-only from GUI |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Selected Kvantum theme |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Last applied `mode:theme` |
-| `$XDG_STATE_HOME/dms-libreoffice-icons` | Last applied `mode:style:theme-v4` |
+| `$XDG_STATE_HOME/dms-libreoffice-icons` | Last applied `mode:style:theme-v5:<palette fingerprint>` |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Icon/theme change waiting for LibreOffice exit |
 | `$XDG_STATE_HOME/bluetooth/power` | Last adapter power value |
 
@@ -368,6 +395,7 @@ No config files are rewritten by installation or removal.
 | Icons change on host but not in one app | That app was installed after the last sync; run `flatpak-icons apply` |
 | LibreOffice icons or theme never change | `soffice` is installed; the icon theme for the selected family is installed; `dms-companion-libreoffice-icons.service` is enabled; check `registrymodifications.xcu` for `SymbolStyle`, `ApplicationAppearance`, and `CurrentColorScheme` |
 | LibreOffice stays light in dark mode | Check `ApplicationAppearance=2` and `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
+| LibreOffice colors do not follow the scheme | Check `~/.local/share/color-schemes/DankMatugen.colors` and the palette fingerprint in `$XDG_STATE_HOME/dms-libreoffice-icons`; close and reopen LibreOffice |
 | Ruler or area behind the page turns bright in dark mode | Check `BaseColor`/`AppBackground` `Light`/`Dark` values of `1776411`/`3289135` under `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
 | LibreOffice uses the wrong family | Check `family=` in `~/.config/dms-companion/libreoffice-icons.conf`; run `libreoffice-icons list` to see installed styles |
 | LibreOffice icons or theme change after closing the app | Expected: profile edits are deferred while `soffice.bin` is running |

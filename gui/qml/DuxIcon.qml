@@ -5,7 +5,8 @@ Item {
     id: icon
 
     property string name: ""
-    property color color: "#6750a4"
+    property var style
+    property color color: style ? style.onSurfaceVariant : "#cac4cf"
     property real size: 20
 
     implicitWidth: size
@@ -34,12 +35,21 @@ Item {
         case "panel":
         case "inputs":
         case "binds":
+        case "bluetooth":
         case "libreoffice":
+        case "flatpak":
+        case "kitty":
+        case "kvantum":
+        case "palette":
         case "status":
+        case "version":
         case "refresh":
         case "search":
         case "language":
         case "clear":
+        case "close":
+        case "maximize":
+        case "restore":
         case "chevron":
         case "back":
         case "down":

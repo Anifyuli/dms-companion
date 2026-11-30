@@ -12,12 +12,13 @@ Item {
         anchors.fill: parent
         style: page.style
 
-        SectionLabel {
-            Layout.fillWidth: true
+        PageTitle {
             style: page.style
-            text: page.tr.t("loTitle")
+            tr: page.tr
+            titleKey: "loTitle"
             hint: page.tr.t("loDesc")
         }
+
 
         SettingsGroup {
             Layout.fillWidth: true
@@ -27,7 +28,6 @@ Item {
                 style: page.style
                 title: page.tr.t("family")
                 glyphName: "libreoffice"
-                last: true
 
                 DuxCombo {
                     id: loFamily
@@ -46,6 +46,23 @@ Item {
                     }
                 }
             }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("syncSystemTheme")
+                subtitle: page.tr.t("syncSystemThemeDesc")
+                glyphName: "palette"
+                last: true
+
+                DuxSwitch {
+                    checked: companion.status["libreoffice-icons.active"] === "active"
+                    enabled: !companion.busy
+                    onToggled: companion.runSystemctl([
+                        desired ? "enable" : "disable", "--now",
+                        "dms-companion-libreoffice-icons.service"
+                    ])
+                }
+            }
         }
 
         RowLayout {
@@ -55,7 +72,7 @@ Item {
 
             DuxButton {
                 style: page.style
-                variant: "outlined"
+                variant: "tonal"
                 text: page.tr.t("apply")
                 enabled: !companion.busy
                 onClicked: companion.run(["libreoffice-icons", "apply"])

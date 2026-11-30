@@ -8,6 +8,8 @@ Item {
     property var style
     property var tr
 
+    signal pageRequested(int index)
+
     function modeText() {
         const mode = companion.status.mode || "";
         if (mode === "dark") return page.tr.t("dark");
@@ -22,14 +24,38 @@ Item {
         return page.tr.t("unknown");
     }
 
+    function dmsVersionText() {
+        const value = String(companion.status["dms.version"] || "");
+        return value ? value.replace(/^dms\s+/i, "DMS ") : page.tr.t("unknown");
+    }
+
+    function panelText() {
+        const prefs = companion.panelPrefs;
+        if (prefs.fullscreen_only) return page.tr.t("panelModeFullscreen");
+        if (prefs.autohide) return page.tr.t("panelModeAlways");
+        return page.tr.t("panelModeOff");
+    }
+
+    function syncText() {
+        const value = companion.status["libreoffice-icons.active"];
+        if (value === "active") return page.tr.t("active");
+        if (value === "inactive") return page.tr.t("inactive");
+        return page.tr.t("unknown");
+    }
+
+    function loThemeText() {
+        const family = String(companion.libreOfficeFamily || "");
+        return family ? syncText() + " · " + family : syncText();
+    }
+
     SettingsPane {
         anchors.fill: parent
         style: page.style
 
-        SectionLabel {
-            Layout.fillWidth: true
+        PageTitle {
             style: page.style
-            text: page.tr.t("status")
+            tr: page.tr
+            titleKey: "overview"
             hint: page.tr.t("statusHint")
         }
 
@@ -39,28 +65,12 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("mode")
-                glyphName: "status"
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.modeText()
-                    font.pixelSize: 13
-                    color: page.style ? page.style.onSurfaceVariant : "#777777"
-                }
-            }
-
-            SettingRow {
-                style: page.style
-                title: page.tr.t("dmsTheme")
-                glyphName: "splash"
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: (companion.dmsTheme.name || "DMS") + " · " +
-                          (companion.dmsTheme.accent || "") + " · " +
-                          (companion.dmsTheme.flavor || "")
-                    font.pixelSize: 13
-                    color: page.style ? page.style.onSurfaceVariant : "#777777"
-                    elide: Text.ElideRight
+                title: page.tr.t("systemTheme")
+                glyphName: "palette"
+                onClicked: companion.openDmsSettingsWith("personalization")
+                ValueLabel {
+                    style: page.style
+                    rawText: page.modeText()
                 }
             }
 
@@ -68,13 +78,45 @@ Item {
                 style: page.style
                 title: page.tr.t("bluetooth")
                 subtitle: page.tr.t("btDesc")
-                glyphName: "inputs"
+                glyphName: "bluetooth"
+                onClicked: page.pageRequested(1)
+                ValueLabel {
+                    style: page.style
+                    rawText: page.powerText()
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("dmsVersion")
+                glyphName: "version"
+                onClicked: companion.openDmsSettingsWith("about")
+                ValueLabel {
+                    style: page.style
+                    rawText: page.dmsVersionText()
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("autohide")
+                glyphName: "panel"
+                onClicked: page.pageRequested(3)
+                ValueLabel {
+                    style: page.style
+                    rawText: page.panelText()
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("loTheme")
+                glyphName: "libreoffice"
                 last: true
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.powerText()
-                    font.pixelSize: 13
-                    color: page.style ? page.style.onSurfaceVariant : "#777777"
+                onClicked: page.pageRequested(6)
+                ValueLabel {
+                    style: page.style
+                    rawText: page.loThemeText()
                 }
             }
         }

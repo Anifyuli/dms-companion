@@ -34,7 +34,8 @@ complete -c dms-companion -n '__fish_seen_subcommand_from kvantum' -a daemon -d 
 
 complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a status -d 'Print panel config and DMS bar status'
 complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a reload -d 'Re-apply saved panel config'
-complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a enable -d 'Enable autohide'
+complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a enable -d 'Autohide in every condition'
 complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a disable -d 'Disable autohide'
+complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a fullscreen -d 'Autohide only on fullscreen'
 complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a delay -d 'Set reveal delay'
 complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a target -d 'Choose DMS bar'

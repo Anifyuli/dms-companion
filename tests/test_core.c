@@ -36,6 +36,31 @@ static size_t count_occurrences(const char *text, const char *needle)
     return count;
 }
 
+static const char *const libreoffice_sample_scheme =
+    "[Colors:Window]\n"
+    "BackgroundNormal=1,2,3\n"
+    "ForegroundNormal=4,5,6\n"
+    "BackgroundAlternate=7,8,9\n"
+    "[Colors:View]\n"
+    "BackgroundNormal=10,11,12\n"
+    "BackgroundAlternate=13,14,15\n"
+    "ForegroundInactive=16,17,18\n"
+    "ForegroundLink=19,20,21\n"
+    "ForegroundVisited=22,23,24\n"
+    "[Colors:Button]\n"
+    "BackgroundNormal=25,26,27\n"
+    "ForegroundNormal=28,29,30\n"
+    "[Colors:Selection]\n"
+    "BackgroundNormal=31,32,33\n"
+    "ForegroundNormal=34,35,36\n"
+    "[Colors:Header]\n"
+    "BackgroundNormal=37,38,39\n"
+    "ForegroundNormal=40,41,42\n"
+    "[Colors:Header][Inactive]\n"
+    "BackgroundNormal=43,44,45\n"
+    "ForegroundInactive=46,47,48\n"
+    "BackgroundAlternate=49,50,51\n";
+
 static void test_parse_dms_value(void)
 {
     char out[128];
@@ -193,6 +218,42 @@ static void test_libreoffice_config_family(void)
     free(family);
 }
 
+static void test_libreoffice_palette(void)
+{
+    DmsPalette dark = {0};
+    DmsPalette light = {0};
+    DmsPalette fallback = {0};
+    DmsPalette changed;
+
+    dms_palette_from_text(libreoffice_sample_scheme, DMS_MODE_DARK, &dark);
+    CHECK(dark.color[DMS_LO_WINDOW_COLOR] == 66051);
+    CHECK(dark.color[DMS_LO_WINDOW_TEXT_COLOR] == 263430);
+    CHECK(dark.color[DMS_LO_BASE_COLOR] == 658188);
+    CHECK(dark.color[DMS_LO_BUTTON_COLOR] == 1645083);
+    CHECK(dark.color[DMS_LO_ACCENT_COLOR] == 2039841);
+    CHECK(dark.color[DMS_LO_DISABLED_COLOR] == 855567);
+    CHECK(dark.color[DMS_LO_SEPARATOR_COLOR] == 460809);
+    CHECK(dark.color[DMS_LO_MENU_BAR_COLOR] == 2434599);
+    CHECK(dark.color[DMS_LO_INACTIVE_COLOR] == 2829357);
+    CHECK(dark.color[DMS_LO_LINKS] == 1250325);
+    CHECK(dark.color[DMS_LO_LINKS_VISITED] == 1447704);
+    CHECK(dark.color[DMS_LO_DOC_COLOR] == 16777215);
+    CHECK(dark.color[DMS_LO_FONT_COLOR] == 1776411);
+
+    dms_palette_from_text(NULL, DMS_MODE_LIGHT, &fallback);
+    CHECK(fallback.color[DMS_LO_WINDOW_COLOR] == 16777215);
+    CHECK(fallback.color[DMS_LO_BASE_COLOR] == 16777215);
+    CHECK(fallback.color[DMS_LO_ACCENT_COLOR] == 8236707);
+    CHECK(fallback.color[DMS_LO_DOC_COLOR] == 16777215);
+
+    changed = dark;
+    changed.color[DMS_LO_ACCENT_COLOR]++;
+    CHECK(dms_palette_fingerprint(&changed) != dms_palette_fingerprint(&dark));
+
+    dms_palette_from_text(libreoffice_sample_scheme, DMS_MODE_LIGHT, &light);
+    CHECK(light.color[DMS_LO_WINDOW_COLOR] == 66051);
+}
+
 static void test_libreoffice_xcu_patch(void)
 {
     const char *base =
@@ -302,31 +363,33 @@ static void test_libreoffice_profile_current(void)
     char *styled;
     char *full;
     char *stripped;
+    DmsPalette palette;
 
-    CHECK(!dms_libreoffice_profile_current(NULL, DMS_MODE_DARK, "papirus_dark"));
-    CHECK(!dms_libreoffice_profile_current(base, DMS_MODE_DARK, "papirus_dark"));
+    dms_palette_from_text(NULL, DMS_MODE_DARK, &palette);
+    CHECK(!dms_libreoffice_profile_current(NULL, DMS_MODE_DARK, "papirus_dark", &palette));
+    CHECK(!dms_libreoffice_profile_current(base, DMS_MODE_DARK, "papirus_dark", &palette));
     styled = dms_libreoffice_patch_xcu(base, "papirus_dark");
     CHECK(styled != NULL);
     if (!styled) {
         return;
     }
-    full = dms_libreoffice_patch_xcu_appearance(styled, DMS_MODE_DARK);
+    full = dms_libreoffice_patch_xcu_appearance(styled, DMS_MODE_DARK, NULL);
     free(styled);
     CHECK(full != NULL);
     if (!full) {
         return;
     }
-    CHECK(dms_libreoffice_profile_current(full, DMS_MODE_DARK, "papirus_dark"));
+    CHECK(dms_libreoffice_profile_current(full, DMS_MODE_DARK, "papirus_dark", NULL));
     stripped = strip_named_props(full, "Light");
     CHECK(stripped != NULL);
     if (stripped) {
-        CHECK(!dms_libreoffice_profile_current(stripped, DMS_MODE_DARK, "papirus_dark"));
+        CHECK(!dms_libreoffice_profile_current(stripped, DMS_MODE_DARK, "papirus_dark", NULL));
         free(stripped);
     }
     stripped = strip_named_props(full, "Dark");
     CHECK(stripped != NULL);
     if (stripped) {
-        CHECK(!dms_libreoffice_profile_current(stripped, DMS_MODE_DARK, "papirus_dark"));
+        CHECK(!dms_libreoffice_profile_current(stripped, DMS_MODE_DARK, "papirus_dark", NULL));
         free(stripped);
     }
     free(full);
@@ -347,10 +410,10 @@ static void test_libreoffice_xcu_appearance_patch(void)
     char *light;
     char *same;
 
-    CHECK(dms_libreoffice_patch_xcu_appearance(NULL, DMS_MODE_DARK) == NULL);
-    CHECK(dms_libreoffice_patch_xcu_appearance(base, DMS_MODE_NONE) == NULL);
+    CHECK(dms_libreoffice_patch_xcu_appearance(NULL, DMS_MODE_DARK, NULL) == NULL);
+    CHECK(dms_libreoffice_patch_xcu_appearance(base, DMS_MODE_NONE, NULL) == NULL);
 
-    dark = dms_libreoffice_patch_xcu_appearance(base, DMS_MODE_DARK);
+    dark = dms_libreoffice_patch_xcu_appearance(base, DMS_MODE_DARK, NULL);
     CHECK(dark != NULL);
     if (!dark) {
         return;
@@ -384,7 +447,7 @@ static void test_libreoffice_xcu_appearance_patch(void)
     CHECK(strstr(dark, "oor:name=\"Dark\" oor:op=\"fuse\"><value>16777215</value>") != NULL);
     CHECK(strstr(dark, "oor:name=\"Dark\" oor:op=\"fuse\"><value>1776411</value>") != NULL);
 
-    light = dms_libreoffice_patch_xcu_appearance(dark, DMS_MODE_LIGHT);
+    light = dms_libreoffice_patch_xcu_appearance(dark, DMS_MODE_LIGHT, NULL);
     CHECK(light != NULL);
     if (light) {
         CHECK(count_occurrences(light, "oor:name=\"ApplicationAppearance\"") == 1);
@@ -410,7 +473,7 @@ static void test_libreoffice_xcu_appearance_patch(void)
                             "oor:name=\"Color\" oor:op=\"fuse\"><value>16777215</value>") != NULL);
     }
 
-    same = dms_libreoffice_patch_xcu_appearance(dark, DMS_MODE_DARK);
+    same = dms_libreoffice_patch_xcu_appearance(dark, DMS_MODE_DARK, NULL);
     CHECK(same != NULL);
     if (same) {
         CHECK(count_occurrences(same, "oor:name=\"ApplicationAppearance\"") == 1);
@@ -494,14 +557,16 @@ static void test_panel_config(void)
     DmsPanelConfig config;
 
     CHECK(dms_parse_panel_config(NULL, &config));
-    CHECK(config.autohide && config.reveal_delay == 150);
+    CHECK(config.autohide && !config.fullscreen_only && config.reveal_delay == 150);
     CHECK(strcmp(config.selector, "index") == 0 && strcmp(config.value, "0") == 0);
 
     CHECK(dms_parse_panel_config(
-        "[panel]\nautohide=false\nreveal_delay=350\nselector=id\nvalue=main\n", &config));
-    CHECK(!config.autohide && config.reveal_delay == 350);
+        "[panel]\nautohide=false\nfullscreen_only=true\nreveal_delay=350\nselector=id\nvalue=main\n",
+        &config));
+    CHECK(!config.autohide && config.fullscreen_only && config.reveal_delay == 350);
     CHECK(strcmp(config.selector, "id") == 0 && strcmp(config.value, "main") == 0);
 
+    CHECK(!dms_parse_panel_config("fullscreen_only=maybe\n", &config));
     CHECK(!dms_parse_panel_config("reveal_delay=9000\n", &config));
     CHECK(!dms_parse_panel_config("selector=bogus\n", &config));
     CHECK(!dms_parse_panel_config("value=bad value\n", &config));
@@ -519,6 +584,7 @@ int main(void)
     test_should_apply();
     test_libreoffice_style();
     test_libreoffice_config_family();
+    test_libreoffice_palette();
     test_libreoffice_xcu_patch();
     test_libreoffice_xcu_appearance_patch();
     test_libreoffice_profile_current();

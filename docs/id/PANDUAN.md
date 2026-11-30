@@ -48,7 +48,7 @@ terakhir.
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
 | Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
 | Periksa config autohide panel dan status bar DMS | `dms-companion panel status` |
-| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|delay\|target` |
+| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target` |
 
 ## Pelengkap shell
 
@@ -166,19 +166,25 @@ Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
    dokumen tetap putih dan `UseOnlyWhiteDocBackground` selalu aktif. Saat mode
    gelap, semua selain kertas—termasuk penggaris dan area di belakang
    halaman—tetap gelap.
-5. Companion memindai `/proc` mencari proses `soffice.bin`.
-6. Saat LibreOffice tertutup, `SymbolStyle`, `ApplicationAppearance`,
+5. Warna UI diambil dari
+   `~/.local/share/color-schemes/DankMatugen.colors`. Peran window, view,
+   button, selection, header, dan inactive dipetakan ke palet LibreOffice;
+   kunci yang tidak ada memakai default light/dark bawaan. Warna kertas,
+   font, dan batas dokumen tetap konstan.
+6. Companion memindai `/proc` mencari proses `soffice.bin`.
+7. Saat LibreOffice tertutup, `SymbolStyle`, `ApplicationAppearance`,
    `CurrentColorScheme`, `UseOnlyWhiteDocBackground`, dan warna skema diganti
    secara atomik di
    `$XDG_CONFIG_HOME/libreoffice/4/user/registrymodifications.xcu`, atau
    `~/.config/libreoffice/4/user/registrymodifications.xcu` jika
    `XDG_CONFIG_HOME` tidak disetel.
-7. Saat LibreOffice berjalan, companion menulis
+8. Saat LibreOffice berjalan, companion menulis
    `$XDG_STATE_HOME/dms-libreoffice-icons.pending` dan mencoba lagi setelah
    aplikasi keluar, supaya profil tidak ditimpa saat shutdown.
-8. State `mode:style:theme-v4` yang berhasil disimpan di
-   `$XDG_STATE_HOME/dms-libreoffice-icons`.
-9. Daemon memvalidasi ulang profil setiap lima detik. Jika LibreOffice membuang
+9. State `mode:style:theme-v5:<sidik jari palet>` yang berhasil disimpan di
+   `$XDG_STATE_HOME/dms-libreoffice-icons`, sehingga perubahan palet
+   memberlakukan warna ulang tanpa ganti mode.
+10. Daemon memvalidasi ulang profil setiap lima detik. Jika LibreOffice membuang
    nilai `Light`/`Dark` saat menulis ulang `registrymodifications.xcu`, nilai
    itu dipasang lagi setelah aplikasi keluar.
 
@@ -252,24 +258,39 @@ Kedua direktori tema harus sudah ada. Perintah ini tidak memasang aset tema.
 Aplikasi Qt membaca pilihan baru saat diluncurkan; tutup dan buka Kvantum Manager
 jika sudah berjalan.
 
+## Data splash
+
+Konfigurasi splash bersifat read-only. Halaman Splash menampilkan batas waktu,
+warna, spinner, dan sumber tanpa mengubah shell Quickshell. Stepper `+`/`−` di
+halaman keybind Niri mengubah cooldown workspace Niri di `binds.kdl`.
+
 ## Cara kerja autohide panel
 
 Pengaturan panel ada di `$XDG_CONFIG_HOME/dms-companion/panel.conf`: `autohide`,
-`reveal_delay`, `selector`, dan `value`. Nilai awalnya `true`, `150` ms, `index`,
-dan `0`.
+`fullscreen_only`, `reveal_delay`, `selector`, dan `value`. Nilai awalnya `true`,
+`false`, `150` ms, `index`, dan `0`.
 
 ```sh
 $ dms-companion panel target index 0
 $ dms-companion panel delay 300
-$ dms-companion panel enable
+$ dms-companion panel fullscreen
 $ dms-companion panel status
 ```
 
-`enable`, `disable`, `delay`, `target`, dan `reload` menyimpan config lalu
-menerapkannya. Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang cocok
-ditambal secara atomik dengan `jq` dan disimpan salinan `.bak`-nya, lalu menerima
-`autoHide`, `autoHideDelay`, dan `hideOnFullscreen`. Tanpa file itu, CLI memakai
-fallback `dms ipc call bar autoHide|manualHide`.
+Mode dipetakan ke field DMS:
+
+| Perintah | `autoHide` | `hideOnFullscreen` |
+| --- | --- | --- |
+| `panel enable` | `true` | `true` |
+| `panel disable` | `false` | `false` |
+| `panel fullscreen` | `false` | `true` |
+
+`enable`, `disable`, `fullscreen`, `delay`, `target`, dan `reload` menyimpan config
+lalu menerapkannya. Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
+cocok ditambal secara atomik dengan `jq` dan disimpan salinan `.bak`-nya, lalu
+menerima `autoHide`, `autoHideDelay`, dan `hideOnFullscreen`. Tanpa file itu, CLI
+memakai fallback `dms ipc call bar autoHide|manualHide`; `fullscreen` memakai
+`manualHide` karena hide saat fullscreen tetap di `hideOnFullscreen`.
 
 Deteksi hover dan reveal saat fullscreen tetap ada di DMS/QuickShell dan layer
 shell. Companion tidak polling kursor, tidak mengirim perintah per-hover, dan
@@ -280,12 +301,18 @@ tidak menimpa status fullscreen dari userspace.
 Binary `dms-companion-gui` opsional adalah aplikasi Qt 5 / QML dengan sidebar
 bergaya Dux, token tema DMS langsung, dan label Bahasa Indonesia/Inggris. Binary
 ini terpisah dari CLI headless: GUI membaca konfigurasi splash Quickshell yang
-aktif, mempratinjaunya dengan Quickshell asli, menyunting pintasan, memvalidasi
-bind Niri, dan memanggil `dms-companion` atau `systemctl`. GUI tidak pernah
-menulis `kvantum.kvconfig`, file state companion, atau sumber splash.
+aktif, mempratinjaunya dengan Quickshell asli, menyunting keybind DMS,
+memvalidasi bind Niri, dan memanggil `dms-companion` atau `systemctl`. GUI tidak
+pernah menulis `kvantum.kvconfig`, file state companion, atau sumber splash.
+Peluncur hanya bernama `Companion`, dan jendela tanpa dekorasi memakai tombol
+maksimize/pulihkan dan tutup bergaya DMS.
 
-Pintasan GUI ada di `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf`. Splash
-dibaca dari `~/.config/quickshell/dms-splash/shell.qml`, bisa ditimpa dengan
+Empat pintasan GUI adalah keybind DMS Niri yang ditulis lewat
+`dms keybinds set niri`: `spawn dms-companion-gui`,
+`spawn dms-companion panel reload`, `spawn dms-companion flatpak-icons apply`,
+dan `spawn dms-companion bluetooth toggle`. Tidak ada `shortcuts.conf` khusus
+GUI. Splash dibaca dari
+`~/.config/quickshell/dms-splash/shell.qml`, bisa ditimpa dengan
 `DMS_COMPANION_SPLASH_SHELL`; file itu bukan preferensi GUI dan tidak pernah
 ditulis. Bind workspace Niri tetap menjadi sumber kebenaran di
 `~/.config/niri/dms/binds.kdl`; GUI membuat salinan `.bak` saat menyimpan lalu
@@ -349,11 +376,11 @@ resume. Jalankan hanya jika adapter kembali terblokir setelah reboot.
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Family ikon LibreOffice opsional |
 | `$XDG_CONFIG_HOME/dms-companion/panel.conf` | Autohide panel, jeda reveal, pemilih dan nilai bar |
-| `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf` | Pintasan khusus GUI |
+| `~/.config/niri/dms/binds.kdl` | Keybind DMS yang disunting GUI |
 | `~/.config/quickshell/dms-splash/shell.qml` | Sumber splash; hanya dibaca GUI |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Tema Kvantum yang dipilih |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Pasangan `mode:theme` terakhir |
-| `$XDG_STATE_HOME/dms-libreoffice-icons` | State `mode:style:theme-v4` terakhir |
+| `$XDG_STATE_HOME/dms-libreoffice-icons` | State `mode:style:theme-v5:<sidik jari palet>` terakhir |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Perubahan ikon/tema yang menunggu LibreOffice keluar |
 | `$XDG_STATE_HOME/bluetooth/power` | Nilai daya adapter terakhir |
 
@@ -374,6 +401,7 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
 | Ikon atau tema LibreOffice tidak pernah berubah | `soffice` terpasang; paket tema ikon untuk family terpilih terpasang; `dms-companion-libreoffice-icons.service` aktif; cek `SymbolStyle`, `ApplicationAppearance`, dan `CurrentColorScheme` di `registrymodifications.xcu` |
 | LibreOffice tetap terang saat mode gelap | Cek `ApplicationAppearance=2` dan `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
+| Warna LibreOffice tidak mengikuti skema | Cek `~/.local/share/color-schemes/DankMatugen.colors` dan sidik jari palet di `$XDG_STATE_HOME/dms-libreoffice-icons`; tutup dan buka ulang LibreOffice |
 | Penggaris atau area di belakang halaman jadi terang saat mode gelap | Cek nilai `Light`/`Dark` `BaseColor`/`AppBackground` sebesar `1776411`/`3289135` pada `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
 | LibreOffice memakai family salah | Cek `family=` di `~/.config/dms-companion/libreoffice-icons.conf`; jalankan `libreoffice-icons list` untuk melihat gaya yang terpasang |
 | Ikon atau tema LibreOffice berubah setelah aplikasi ditutup | Memang demikian: perubahan profil ditunda saat `soffice.bin` masih berjalan |

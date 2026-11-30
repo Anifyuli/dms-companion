@@ -1,41 +1,112 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 
-ComboBox {
+// Local combo implementation: the platform ComboBox contentItem consumes the
+// pointer events that should open the popup, especially in editable mode.
+// This keeps one explicit open path and explicit text colors for both modes.
+Item {
     id: combo
 
     property var style
+    property var model: []
+    property int currentIndex: -1
+    property bool editable: false
+    property string editText: ""
 
-    implicitHeight: combo.style ? combo.style.searchHeight : 48
-    font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
-    font.pixelSize: 14
+    readonly property string displayText: currentIndex >= 0 && currentIndex < model.length
+                                          ? String(model[currentIndex]) : editText
 
-    background: Rectangle {
-        radius: combo.style ? combo.style.radiusM : 12
-        color: combo.style ? combo.style.controlColor : "#2b292f"
-        border.width: combo.activeFocus && combo.style ? 2 : 0
-        border.color: combo.style ? combo.style.focusColor : "transparent"
+    signal activated(int index)
+
+    function find(value) {
+        for (var i = 0; i < model.length; ++i) {
+            if (String(model[i]) === String(value)) {
+                return i
+            }
+        }
+        return -1
     }
 
-    contentItem: TextField {
+    function openPopup() {
+        if (!combo.enabled) {
+            return
+        }
+        combo.forceActiveFocus()
+        if (combo.editable) {
+            const selected = combo.find(combo.editText)
+            if (selected >= 0) {
+                list.currentIndex = selected
+            }
+        }
+        popup.open()
+    }
+
+    onCurrentIndexChanged: {
+        if (currentIndex >= 0 && currentIndex < model.length) {
+            combo.editText = String(model[currentIndex])
+        }
+    }
+
+    implicitWidth: 220
+    implicitHeight: combo.style ? combo.style.searchHeight : 48
+
+    Rectangle {
         anchors.fill: parent
-        anchors.rightMargin: 32
+        radius: combo.style ? combo.style.radiusM : 12
+        color: combo.style ? combo.style.controlColor : "#2b292f"
+        border.width: combo.activeFocus || (editable && input.activeFocus) || popup.opened
+                      ? 2 : 0
+        border.color: combo.style ? combo.style.focusColor : "#6750a4"
+    }
+
+    Label {
+        visible: !combo.editable
+        anchors.fill: parent
+        anchors.rightMargin: 36
+        leftPadding: 16
+        text: combo.displayText
+        font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
+        font.pixelSize: 14
+        color: combo.style ? combo.style.onSurface : "#e6e0e9"
+        elide: Text.ElideRight
+        verticalAlignment: Text.AlignVCenter
+    }
+
+    TextField {
+        id: input
+        visible: combo.editable
+        anchors.fill: parent
+        anchors.rightMargin: 36
         leftPadding: 16
         rightPadding: 0
-        topPadding: 8
-        bottomPadding: 8
-        readOnly: !combo.editable
+        topPadding: 0
+        bottomPadding: 0
         text: combo.editText
         font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
         font.pixelSize: 14
         color: combo.style ? combo.style.onSurface : "#e6e0e9"
+        selectedTextColor: combo.style ? combo.style.primaryText : "#ffffff"
+        selectionColor: combo.style
+                        ? combo.style.alpha(combo.style.primary, 0.32) : "#777777"
         background: null
-        onEditingFinished: {
-            if (combo.editable) {
+        onTextChanged: {
+            if (combo.editable && text !== combo.editText) {
                 combo.editText = text
-                combo.currentIndex = combo.find(text)
             }
         }
+        onEditingFinished: {
+            const selected = combo.find(combo.editText)
+            if (selected >= 0) {
+                combo.currentIndex = selected
+            }
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: !combo.editable
+        cursorShape: Qt.PointingHandCursor
+        onClicked: combo.openPopup()
     }
 
     DuxIcon {
@@ -46,18 +117,28 @@ ComboBox {
         name: "down"
         size: 20
         color: combo.style ? combo.style.alpha(combo.style.onSurfaceVariant, 0.9) : "#cac4cf"
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: combo.openPopup()
+        }
     }
 
-    popup: Popup {
+    Popup {
+        id: popup
         y: combo.height + 4
         width: combo.width
+        height: Math.min(Math.max(list.contentHeight, combo.style ? combo.style.searchHeight : 48)
+                         + popup.padding * 2, 288)
         padding: 4
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-        contentItem: ListView {
+        ListView {
             id: list
+            anchors.fill: parent
             model: combo.model
             currentIndex: combo.currentIndex
-            implicitHeight: Math.min(contentHeight, 280)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
@@ -83,9 +164,9 @@ ComboBox {
 
                 onClicked: {
                     combo.currentIndex = index
-                    if (combo.editable)
-                        combo.editText = modelData
-                    combo.popup.close()
+                    combo.editText = String(modelData)
+                    combo.activated(index)
+                    popup.close()
                 }
             }
         }

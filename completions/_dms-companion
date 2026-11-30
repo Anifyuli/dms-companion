@@ -56,8 +56,9 @@ _dms_companion() {
                     _values 'action' \
                         'status[Print panel config and DMS bar status]' \
                         'reload[Re-apply saved panel config]' \
-                        'enable[Enable autohide]' \
+                        'enable[Autohide in every condition]' \
                         'disable[Disable autohide]' \
+                        'fullscreen[Autohide only on fullscreen]' \
                         'delay[Set reveal delay]' \
                         'target[Choose DMS bar]'
                     ;;

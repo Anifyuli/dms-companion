@@ -22,9 +22,11 @@ run_panel() {
 "$bin" --help >"$tmp/help"
 grep -q 'panel status' "$tmp/help"
 grep -q 'panel delay' "$tmp/help"
+grep -q 'panel fullscreen' "$tmp/help"
 
 run_panel status >"$tmp/out"
 grep -q '^panel.autohide=true$' "$tmp/out"
+grep -q '^panel.fullscreen_only=false$' "$tmp/out"
 grep -q '^panel.reveal_delay=150$' "$tmp/out"
 grep -q '^dms.bar=visible$' "$tmp/out"
 
@@ -46,20 +48,34 @@ grep -q 'ipc call bar manualHide id main' "$tmp/ipc.log"
 run_panel enable >/dev/null
 grep -q 'ipc call bar autoHide id main' "$tmp/ipc.log"
 
+run_panel fullscreen >/dev/null
+grep -q '^autohide=false$' "$tmp/config/dms-companion/panel.conf"
+grep -q '^fullscreen_only=true$' "$tmp/config/dms-companion/panel.conf"
+grep -q 'ipc call bar manualHide id main' "$tmp/ipc.log"
+
 mkdir -p "$tmp/config/dms"
 cat >"$tmp/config/dms/settings.json" <<EOF
 {"barConfigs":[{"id":"main","name":"Primary"}]}
 EOF
 run_panel reload >"$tmp/patch"
 grep -q 'applied to DMS settings' "$tmp/patch"
-jq -e '.barConfigs[0].autoHide == true and .barConfigs[0].autoHideDelay == 300 and .barConfigs[0].hideOnFullscreen == true' \
+jq -e '.barConfigs[0].autoHide == false and .barConfigs[0].autoHideDelay == 300 and .barConfigs[0].hideOnFullscreen == true' \
     "$tmp/config/dms/settings.json" >/dev/null
 [ -f "$tmp/config/dms/settings.json.bak" ]
+
+run_panel enable >/dev/null
+jq -e '.barConfigs[0].autoHide == true and .barConfigs[0].hideOnFullscreen == true' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel disable >/dev/null
+jq -e '.barConfigs[0].autoHide == false and .barConfigs[0].hideOnFullscreen == false' \
+    "$tmp/config/dms/settings.json" >/dev/null
 
 if run_panel delay 9000 >"$tmp/bad" 2>&1; then
     echo 'panel delay accepted an out-of-range value' >&2
     exit 1
 fi
 grep -q '^reveal_delay=300$' "$tmp/config/dms-companion/panel.conf"
+grep -q '^fullscreen_only=false$' "$tmp/config/dms-companion/panel.conf"
 
 printf '%s\n' 'panel cli test: OK'

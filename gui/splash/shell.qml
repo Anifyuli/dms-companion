@@ -27,6 +27,40 @@ ShellRoot {
         enabled: true
     })
 
+    function luminance(hex) {
+        const r = parseInt(hex.substr(1, 2), 16) / 255;
+        const g = parseInt(hex.substr(3, 2), 16) / 255;
+        const b = parseInt(hex.substr(5, 2), 16) / 255;
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    // Three built-in themes: "dark" (Midnight), "light" (Paper) and "accent"
+    // (the whole splash takes the accent colour with auto-contrast text).
+    // "system" resolves through the desktop colour scheme. Every value can
+    // still be overridden per-key from prefs.conf.
+    function palette() {
+        let theme = root.prefs.theme;
+        if (theme === "system") {
+            theme = Qt.styleHints.colorScheme === Qt.Light ? "light" : "dark";
+        }
+        const accent = root.prefs.accent || "#8ab4f8";
+        if (theme === "accent") {
+            const light = luminance(accent) > 0.55;
+            return {
+                bg: accent,
+                bar: light ? "#10131a" : "#f6f7f9",
+                text: light ? "#10131a" : "#f6f7f9",
+                message: light ? "#2b2f36" : "#d7dce4"
+            };
+        }
+        if (theme === "light") {
+            return { bg: "#f6f7f9", bar: accent, text: "#202124", message: "#444444" };
+        }
+        return { bg: "#10131a", bar: accent, text: "#f2f3f5", message: "#b8bec9" };
+    }
+
+    readonly property var pal: root.palette()
+
     function applyPrefs(text) {
         const next = {
             theme: root.prefs.theme,
@@ -43,7 +77,8 @@ ShellRoot {
                 continue;
             const key = line.slice(0, eq).trim();
             const value = line.slice(eq + 1).trim();
-            if (key === "theme" && (value === "dark" || value === "light" || value === "system"))
+            if (key === "theme" && (value === "dark" || value === "light" ||
+                                    value === "system" || value === "accent"))
                 next.theme = value;
             else if (key === "accent" && /^#[0-9a-fA-F]{6}$/.test(value))
                 next.accent = value;
@@ -97,7 +132,7 @@ ShellRoot {
             top: true
             bottom: true
         }
-        color: root.prefs.theme === "light" ? "#f6f7f9" : "#10131a"
+        color: root.pal.bg
         exclusionMode: ExclusionMode.Ignore
         focusable: false
 
@@ -108,7 +143,7 @@ ShellRoot {
             width: Math.min(220, splash.width / 2)
             height: 4
             radius: 2
-            color: root.prefs.accent
+            color: root.pal.bar
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: -46
@@ -130,7 +165,7 @@ ShellRoot {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.prefs.title
-                color: root.prefs.theme === "light" ? "#202124" : "#f2f3f5"
+                color: root.pal.text
                 font.pixelSize: 26
                 font.bold: true
             }
@@ -138,7 +173,7 @@ ShellRoot {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.prefs.message
-                color: root.prefs.theme === "light" ? "#444444" : "#b8bec9"
+                color: root.pal.message
                 font.pixelSize: 14
             }
         }

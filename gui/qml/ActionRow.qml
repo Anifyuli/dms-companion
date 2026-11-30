@@ -10,6 +10,8 @@ Item {
     property string title: ""
     property string description: ""
     property string statusKey: ""
+    property string valueKey: ""
+    property string glyphName: "actions"
     property var command: []
     property var toggleCommand: []
     property string daemonUnit: ""
@@ -19,18 +21,24 @@ Item {
     implicitHeight: 72
 
     function activeValue() {
-        return companion.status[action.statusKey + ".active"]
+        return action.valueKey.length > 0
+               ? companion.status[action.valueKey]
+               : companion.status[action.statusKey + ".active"]
     }
 
     function isActive() {
         var value = activeValue()
-        return value === "active" || value === true
+        return value === "active" || value === "true" || value === true
     }
 
     function statusText() {
         var value = activeValue()
-        if (value === "active" || value === true) return action.tr.t("active")
-        if (value === "inactive") return action.tr.t("inactive")
+        if (value === "active" || value === "true" || value === true) {
+            return action.tr.t("active")
+        }
+        if (value === "inactive" || value === "false") {
+            return action.tr.t("inactive")
+        }
         return action.tr.t("unknown")
     }
 
@@ -39,31 +47,45 @@ Item {
         style: action.style
         title: action.title
         subtitle: action.description
-        glyphName: "actions"
+        glyphName: action.glyphName
         last: action.last
 
         RowLayout {
             spacing: 8
 
             Rectangle {
-                Layout.preferredWidth: 8
-                Layout.preferredHeight: 8
-                radius: 4
-                color: action.isActive()
-                       ? (action.style ? action.style.primary : "#6750a4")
-                       : (action.style ? action.style.alpha(action.style.onSurfaceVariant, 0.45) : "#aaaaaa")
-            }
+                Layout.preferredWidth: 76
+                Layout.preferredHeight: 28
+                Layout.alignment: Qt.AlignVCenter
+                radius: 14
+                color: action.style ? action.style.selectedPill : "#36343a"
 
-            Label {
-                Layout.preferredWidth: 58
-                text: action.statusText()
-                font.pixelSize: 12
-                color: action.style ? action.style.onSurfaceVariant : "#777777"
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Rectangle {
+                        Layout.preferredWidth: 6
+                        Layout.preferredHeight: 6
+                        radius: 3
+                        color: action.isActive()
+                               ? (action.style ? action.style.primary : "#6750a4")
+                               : (action.style ? action.style.alpha(action.style.onSurfaceVariant, 0.55) : "#aaaaaa")
+                    }
+
+                    Label {
+                        text: action.statusText()
+                        font.family: action.style ? action.style.fontFamily : "Noto Sans"
+                        font.pixelSize: 11
+                        color: action.style ? action.style.onSurfaceVariant : "#cac4cf"
+                    }
+                }
             }
 
             DuxButton {
                 visible: action.command.length > 0
                 style: action.style
+                variant: "filled"
                 text: action.tr.t("apply")
                 enabled: !companion.busy
                 onClicked: companion.run(action.command)

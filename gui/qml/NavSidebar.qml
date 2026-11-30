@@ -9,14 +9,16 @@ Item {
     property var tr
     property int currentIndex: 0
     property string query: ""
+    property bool compact: false
     signal selected(int index)
 
     readonly property var pages: [
-        { id: "overview", titleKey: "dashboard", hintKey: "hintOverview", glyph: "overview", group: "workspace" },
+        { id: "overview", titleKey: "overview", hintKey: "hintOverview", glyph: "overview", group: "workspace" },
         { id: "actions", titleKey: "actions", hintKey: "hintActions", glyph: "actions", group: "workspace" },
         { id: "splash", titleKey: "splashTitle", hintKey: "hintSplash", glyph: "splash", group: "appearance" },
         { id: "panel", titleKey: "panelTitle", hintKey: "hintPanel", glyph: "panel", group: "appearance" },
-        { id: "inputs", titleKey: "inputTitle", hintKey: "hintInputs", glyph: "inputs", group: "input" },
+        { id: "shortcuts", titleKey: "shortcutsTitle", hintKey: "hintShortcuts", glyph: "inputs", group: "input" },
+        { id: "binds", titleKey: "bindsTitle", hintKey: "hintBinds", glyph: "binds", group: "input" },
         { id: "libreoffice", titleKey: "loTitle", hintKey: "hintLibreOffice", glyph: "libreoffice", group: "integrations" }
     ]
 
@@ -42,16 +44,6 @@ Item {
         return result
     }
 
-    function startsGroup(rowIndex) {
-        const rows = visiblePages()
-        return rowIndex === 0 || rows[rowIndex - 1].group !== rows[rowIndex].group
-    }
-
-    function nextInGroup(rowIndex) {
-        const rows = visiblePages()
-        return rowIndex + 1 < rows.length && rows[rowIndex + 1].group === rows[rowIndex].group
-    }
-
     Rectangle {
         anchors.fill: parent
         color: style ? style.sidebarColor : "#141218"
@@ -67,10 +59,11 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: style ? style.paneMargin : 12
-        spacing: style ? style.spacingXL : 16
+        anchors.margins: sidebar.compact ? 8 : (style ? style.paneMargin : 12)
+        spacing: sidebar.compact ? style.spacingM : (style ? style.spacingXL : 16)
 
         Item {
+            visible: !sidebar.compact
             Layout.fillWidth: true
             Layout.preferredHeight: style ? style.searchHeight : 48
 
@@ -79,27 +72,35 @@ Item {
                 anchors.fill: parent
                 style: sidebar.style
                 glyphName: "search"
-                trailingInset: 48
+                trailingInset: 56
                 placeholderText: sidebar.tr.t("searchPages")
                 onTextChanged: sidebar.query = text
             }
 
             Rectangle {
                 anchors.right: parent.right
-                anchors.rightMargin: 8
+                anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
-                width: 32
-                height: 32
-                radius: 16
+                width: 36
+                height: 36
+                radius: 18
                 color: sidebar.style ? sidebar.style.groupCircle("appearance") : "#36343a"
+                Accessible.role: Accessible.Button
+                Accessible.name: sidebar.tr.t("dmsSettings")
 
                 Image {
                     anchors.centerIn: parent
-                    width: 22
-                    height: 22
+                    width: 28
+                    height: 28
                     source: "qrc:/assets/dms-companion-gui.png"
                     fillMode: Image.PreserveAspectFit
                     smooth: true
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: companion.openDmsSettings()
                 }
             }
         }
@@ -123,13 +124,9 @@ Item {
                     Item {
                         readonly property bool active: sidebar.currentIndex === modelData.index
                         readonly property bool rowHovered: rowArea.containsMouse
-                        property int rowIndex: index
 
                         Layout.fillWidth: true
                         Layout.preferredHeight: sidebar.style ? sidebar.style.sidebarRowHeight : 56
-                        Layout.topMargin: rowIndex > 0 && sidebar.startsGroup(rowIndex)
-                                          ? (sidebar.style ? sidebar.style.spacingXL : 16)
-                                          : 0
                         Accessible.role: Accessible.Button
                         Accessible.name: sidebar.tr.t(modelData.titleKey)
 
@@ -146,7 +143,7 @@ Item {
 
                         Rectangle {
                             anchors.left: parent.left
-                            anchors.leftMargin: 16
+                            anchors.leftMargin: sidebar.compact ? 10 : 16
                             anchors.verticalCenter: parent.verticalCenter
                             width: sidebar.style ? sidebar.style.iconCircleSize : 36
                             height: sidebar.style ? sidebar.style.iconCircleSize : 36
@@ -160,13 +157,12 @@ Item {
                                 anchors.centerIn: parent
                                 name: modelData.glyph
                                 size: sidebar.style ? sidebar.style.iconSize : 20
-                                color: active && sidebar.style
-                                       ? sidebar.style.groupAccent(modelData.group)
-                                       : (sidebar.style ? sidebar.style.onSurfaceVariant : "#cac4cf")
+                                color: sidebar.style ? sidebar.style.onSurface : "#e6e0e9"
                             }
                         }
 
                         ColumnLayout {
+                            visible: !sidebar.compact
                             anchors.left: parent.left
                             anchors.leftMargin: 64
                             anchors.right: parent.right
@@ -194,17 +190,6 @@ Item {
                             }
                         }
 
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            height: 1
-                            visible: sidebar.nextInGroup(rowIndex)
-                            color: sidebar.style ? sidebar.style.dividerColor : "#49454f"
-                        }
-
                         MouseArea {
                             id: rowArea
                             anchors.fill: parent
@@ -213,35 +198,6 @@ Item {
                         }
                     }
                 }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 28
-            spacing: sidebar.style ? sidebar.style.spacingM : 8
-
-            Rectangle {
-                Layout.preferredWidth: 24
-                Layout.preferredHeight: 24
-                radius: 12
-                color: sidebar.style ? sidebar.style.groupCircle("workspace") : "#36343a"
-
-                DuxIcon {
-                    anchors.centerIn: parent
-                    name: "status"
-                    size: 16
-                    color: sidebar.style ? sidebar.style.primary : "#d0bcff"
-                }
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: companion.dmsTheme.name || "DMS"
-                font.family: sidebar.style ? sidebar.style.fontFamily : "Noto Sans"
-                font.pixelSize: 12
-                color: sidebar.style ? sidebar.style.onSurfaceVariant : "#cac4cf"
-                elide: Text.ElideRight
             }
         }
     }

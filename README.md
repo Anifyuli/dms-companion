@@ -10,7 +10,7 @@ configuration.
 It ships as one C executable, five optional systemd user daemons, and one systemd
 system oneshot. An optional separate Qt/QML Material binary,
 `dms-companion-gui`, is a control plane only: it reads the active Quickshell
-splash config read-only, previews it with real Quickshell, edits shortcuts, and
+splash config read-only, previews it with real Quickshell, edits DMS keybinds, and
 calls `dms-companion` or `systemctl`. The CLI, daemons, and state stay headless
 and have no Qt dependency. Existing state files are reused, so switching from
 the old scripts does not reset your theme or Bluetooth state.
@@ -57,7 +57,7 @@ DMS already drives most desktop settings, but seven behaviors needed glue:
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
 | One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
 | Inspect/apply panel autohide and reveal delay | `dms-companion panel status\|reload\|enable\|disable\|delay\|target` | no |
-| Read/preview the active Quickshell splash and edit shortcuts in Material GUI | `dms-companion-gui` | no |
+| Read/preview the active Quickshell splash and edit DMS keybinds in Material GUI | `dms-companion-gui` | no |
 
 ## Requirements
 
@@ -232,7 +232,11 @@ user profile atomically:
 Explicit light/dark values are used instead of `Automatic`, because a static
 GTK settings file can report light while DMS is dark. UI colors in the selected
 scheme are written explicitly too, since the built-in schemes leave them
-automatic. LibreOffice 25.2 and newer read `Light` and `Dark` color properties;
+automatic. They come from `~/.local/share/color-schemes/DankMatugen.colors`:
+window, view, button, selection, header, and inactive roles map to the
+LibreOffice palette; missing keys keep the built-in light/dark defaults.
+Document paper, font color, and boundaries stay constant. LibreOffice 25.2 and
+newer read `Light` and `Dark` color properties;
 the companion writes those alongside `Color` so the same profile works with
 older releases. `LibreOfficeTheme=1` enables theme colors and
 `UseOnlyWhiteDocBackground=true` keeps the paper white in both modes. In dark
@@ -254,7 +258,8 @@ Applies the current icon style, appearance, and color scheme once, then watches
 the freedesktop Settings portal for `color-scheme` changes. It also checks every
 five seconds so a queued change lands shortly after LibreOffice exits or the
 family config changes. Repeated signals for an already applied
-`mode:style:theme-v4` state are ignored, but the profile itself is revalidated:
+`mode:style:theme-v5:<palette fingerprint>` state are ignored, but the profile
+itself is revalidated:
 if LibreOffice drops `Light`/`Dark` values while rewriting
 `registrymodifications.xcu`, the daemon reapplies them after it exits.
 
@@ -370,14 +375,16 @@ dependency. The GUI:
 - reads the active Quickshell splash config at
   `~/.config/quickshell/dms-splash/shell.qml` (override with
   `DMS_COMPANION_SPLASH_SHELL`) and previews it without writing the source;
-- edits internal shortcuts in
-  `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf`;
+- edits `open`, `refresh`, `apply`, and `bluetooth` shortcuts as DMS Niri
+  keybinds through `dms keybinds set niri` (no GUI-only shortcut file);
+- uses frameless DMS-style window controls with maximize/restore and close;
 - edits Niri workspace binds in `~/.config/niri/dms/binds.kdl`, with a `.bak`
   copy and validation;
 - edits the LibreOffice icon family and runs headless `dms-companion` commands;
 - toggles panel autohide, reveal delay, and target through `dms-companion panel`.
 
-Niri remains the source of truth for workspace binds. The GUI never writes
+The desktop launcher is named `Companion` only. Niri remains the source of truth
+for workspace binds. The GUI never writes
 `kvantum.kvconfig` or companion state files, and never replaces DMS's own
 hover/reveal renderer. It ships an original icon inspired by the local desktop
 style; no Dux logo assets, rings, or branding are bundled.
@@ -448,7 +455,7 @@ scripts. Rollback is a bind-path change plus re-enabling the old units.
 | Path | Contents |
 | --- | --- |
 | `$XDG_STATE_HOME/dms-flatpak-icons` or `~/.local/state/dms-flatpak-icons` | last applied `mode:theme` pair |
-| `$XDG_STATE_HOME/dms-libreoffice-icons` or `~/.local/state/dms-libreoffice-icons` | last applied `mode:style:theme-v4` state |
+| `$XDG_STATE_HOME/dms-libreoffice-icons` or `~/.local/state/dms-libreoffice-icons` | last applied `mode:style:theme-v5:<palette fingerprint>` state |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` or `~/.local/state/dms-libreoffice-icons.pending` | icon/theme change waiting for LibreOffice to exit |
 | `$XDG_STATE_HOME/bluetooth/power` or `~/.local/state/bluetooth/power` | `true` or `false` |
 
@@ -463,8 +470,8 @@ The optional LibreOffice family config lives at
 not create or delete it.
 
 Panel settings live at `$XDG_CONFIG_HOME/dms-companion/panel.conf`. GUI
-shortcuts live at `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf`, created
-only when an editor saves a value. Splash values are read from the active
+shortcuts are DMS keybinds in Niri's `~/.config/niri/dms/binds.kdl`; the GUI
+does not use a private shortcuts file. Splash values are read from the active
 Quickshell config, not from a GUI preference file.
 
 ## Packaging
@@ -476,7 +483,7 @@ $ make dist
 $ cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 $ cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 $ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-24.fc*.$(uname -m).rpm
+$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-34.fc*.$(uname -m).rpm
 ```
 
 Default build stays CLI-only. Add `--with gui` to build the GUI and splash

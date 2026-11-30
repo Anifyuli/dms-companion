@@ -11,6 +11,7 @@ Item {
     property string glyphName: ""
     property bool last: false
     property bool hovered: rowArea.containsMouse
+    signal clicked()
     default property alias content: trailing.data
 
     Layout.fillWidth: true
@@ -41,7 +42,7 @@ Item {
                 anchors.centerIn: parent
                 name: row.glyphName
                 size: row.style ? row.style.iconSize : 20
-                color: row.style ? row.style.primary : "#d0bcff"
+                color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
             }
         }
 
@@ -98,6 +99,6 @@ Item {
         hoverEnabled: true
         z: -1
         propagateComposedEvents: true
-        onPressed: mouse.accepted = false
+        onClicked: row.clicked()
     }
 }

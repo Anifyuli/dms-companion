@@ -9,12 +9,24 @@ Item {
     property var tr
     property var panel: companion.panelPrefs
     property var selectors: ["index", "id", "name"]
+    readonly property var modeValues: ["off", "fullscreen", "always"]
+
+    function modeIndex(prefs) {
+        if (prefs.fullscreen_only) {
+            return 1
+        }
+        return prefs.autohide ? 2 : 0
+    }
+
+    function currentModeIndex() {
+        return modeIndex(page.panel)
+    }
 
     Connections {
         target: companion
         onCommandFinished: {
             if (label.startsWith("dms-companion panel")) {
-                panelSwitch.sync()
+                panelMode.sync()
             }
         }
     }
@@ -23,12 +35,13 @@ Item {
         anchors.fill: parent
         style: page.style
 
-        SectionLabel {
-            Layout.fillWidth: true
+        PageTitle {
             style: page.style
-            text: page.tr.t("panelTitle")
+            tr: page.tr
+            titleKey: "panelTitle"
             hint: page.tr.t("panelDesc")
         }
+
 
         SettingsGroup {
             Layout.fillWidth: true
@@ -36,14 +49,32 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("autohide")
+                title: page.tr.t("panelMode")
                 glyphName: "panel"
-                DuxSwitch {
-                    id: panelSwitch
+                DuxCombo {
+                    id: panelMode
+                    Layout.preferredWidth: 220
                     style: page.style
-                    checked: page.panel.autohide
+                    model: [
+                        page.tr.t("panelModeOff"),
+                        page.tr.t("panelModeFullscreen"),
+                        page.tr.t("panelModeAlways")
+                    ]
+                    currentIndex: page.currentModeIndex()
                     enabled: !companion.busy
-                    onToggled: companion.setPanelAutohide(desired)
+
+                    property bool ready: false
+
+                    function sync() {
+                        currentIndex = modeIndex(companion.panelPrefs)
+                    }
+
+                    onCurrentIndexChanged: {
+                        if (ready && !companion.busy) {
+                            companion.setPanelMode(page.modeValues[currentIndex])
+                        }
+                    }
+                    Component.onCompleted: ready = true
                 }
             }
 
@@ -95,7 +126,7 @@ Item {
 
             DuxButton {
                 style: page.style
-                variant: "outlined"
+                variant: "tonal"
                 text: page.tr.t("validation")
                 enabled: !companion.busy
                 onClicked: companion.run(["panel", "status"])
@@ -103,7 +134,7 @@ Item {
 
             DuxButton {
                 style: page.style
-                variant: "outlined"
+                variant: "tonal"
                 text: page.tr.t("reloadPanel")
                 enabled: !companion.busy
                 onClicked: companion.run(["panel", "reload"])

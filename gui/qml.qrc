@@ -4,6 +4,8 @@
         <file alias="DuxTheme.qml">qml/DuxTheme.qml</file>
         <file alias="DuxIcon.qml">qml/DuxIcon.qml</file>
         <file alias="DuxButton.qml">qml/DuxButton.qml</file>
+        <file alias="DuxWindowButton.qml">qml/DuxWindowButton.qml</file>
+        <file alias="DuxWindowControls.qml">qml/DuxWindowControls.qml</file>
         <file alias="DuxField.qml">qml/DuxField.qml</file>
         <file alias="DuxCombo.qml">qml/DuxCombo.qml</file>
         <file alias="DuxSwitch.qml">qml/DuxSwitch.qml</file>
@@ -11,13 +13,18 @@
         <file alias="SectionLabel.qml">qml/SectionLabel.qml</file>
         <file alias="SettingsGroup.qml">qml/SettingsGroup.qml</file>
         <file alias="SettingRow.qml">qml/SettingRow.qml</file>
+        <file alias="ValueLabel.qml">qml/ValueLabel.qml</file>
+        <file alias="PageTitle.qml">qml/PageTitle.qml</file>
         <file alias="ActionRow.qml">qml/ActionRow.qml</file>
+        <file alias="DuxKeyCapture.qml">qml/DuxKeyCapture.qml</file>
+        <file alias="DuxNumberStepper.qml">qml/DuxNumberStepper.qml</file>
         <file alias="NavSidebar.qml">qml/NavSidebar.qml</file>
         <file alias="OverviewPage.qml">qml/OverviewPage.qml</file>
         <file alias="ActionsPage.qml">qml/ActionsPage.qml</file>
         <file alias="SplashPage.qml">qml/SplashPage.qml</file>
         <file alias="PanelPage.qml">qml/PanelPage.qml</file>
         <file alias="InputsPage.qml">qml/InputsPage.qml</file>
+        <file alias="ShortcutsPage.qml">qml/ShortcutsPage.qml</file>
         <file alias="LibreOfficePage.qml">qml/LibreOfficePage.qml</file>
         <file alias="Main.qml">qml/Main.qml</file>
     </qresource>
@@ -30,7 +37,13 @@
         <file alias="icons/inputs.svg">assets/icons/inputs.svg</file>
         <file alias="icons/binds.svg">assets/icons/binds.svg</file>
         <file alias="icons/libreoffice.svg">assets/icons/libreoffice.svg</file>
+        <file alias="icons/flatpak.svg">assets/icons/flatpak.svg</file>
+        <file alias="icons/kitty.svg">assets/icons/kitty.svg</file>
+        <file alias="icons/kvantum.svg">assets/icons/kvantum.svg</file>
+        <file alias="icons/palette.svg">assets/icons/palette.svg</file>
+        <file alias="icons/bluetooth.svg">assets/icons/bluetooth.svg</file>
         <file alias="icons/status.svg">assets/icons/status.svg</file>
+        <file alias="icons/version.svg">assets/icons/version.svg</file>
         <file alias="icons/refresh.svg">assets/icons/refresh.svg</file>
         <file alias="icons/search.svg">assets/icons/search.svg</file>
         <file alias="icons/language.svg">assets/icons/language.svg</file>
@@ -39,5 +52,8 @@
         <file alias="icons/back.svg">assets/icons/back.svg</file>
         <file alias="icons/down.svg">assets/icons/down.svg</file>
         <file alias="icons/check.svg">assets/icons/check.svg</file>
+        <file alias="icons/maximize.svg">assets/icons/maximize.svg</file>
+        <file alias="icons/restore.svg">assets/icons/restore.svg</file>
+        <file alias="icons/close.svg">assets/icons/close.svg</file>
     </qresource>
 </RCC>
