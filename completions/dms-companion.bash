@@ -8,7 +8,7 @@ _dms_companion() {
 
     if [ "$COMP_CWORD" -eq 1 ]; then
         COMPREPLY=( $(compgen -W \
-            'workspace flatpak-icons libreoffice-icons bluetooth kitty --help' -- "$cur") )
+            'workspace flatpak-icons libreoffice-icons bluetooth kitty kvantum --help' -- "$cur") )
         return 0
     fi
 
@@ -27,6 +27,9 @@ _dms_companion() {
             COMPREPLY=( $(compgen -W 'apply-saved toggle daemon root-fix' -- "$cur") )
             ;;
         kitty)
+            COMPREPLY=( $(compgen -W 'apply daemon' -- "$cur") )
+            ;;
+        kvantum)
             COMPREPLY=( $(compgen -W 'apply daemon' -- "$cur") )
             ;;
     esac

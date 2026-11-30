@@ -7,6 +7,7 @@ complete -c dms-companion -n __fish_use_subcommand -a flatpak-icons -d 'Apply or
 complete -c dms-companion -n __fish_use_subcommand -a libreoffice-icons -d 'Apply, list, or watch LibreOffice icons and theme'
 complete -c dms-companion -n __fish_use_subcommand -a bluetooth -d 'Apply, toggle, watch, or fix Bluetooth power'
 complete -c dms-companion -n __fish_use_subcommand -a kitty -d 'Apply or watch Kitty config reloads'
+complete -c dms-companion -n __fish_use_subcommand -a kvantum -d 'Apply or watch Kvantum theme selection'
 complete -c dms-companion -n __fish_use_subcommand -a '--help' -d 'Show command help'
 
 complete -c dms-companion -n '__fish_seen_subcommand_from workspace' -a next -d 'Focus next workspace'
@@ -26,3 +27,6 @@ complete -c dms-companion -n '__fish_seen_subcommand_from bluetooth' -a root-fix
 
 complete -c dms-companion -n '__fish_seen_subcommand_from kitty' -a apply -d 'Refresh kitty.conf now'
 complete -c dms-companion -n '__fish_seen_subcommand_from kitty' -a daemon -d 'Watch DMS colors and refresh kitty.conf'
+
+complete -c dms-companion -n '__fish_seen_subcommand_from kvantum' -a apply -d 'Select Kvantum theme for current DMS mode'
+complete -c dms-companion -n '__fish_seen_subcommand_from kvantum' -a daemon -d 'Watch DMS colors and switch Kvantum theme'

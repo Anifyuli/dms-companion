@@ -336,6 +336,17 @@ static char *config_path(const char *name)
     return buffer_take(&path);
 }
 
+static char *home_path(const char *name)
+{
+    const char *home = getenv("HOME");
+    Buffer path = {0};
+
+    buffer_puts(&path, home && *home ? home : ".");
+    buffer_puts(&path, "/");
+    buffer_puts(&path, name);
+    return buffer_take(&path);
+}
+
 typedef struct {
     time_t mtime;
     time_t ctime;
@@ -466,15 +477,16 @@ static char *read_state(const char *path)
     return buffer_take(&content);
 }
 
-static void write_state(const char *path, const char *value)
+static bool write_state(const char *path, const char *value)
 {
     char dir[PATH_MAX];
     char *tmp;
     char *slash;
     FILE *file;
+    bool ok = false;
 
     if (strlen(path) >= sizeof(dir)) {
-        return;
+        return false;
     }
     strcpy(dir, path);
     slash = strrchr(dir, '/');
@@ -488,27 +500,148 @@ static void write_state(const char *path, const char *value)
     file = fopen(tmp, "w");
     if (file) {
         fprintf(file, "%s\n", value);
-        fclose(file);
-        rename(tmp, path);
+        ok = fclose(file) == 0 && rename(tmp, path) == 0;
+    }
+    if (!ok) {
+        unlink(tmp);
     }
     free(tmp);
+    return ok;
 }
 
-static DmsMode current_dms_mode(void)
+static bool dms_mode_from_ipc(DmsMode *mode)
 {
     const char *argv[] = {"dms", "ipc", "call", "theme", "getMode", NULL};
     Buffer output = {0};
     char value[128] = "";
-    DmsMode mode = DMS_MODE_DARK;
+    bool found = false;
 
     if (run_command(argv, NULL, &output, NULL) == 0) {
         dms_parse_value(output.data, value, sizeof(value));
+        if (strcmp(value, "light") == 0 || strcmp(value, "dark") == 0) {
+            *mode = strcmp(value, "light") == 0 ? DMS_MODE_LIGHT : DMS_MODE_DARK;
+            found = true;
+        }
     }
     buffer_free(&output);
-    if (strcmp(value, "light") == 0) {
-        mode = DMS_MODE_LIGHT;
-    }
+    return found;
+}
+
+static DmsMode current_dms_mode(void)
+{
+    DmsMode mode = DMS_MODE_DARK;
+
+    dms_mode_from_ipc(&mode);
     return mode;
+}
+
+static bool scheme_mode(const char *path, DmsMode *mode)
+{
+    static const char *section = "[Colors:Window]";
+    static const char *key = "BackgroundNormal=";
+    FILE *file = fopen(path, "r");
+    char line[LINE_MAX_LEN];
+    bool in_window = false;
+    bool found = false;
+    int red;
+    int green;
+    int blue;
+
+    if (!file) {
+        return false;
+    }
+    while (fgets(line, sizeof(line), file)) {
+        if (line[0] == '[') {
+            in_window = strncmp(line, section, strlen(section)) == 0;
+            continue;
+        }
+        if (!in_window || strncmp(line, key, strlen(key)) != 0) {
+            continue;
+        }
+        if (sscanf(line + strlen(key), "%d,%d,%d", &red, &green, &blue) == 3 &&
+            red >= 0 && red <= 255 && green >= 0 && green <= 255 && blue >= 0 &&
+            blue <= 255) {
+            *mode = (red + green + blue) / 3 > 128 ? DMS_MODE_LIGHT : DMS_MODE_DARK;
+            found = true;
+            break;
+        }
+    }
+    fclose(file);
+    return found;
+}
+
+static bool resolve_kvantum_mode(DmsMode *mode)
+{
+    char *scheme;
+    bool found;
+
+    if (dms_mode_from_ipc(mode)) {
+        return true;
+    }
+    scheme = home_path(".local/share/color-schemes/DankMatugen.colors");
+    found = scheme_mode(scheme, mode);
+    free(scheme);
+    if (!found) {
+        fputs("dms-companion: cannot determine DMS mode\n", stderr);
+    }
+    return found;
+}
+
+static int write_kvantum_config(DmsMode mode)
+{
+    const char *theme = mode == DMS_MODE_LIGHT ? "DmsGnomishLight" : "DmsGnomish";
+    char expected[128];
+    char content[160];
+    char *path = config_path("Kvantum/kvantum.kvconfig");
+    char *current = read_state(path);
+    int status = 0;
+
+    snprintf(expected, sizeof(expected), "[General]\ntheme=%s", theme);
+    if (strcmp(current, expected) != 0) {
+        snprintf(content, sizeof(content), "%s\n", expected);
+        if (!write_state(path, content)) {
+            fprintf(stderr, "dms-companion: cannot write %s\n", path);
+            status = 1;
+        } else {
+            printf("Kvantum theme=%s\n", theme);
+        }
+    }
+    free(current);
+    free(path);
+    return status;
+}
+
+static int kvantum_apply(void)
+{
+    DmsMode mode;
+
+    if (!resolve_kvantum_mode(&mode)) {
+        return 1;
+    }
+    return write_kvantum_config(mode);
+}
+
+static void watch_kvantum(void)
+{
+    char *scheme = home_path(".local/share/color-schemes/DankMatugen.colors");
+    FileStamp last = {0};
+    bool have = file_stamp(scheme, &last);
+
+    kvantum_apply();
+    while (!stopped) {
+        FileStamp now;
+        bool exists = file_stamp(scheme, &now);
+
+        if (exists && (!have || !stamp_equal(&last, &now))) {
+            last = now;
+            have = true;
+            kvantum_apply();
+        } else if (!exists) {
+            have = false;
+        }
+        sleep(1);
+    }
+    free(scheme);
 }
 
 static bool dms_icon_theme(DmsMode mode, char *out, size_t len)
@@ -1456,10 +1589,14 @@ static void usage(FILE *stream)
           "  kitty apply               Refresh kitty.conf so DMS colors reload\n"
           "  kitty daemon              Watch DMS colors and refresh kitty.conf\n"
           "\n"
+          "  kvantum apply             Select the Kvantum theme for the DMS mode\n"
+          "  kvantum daemon            Watch DMS colors and switch Kvantum theme\n"
+          "\n"
           "Files:\n"
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"
           "  State:  $XDG_STATE_HOME/bluetooth/power (~/.local/state/bluetooth/power)\n"
           "  Watches: ~/.config/kitty/dank-theme.conf -> kitty.conf\n"
+          "  Watches: ~/.local/share/color-schemes/DankMatugen.colors\n"
           "  Note: restart Kitty once after removing native auto themes\n"
           "\n"
           "See 'man dms-companion' for full documentation.\n",
@@ -1537,6 +1674,15 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[2], "daemon") == 0) {
             watch_kitty();
+            return 0;
+        }
+    }
+    if (strcmp(argv[1], "kvantum") == 0) {
+        if (strcmp(argv[2], "apply") == 0) {
+            return kvantum_apply();
+        }
+        if (strcmp(argv[2], "daemon") == 0) {
+            watch_kvantum();
             return 0;
         }
     }

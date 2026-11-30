@@ -1,6 +1,6 @@
-.TH DMS-COMPANION 1 "2026-11-28" "dms-companion 0.1.0" "User Commands"
+.TH DMS-COMPANION 1 "2026-11-30" "dms-companion 0.1.0" "User Commands"
 .SH NAME
-dms-companion \- DMS companion utilities for Niri and Flatpak
+dms-companion \- DMS companion utilities for Niri, Flatpak and Qt themes
 .SH SYNOPSIS
 .B dms-companion
 .B --help
@@ -24,14 +24,19 @@ dms-companion \- DMS companion utilities for Niri and Flatpak
 .B dms-companion
 .B kitty
 .I apply|daemon
+.br
+.B dms-companion
+.B kvantum
+.I apply|daemon
 .SH DESCRIPTION
 .B dms-companion
 is a small C program that supplies missing glue around a Niri + DMS desktop.
 It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
 into Flatpak applications, switches LibreOffice icon variants from the
 configured family and LibreOffice appearance with the same mode, refreshes
-Kitty config when DMS rewrites its color files, and remembers BlueZ adapter
-power state before the greeter and across logins.
+Kitty config when DMS rewrites its color files, switches Kvantum themes with the
+DMS light/dark mode, and remembers BlueZ adapter power state before the greeter
+and across logins.
 .PP
 The program delegates protocol work to existing tools:
 .BR gdbus (1),
@@ -144,6 +149,32 @@ exists, the daemon warns that these native auto themes are applied after config
 reloads and override DMS colors; remove them from Chezmoi. Restart Kitty once
 after removal, as a running instance keeps the old auto theme in memory.
 .TP
+.B kvantum apply
+Read the current DMS mode and write
+.I $XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig
+(default
+.IR ~/.config/Kvantum/kvantum.kvconfig ).
+Light mode selects
+.B DmsGnomishLight
+and dark mode selects
+.BR DmsGnomish .
+When DMS IPC is unavailable, the mode comes from the
+.B BackgroundNormal
+value in the
+.B [Colors:Window]
+section of
+.IR ~/.local/share/color-schemes/DankMatugen.colors .
+An unchanged theme is not rewritten. Theme directories must already exist; this
+command only selects a theme.
+.TP
+.B kvantum daemon
+Apply the current theme once, then check the generated
+.B DankMatugen.colors
+file once per second. On a rewrite it re-resolves the mode through DMS IPC or
+the color-scheme fallback and updates the config only when the theme changed.
+DMS remains the color authority; the companion only switches between matching
+light and dark SVG themes so buttons keep contrast in both modes.
+.TP
 .B bluetooth apply-saved
 Find the newest regular
 .I /home/*/.local/state/bluetooth/power
@@ -217,6 +248,12 @@ Runs
 with
 .BR Restart=always .
 .TP
+.B dms-companion-kvantum.service
+Runs
+.B dms-companion kvantum daemon
+with
+.BR Restart=always .
+.TP
 .B dms-companion-bluetooth.service
 Runs
 .B dms-companion bluetooth daemon
@@ -239,6 +276,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now dms-companion-icons.service
 systemctl --user enable --now dms-companion-libreoffice-icons.service
 systemctl --user enable --now dms-companion-kitty.service
+systemctl --user enable --now dms-companion-kvantum.service
 systemctl --user enable --now dms-companion-bluetooth.service
 .RE
 .fi
@@ -254,6 +292,12 @@ when absent, empty, or unknown. When
 is unset,
 .I ~/.config/dms-companion/libreoffice-icons.conf
 is used.
+.TP
+.I $XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig
+Selected Kvantum theme, written by
+.BR "kvantum apply" .
+Defaults to
+.IR ~/.config/Kvantum/kvantum.kvconfig .
 .TP
 .I $XDG_STATE_HOME/dms-flatpak-icons
 Last applied
@@ -287,7 +331,8 @@ file directly.
 .TP
 .B XDG_CONFIG_HOME
 Base directory for the optional LibreOffice family config, the active
-LibreOffice user profile, and the Kitty config directory. When unset,
+LibreOffice user profile, the Kitty config directory, and the Kvantum config.
+When unset,
 .I ~/.config
 is used.
 .TP
@@ -332,6 +377,7 @@ Run daemons manually for debugging:
 dms-companion flatpak-icons daemon
 dms-companion libreoffice-icons daemon
 dms-companion kitty daemon
+dms-companion kvantum daemon
 dms-companion bluetooth daemon
 .RE
 .fi
@@ -363,6 +409,9 @@ Icon synchronization user unit.
 .TP
 .I /usr/lib/systemd/user/dms-companion-kitty.service
 Kitty color reload user unit.
+.TP
+.I /usr/lib/systemd/user/dms-companion-kvantum.service
+Kvantum theme switching user unit.
 .TP
 .I /usr/lib/systemd/user/dms-companion-bluetooth.service
 Bluetooth state user unit.

@@ -1,10 +1,10 @@
 # Panduan penggunaan (Bahasa Indonesia)
 
 `dms-companion` adalah satu program C yang dipakai bersama DMS pada sesi Niri.
-Program ini menangani lima hal kecil yang belum dicakup DMS atau Niri:
+Program ini menangani enam hal kecil yang belum dicakup DMS atau Niri:
 workspace wrap-around, sinkronisasi ikon Flatpak, sinkronisasi ikon dan tema
-LibreOffice yang bisa dipilih familinya, reload warna Kitty, dan persisten daya
-Bluetooth.
+LibreOffice yang bisa dipilih familinya, reload warna Kitty, pengalihan tema
+Kvantum, dan persisten daya Bluetooth.
 
 Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
 [README](../../README.md). Dokumen ini fokus pada pemakaian sehari-hari.
@@ -40,6 +40,8 @@ terakhir.
 | Jalankan pengawas ikon dan tema LibreOffice | `dms-companion libreoffice-icons daemon` |
 | Segarkan kitty.conf agar warna DMS dimuat sekarang | `dms-companion kitty apply` |
 | Jalankan pengawas konfigurasi Kitty | `dms-companion kitty daemon` |
+| Pilih tema Kvantum sesuai mode DMS sekarang | `dms-companion kvantum apply` |
+| Jalankan pengawas tema Kvantum | `dms-companion kvantum daemon` |
 | Terapkan state Bluetooth terbaru sebelum greeter | `dms-companion bluetooth apply-saved` |
 | Toggle daya Bluetooth dan simpan hasilnya | `dms-companion bluetooth toggle` |
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
@@ -49,7 +51,8 @@ terakhir.
 
 Paket yang terpasang menyertakan pelengkap untuk Bash, Zsh, dan Fish.
 Pelengkap mencakup subperintah utama serta aksinya, termasuk
-`libreoffice-icons list`, `kitty daemon`, dan `bluetooth root-fix`.
+`libreoffice-icons list`, `kitty daemon`, `kvantum daemon`, dan
+`bluetooth root-fix`.
 
 | Shell | Jalur terpasang |
 | --- | --- |
@@ -103,6 +106,7 @@ $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-kitty.service
+$ systemctl --user enable --now dms-companion-kvantum.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
@@ -112,17 +116,19 @@ Cek status dan log:
 $ systemctl --user status dms-companion-icons.service
 $ systemctl --user status dms-companion-libreoffice-icons.service
 $ systemctl --user status dms-companion-kitty.service
+$ systemctl --user status dms-companion-kvantum.service
 $ systemctl --user status dms-companion-bluetooth.service
 $ journalctl --user -u dms-companion-icons.service -f
 $ journalctl --user -u dms-companion-libreoffice-icons.service -f
 $ journalctl --user -u dms-companion-kitty.service -f
+$ journalctl --user -u dms-companion-kvantum.service -f
 $ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
-`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`, dan
-`dms-companion-kitty.service` selalu restart.
+`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`,
+`dms-companion-kitty.service`, dan `dms-companion-kvantum.service` selalu restart.
 `dms-companion-bluetooth.service` hanya restart saat gagal.
-Keempatnya memakai `WantedBy=default.target`.
+Kelimanya memakai `WantedBy=default.target`.
 
 ## Cara kerja sinkron ikon
 
@@ -224,6 +230,25 @@ menimpa warna DMS. Hapus keduanya dari Chezmoi supaya DMS jadi satu-satunya
 penguasa warna. Restart Kitty sekali setelah penghapusan: instance yang masih
 berjalan menyimpan auto theme lama di memori.
 
+## Cara kerja pengalihan tema Kvantum
+
+`kvantum apply` membaca `dms ipc call theme getMode`. Mode light memilih
+`DmsGnomishLight`; mode dark memilih `DmsGnomish`. Perintah menulis
+`$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig`, atau
+`~/.config/Kvantum/kvantum.kvconfig` jika `XDG_CONFIG_HOME` tidak disetel. Jika
+IPC DMS tidak tersedia, mode diambil dari nilai `[Colors:Window] BackgroundNormal`
+di `~/.local/share/color-schemes/DankMatugen.colors`: rata-rata terang berarti
+light, jika tidak dark. Tema yang sudah sesuai tidak ditulis ulang.
+
+`kvantum daemon` menerapkan pilihan sekali saat start, lalu memeriksa file warna
+yang dihasilkan DMS setiap detik. Setiap penulisan ulang memicu pencarian mode
+baru dan memperbarui config hanya jika tema berubah. DMS tetap menguasai palet;
+companion hanya mengganti tema SVG light/dark agar tombol tetap kontras.
+
+Kedua direktori tema harus sudah ada. Perintah ini tidak memasang aset tema.
+Aplikasi Qt membaca pilihan baru saat diluncurkan; tutup dan buka Kvantum Manager
+jika sudah berjalan.
+
 ## Cara kerja persisten Bluetooth
 
 Sebelum greeter, unit root memanggil `apply-saved`. Perintah ini memilih file
@@ -259,6 +284,7 @@ resume. Jalankan hanya jika adapter kembali terblokir setelah reboot.
 | File | Fungsi |
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Family ikon LibreOffice opsional |
+| `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Tema Kvantum yang dipilih |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Pasangan `mode:theme` terakhir |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` | State `mode:style:theme-v4` terakhir |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Perubahan ikon/tema yang menunggu LibreOffice keluar |
@@ -285,6 +311,7 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | LibreOffice memakai family salah | Cek `family=` di `~/.config/dms-companion/libreoffice-icons.conf`; jalankan `libreoffice-icons list` untuk melihat gaya yang terpasang |
 | Ikon atau tema LibreOffice berubah setelah aplikasi ditutup | Memang demikian: perubahan profil ditunda saat `soffice.bin` masih berjalan |
 | Kitty tetap gelap setelah DMS beralih ke terang | `dms-companion-kitty.service` aktif; auto theme native sudah dihapus dari Chezmoi; Kitty sudah direstart sekali setelah penghapusan; `kitten @ get-colors` di dalam Kitty menampilkan background DMS |
+| Tombol Kvantum kehilangan kontras atau tetap di satu tema | `dms-companion-kvantum.service` aktif; `DmsGnomish` dan `DmsGnomishLight` terpasang; cek `~/.config/Kvantum/kvantum.kvconfig`; tutup dan buka ulang aplikasi Qt |
 | Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |
 | Daya Bluetooth reset setelah login | Daemon Bluetooth user aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
 | Prompt `pkexec` dibatalkan | Toggle keluar status 1; state tidak ditulis |

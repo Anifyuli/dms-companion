@@ -15,6 +15,7 @@ _dms_companion() {
                 'libreoffice-icons:Apply, list, or watch LibreOffice icons and theme'
                 'bluetooth:Apply, toggle, watch, or fix Bluetooth power'
                 'kitty:Apply or watch Kitty config reloads'
+                'kvantum:Apply or watch Kvantum theme selection'
                 '--help:Show command help'
             )
             _describe 'command' commands
@@ -44,6 +45,11 @@ _dms_companion() {
                     _values 'action' \
                         'apply[Refresh kitty.conf now]' \
                         'daemon[Watch DMS colors and refresh kitty.conf]'
+                    ;;
+                kvantum)
+                    _values 'action' \
+                        'apply[Select Kvantum theme for current DMS mode]' \
+                        'daemon[Watch DMS colors and switch Kvantum theme]'
                     ;;
             esac
             ;;

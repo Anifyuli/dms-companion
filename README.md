@@ -3,10 +3,10 @@
 `dms-companion` is a small C program that fills the gaps around a Niri + DMS
 desktop: wrap-around workspace cycling, Flatpak icon-theme synchronization on
 light/dark switches, configurable LibreOffice icon and theme sync, Kitty color
-reloads when DMS rewrites its theme files, and Bluetooth adapter power-state
-persistence.
+reloads when DMS rewrites its theme files, Kvantum theme switching on light/dark
+changes, and Bluetooth adapter power-state persistence.
 
-It ships as one executable, four optional systemd user daemons, and one systemd
+It ships as one executable, five optional systemd user daemons, and one systemd
 system oneshot. Existing state files are reused, so switching from the old
 scripts does not reset your theme or Bluetooth state.
 
@@ -17,7 +17,7 @@ scripts does not reset your theme or Bluetooth state.
 
 ## Why it exists
 
-DMS already drives most desktop settings, but five behaviors needed glue:
+DMS already drives most desktop settings, but six behaviors needed glue:
 
 - Niri has no native wrap-around for `focus-workspace-down/up`.
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
@@ -27,6 +27,8 @@ DMS already drives most desktop settings, but five behaviors needed glue:
   detection can also stay light when DMS is dark.
 - Kitty watches only `kitty.conf`, not the DMS-generated files included from
   it, so new DMS colors stay invisible until something else reloads the config.
+- Kvantum keeps its selected SVG theme across palette changes, so a single dark
+  or light theme cannot keep button contrast in both DMS modes.
 - BlueZ auto-enables the adapter at boot, but the user's last on/off choice is
   lost unless it is saved and replayed before the greeter starts.
 
@@ -41,6 +43,8 @@ DMS already drives most desktop settings, but five behaviors needed glue:
 | Mirror DMS light/dark mode into LibreOffice icons and theme | `dms-companion libreoffice-icons daemon` | `dms-companion-libreoffice-icons.service` |
 | Reload Kitty config so DMS colors reach the terminal | `dms-companion kitty apply` | no |
 | Reload Kitty config when DMS rewrites its colors | `dms-companion kitty daemon` | `dms-companion-kitty.service` |
+| Select the Kvantum theme matching the current DMS mode | `dms-companion kvantum apply` | no |
+| Switch Kvantum themes when DMS changes light/dark mode | `dms-companion kvantum daemon` | `dms-companion-kvantum.service` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` | `dms-companion-bluetooth-early.service` |
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
@@ -64,6 +68,8 @@ Optional integrations:
 - `libreoffice` — native LibreOffice icon and theme sync
 - `libreoffice-icon-theme-papirus` — default icon family; install the matching
   package for another selected family
+- `kvantum` — Qt theme engine; `DmsGnomish` and `DmsGnomishLight` must be
+  installed for `kvantum apply|daemon` to change the visible theme
 
 ## Quick start
 
@@ -115,7 +121,7 @@ the source tree.
 
 1. Replace legacy script paths in `~/.config/niri/dms/binds.kdl` with
    `dms-companion workspace next|prev`.
-2. Enable `dms-companion-icons.service` and
+2. Enable `dms-companion-icons.service`, `dms-companion-kvantum.service`, and
    `dms-companion-bluetooth.service` as described in
    [systemd units](#systemd-units).
 3. Reboot once so the pre-greeter Bluetooth unit applies the saved power state.
@@ -134,6 +140,7 @@ dms-companion workspace next|prev
 dms-companion flatpak-icons apply|daemon
 dms-companion libreoffice-icons apply|list|daemon
 dms-companion kitty apply|daemon
+dms-companion kvantum apply|daemon
 dms-companion bluetooth apply-saved|toggle|daemon|root-fix
 ```
 
@@ -264,6 +271,27 @@ warns that they override DMS colors; remove those native auto themes from
 Chezmoi. Restart Kitty once after removal: a running instance keeps the old
 auto theme in memory.
 
+### `kvantum apply`
+
+Reads the current DMS mode and writes `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig`
+(default `~/.config/Kvantum/kvantum.kvconfig`). Light selects
+`DmsGnomishLight`; dark selects `DmsGnomish`. When DMS IPC is unavailable, the
+mode is inferred from the `[Colors:Window] BackgroundNormal` value in
+`~/.local/share/color-schemes/DankMatugen.colors`. An unchanged selection is not
+rewritten.
+
+Both theme directories must exist under `~/.config/Kvantum/`; this command only
+selects a theme and does not install theme assets. Qt apps pick up the new
+selection on launch. Kvantum Manager may need to be reopened.
+
+### `kvantum daemon`
+
+Applies the current selection once, then checks the generated
+`DankMatugen.colors` file once per second. When DMS rewrites it, the daemon
+re-resolves the mode through DMS IPC (or the color scheme fallback) and updates
+`kvantum.kvconfig` only when the selected theme changes. This keeps the palette
+driven by DMS while switching between the matching light and dark SVG themes.
+
 ### `bluetooth apply-saved`
 
 Finds the newest `/home/*/.local/state/bluetooth/power`, waits until BlueZ can
@@ -310,11 +338,13 @@ $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-kitty.service
+$ systemctl --user enable --now dms-companion-kvantum.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
-`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`, and
-`dms-companion-kitty.service` restart always;
+`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`,
+`dms-companion-kitty.service`, and `dms-companion-kvantum.service` restart
+always;
 `dms-companion-bluetooth.service` restarts on failure. Package
 scriptlets enable user-unit installation/removal on RPM systems. Arch users
 enable user units manually after install.
@@ -328,6 +358,7 @@ Replace the absolute paths in Niri binds and drop-in units:
 | `niri-cycle-workspace.sh` | `dms-companion workspace next\|prev` |
 | `papirus-flatpak.sh` | `dms-companion flatpak-icons apply` |
 | `dms-flatpak-icons.sh` | `dms-companion flatpak-icons daemon` |
+| `sync-kvantum-mode.sh` + `dms-kvantum-mode.path` | `dms-companion kvantum daemon` |
 | `bluetooth-state.sh` | `dms-companion bluetooth daemon` |
 | `bluetooth-toggle.sh` | `dms-companion bluetooth toggle` |
 | `bluetooth-root-fix.sh` | `dms-companion bluetooth root-fix` |
@@ -335,7 +366,7 @@ Replace the absolute paths in Niri binds and drop-in units:
 Then disable the old services:
 
 ```sh
-$ systemctl --user disable --now dms-flatpak-icons.service bluetooth-state.service
+$ systemctl --user disable --now dms-flatpak-icons.service bluetooth-state.service dms-kvantum-mode.path
 ```
 
 Installation does not edit your Niri or DMS config and does not delete the old

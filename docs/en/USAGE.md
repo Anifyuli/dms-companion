@@ -1,9 +1,10 @@
 # Usage guide (English)
 
 `dms-companion` is a single C executable used alongside DMS on a Niri session.
-It handles five small jobs that DMS or Niri do not cover by themselves:
+It handles six small jobs that DMS or Niri do not cover by themselves:
 workspace wrap-around, Flatpak icon-theme mirroring, configurable LibreOffice
-icon and theme sync, Kitty color reloads, and Bluetooth power-state persistence.
+icon and theme sync, Kitty color reloads, Kvantum theme switching, and Bluetooth
+power-state persistence.
 
 For the project overview, packaging commands, and safety notes, see the
 [README](../../README.md). This guide focuses on day-to-day operation.
@@ -38,6 +39,8 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Run the LibreOffice icon and theme watcher | `dms-companion libreoffice-icons daemon` |
 | Refresh kitty.conf so DMS colors reload now | `dms-companion kitty apply` |
 | Run the Kitty config watcher | `dms-companion kitty daemon` |
+| Select the Kvantum theme matching DMS mode now | `dms-companion kvantum apply` |
+| Run the Kvantum theme watcher | `dms-companion kvantum daemon` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` |
 | Toggle Bluetooth power and save it | `dms-companion bluetooth toggle` |
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
@@ -47,7 +50,7 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 
 Installed packages include completion for Bash, Zsh, and Fish. It covers the
 top-level subcommands and their actions, including `libreoffice-icons list`,
-`kitty daemon`, and `bluetooth root-fix`.
+`kitty daemon`, `kvantum daemon`, and `bluetooth root-fix`.
 
 | Shell | Installed path |
 | --- | --- |
@@ -100,6 +103,7 @@ $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-kitty.service
+$ systemctl --user enable --now dms-companion-kvantum.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
@@ -109,16 +113,18 @@ Check status and logs:
 $ systemctl --user status dms-companion-icons.service
 $ systemctl --user status dms-companion-libreoffice-icons.service
 $ systemctl --user status dms-companion-kitty.service
+$ systemctl --user status dms-companion-kvantum.service
 $ systemctl --user status dms-companion-bluetooth.service
 $ journalctl --user -u dms-companion-icons.service -f
 $ journalctl --user -u dms-companion-libreoffice-icons.service -f
 $ journalctl --user -u dms-companion-kitty.service -f
+$ journalctl --user -u dms-companion-kvantum.service -f
 $ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
-`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`, and
-`dms-companion-kitty.service` restart always.
-`dms-companion-bluetooth.service` restarts only on failure. All four are
+`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`,
+`dms-companion-kitty.service`, and `dms-companion-kvantum.service` restart
+always. `dms-companion-bluetooth.service` restarts only on failure. All five are
 `WantedBy=default.target`.
 
 ## How icon synchronization works
@@ -218,6 +224,26 @@ auto themes are applied after config reloads and override DMS colors. Remove
 them from Chezmoi so DMS stays the only color authority. Restart Kitty once
 after removal: a running instance keeps the old auto theme in memory.
 
+## How Kvantum theme switching works
+
+`kvantum apply` reads `dms ipc call theme getMode`. Light mode selects
+`DmsGnomishLight`; dark mode selects `DmsGnomish`. It writes
+`$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig`, or
+`~/.config/Kvantum/kvantum.kvconfig` when `XDG_CONFIG_HOME` is unset. If DMS IPC
+is unavailable, the mode comes from the `[Colors:Window] BackgroundNormal` value
+in `~/.local/share/color-schemes/DankMatugen.colors`: a bright average means
+light, otherwise dark. An unchanged theme is not rewritten.
+
+`kvantum daemon` applies the selection once, then checks that generated color
+scheme once per second. Every rewrite triggers a fresh mode lookup and updates
+the config only if the theme changed. DMS still owns the palette; the companion
+only switches between the matching light and dark SVG themes so buttons keep
+contrast in both modes.
+
+The two theme directories must already exist. This command does not install
+theme assets. Qt applications read the new selection on launch; reopen Kvantum
+Manager if it was already running.
+
 ## How Bluetooth persistence works
 
 Before the greeter, the root unit calls `apply-saved`. It picks the newest
@@ -252,6 +278,7 @@ Only run it if the adapter is blocked again after reboot.
 | File | Purpose |
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Optional LibreOffice icon family |
+| `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Selected Kvantum theme |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Last applied `mode:theme` |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` | Last applied `mode:style:theme-v4` |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Icon/theme change waiting for LibreOffice exit |
@@ -278,6 +305,7 @@ No config files are rewritten by installation or removal.
 | LibreOffice uses the wrong family | Check `family=` in `~/.config/dms-companion/libreoffice-icons.conf`; run `libreoffice-icons list` to see installed styles |
 | LibreOffice icons or theme change after closing the app | Expected: profile edits are deferred while `soffice.bin` is running |
 | Kitty stays dark after DMS switches to light | `dms-companion-kitty.service` enabled; native auto themes removed from Chezmoi; Kitty restarted once after removal; `kitten @ get-colors` inside Kitty shows the DMS background |
+| Kvantum buttons lose contrast or stay on one theme | `dms-companion-kvantum.service` enabled; both `DmsGnomish` and `DmsGnomishLight` installed; check `~/.config/Kvantum/kvantum.kvconfig`; reopen running Qt apps |
 | Bluetooth state is wrong at the greeter | Early system unit enabled; newest `/home/*/.local/state/bluetooth/power` contains `true` or `false`; check `journalctl -u dms-companion-bluetooth-early.service` |
 | Bluetooth state resets after login | Bluetooth user daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
 | `pkexec` prompt cancelled | Toggle exits with status 1; no state is written |
