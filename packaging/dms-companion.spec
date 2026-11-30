@@ -146,7 +146,11 @@ fi
 %endif
 
 %changelog
-* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-24
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-26
+- Match Dux Settings metrics, dark surfaces, grouped rows, and icon system
+- Replace launcher mark with MIT-licensed Dux Shell artwork
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-25
 - Add headless panel autohide config and DMS bar IPC actions
 - Add optional Qt/QML Material GUI control plane
 - Add host-configurable Quickshell splash subpackage
