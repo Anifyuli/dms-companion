@@ -10,25 +10,23 @@ Button {
     property bool accent: false
     property bool quiet: false
 
-    implicitHeight: 34
+    implicitHeight: control.style ? control.style.buttonHeight : 40
     padding: 0
 
     background: Rectangle {
-        readonly property bool interactive: control.enabled && !control.quiet
-        radius: control.style ? control.style.radiusM : 12
+        readonly property real buttonRadius: control.implicitHeight / 2
+        radius: buttonRadius
         color: !control.enabled
-               ? (control.style ? control.style.alpha(control.style.onSurface, 0.04) : "#e0e0e0")
-               : control.accent ? (control.style ? control.style.primary : "#6750a4")
+               ? (control.style ? control.style.alpha(control.style.onSurface, 0.04) : "#2b292f")
+               : control.accent ? (control.style ? control.style.primary : "#d0bcff")
                                 : control.quiet ? "transparent"
-                                                : (control.style ? control.style.controlColor : "#eeeeee")
-        border.width: interactive && !control.accent ? 1 : 0
-        border.color: control.style ? control.style.borderColor : "transparent"
+                                                : (control.style ? control.style.controlColor : "#2b292f")
 
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
             color: control.style ? control.style.alpha(control.style.onSurface,
-                                                       control.down ? 0.14 : control.hovered ? 0.08 : 0)
+                                                       control.down ? 0.12 : control.hovered ? 0.08 : 0)
                                  : "transparent"
             visible: control.enabled
         }
@@ -36,26 +34,28 @@ Button {
 
     contentItem: RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        spacing: 6
+        anchors.leftMargin: control.text.length > 0 ? 16 : 8
+        anchors.rightMargin: control.text.length > 0 ? 16 : 8
+        spacing: control.glyphName.length > 0 && control.text.length > 0 ? 8 : 0
 
         DuxIcon {
             visible: control.glyphName.length > 0
             name: control.glyphName
-            size: 16
+            size: 20
             color: control.accent
-                   ? (control.style ? control.style.primaryText : "#ffffff")
-                   : (control.style ? control.style.onSurface : "#333333")
+                   ? (control.style ? control.style.primaryText : "#1b1b1b")
+                   : (control.style ? control.style.onSurface : "#e6e0e9")
         }
 
         Label {
             visible: control.text.length > 0
             text: control.text
-            font.pixelSize: 13
+            font.family: control.style ? control.style.fontFamily : "Noto Sans"
+            font.pixelSize: 14
+            font.weight: Font.Medium
             color: control.accent
-                   ? (control.style ? control.style.primaryText : "#ffffff")
-                   : (control.style ? control.style.onSurface : "#333333")
+                   ? (control.style ? control.style.primaryText : "#1b1b1b")
+                   : (control.style ? control.style.onSurface : "#e6e0e9")
             elide: Text.ElideRight
         }
     }

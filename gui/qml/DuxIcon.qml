@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtGraphicalEffects 1.15
 
 Item {
     id: icon
@@ -10,35 +11,42 @@ Item {
     implicitWidth: size
     implicitHeight: size
 
-    Text {
-        anchors.centerIn: parent
-        text: icon.glyph(icon.name)
-        font.family: "Noto Sans Symbols 2"
-        font.pixelSize: icon.size
-        color: icon.color
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+    Image {
+        id: glyph
+        anchors.fill: parent
+        source: icon.path(icon.name)
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        visible: false
     }
 
-    function glyph(name) {
+    ColorOverlay {
+        anchors.fill: glyph
+        source: glyph
+        color: icon.color
+    }
+
+    function path(name) {
         switch (name) {
-        case "overview": return "▦"
-        case "actions": return "⚡"
-        case "splash": return "✦"
-        case "panel": return "▭"
-        case "inputs": return "⌨"
-        case "binds": return "↷"
-        case "libreoffice": return "▤"
-        case "status": return "◉"
-        case "refresh": return "↻"
-        case "search": return "⌕"
-        case "language": return "文"
-        case "clear": return "×"
-        case "chevron": return "›"
-        case "back": return "‹"
-        case "down": return "⌄"
-        case "check": return "✓"
-        default: return "•"
+        case "overview":
+        case "actions":
+        case "splash":
+        case "panel":
+        case "inputs":
+        case "binds":
+        case "libreoffice":
+        case "status":
+        case "refresh":
+        case "search":
+        case "language":
+        case "clear":
+        case "chevron":
+        case "back":
+        case "down":
+        case "check":
+            return "qrc:/assets/icons/" + name + ".svg"
+        default:
+            return "qrc:/assets/icons/status.svg"
         }
     }
 }

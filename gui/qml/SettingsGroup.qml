@@ -13,14 +13,13 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: group.style ? group.style.radiusL : 16
-        color: group.style ? group.style.rowColor : "#ffffff"
-        border.width: 1
-        border.color: group.style ? group.style.borderColor : "transparent"
+        color: group.style ? group.style.rowColor : "#211f24"
     }
 
     ColumnLayout {
         id: column
         anchors.fill: parent
         spacing: 0
+        clip: true
     }
 }

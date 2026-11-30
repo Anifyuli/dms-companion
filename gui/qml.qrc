@@ -23,5 +23,21 @@
     </qresource>
     <qresource prefix="/assets">
         <file alias="dms-companion-gui.png">assets/dms-companion-gui-256.png</file>
+        <file alias="icons/overview.svg">assets/icons/overview.svg</file>
+        <file alias="icons/actions.svg">assets/icons/actions.svg</file>
+        <file alias="icons/splash.svg">assets/icons/splash.svg</file>
+        <file alias="icons/panel.svg">assets/icons/panel.svg</file>
+        <file alias="icons/inputs.svg">assets/icons/inputs.svg</file>
+        <file alias="icons/binds.svg">assets/icons/binds.svg</file>
+        <file alias="icons/libreoffice.svg">assets/icons/libreoffice.svg</file>
+        <file alias="icons/status.svg">assets/icons/status.svg</file>
+        <file alias="icons/refresh.svg">assets/icons/refresh.svg</file>
+        <file alias="icons/search.svg">assets/icons/search.svg</file>
+        <file alias="icons/language.svg">assets/icons/language.svg</file>
+        <file alias="icons/clear.svg">assets/icons/clear.svg</file>
+        <file alias="icons/chevron.svg">assets/icons/chevron.svg</file>
+        <file alias="icons/back.svg">assets/icons/back.svg</file>
+        <file alias="icons/down.svg">assets/icons/down.svg</file>
+        <file alias="icons/check.svg">assets/icons/check.svg</file>
     </qresource>
 </RCC>

@@ -6,27 +6,29 @@ ComboBox {
 
     property var style
 
-    implicitHeight: 40
+    implicitHeight: combo.style ? combo.style.searchHeight : 48
+    font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
     font.pixelSize: 14
 
     background: Rectangle {
         radius: combo.style ? combo.style.radiusM : 12
-        color: combo.style ? combo.style.controlColor : "#eeeeee"
-        border.width: 1
-        border.color: combo.style ? combo.style.borderColor : "transparent"
+        color: combo.style ? combo.style.controlColor : "#2b292f"
+        border.width: combo.activeFocus && combo.style ? 2 : 0
+        border.color: combo.style ? combo.style.focusColor : "transparent"
     }
 
     contentItem: TextField {
         anchors.fill: parent
-        anchors.rightMargin: 28
-        leftPadding: 12
+        anchors.rightMargin: 32
+        leftPadding: 16
         rightPadding: 0
         topPadding: 8
         bottomPadding: 8
         readOnly: !combo.editable
         text: combo.editText
+        font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
         font.pixelSize: 14
-        color: combo.style ? combo.style.onSurface : "#333333"
+        color: combo.style ? combo.style.onSurface : "#e6e0e9"
         background: null
         onEditingFinished: {
             if (combo.editable) {
@@ -39,11 +41,11 @@ ComboBox {
     DuxIcon {
         z: 2
         anchors.right: parent.right
-        anchors.rightMargin: 11
+        anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
         name: "down"
-        size: 14
-        color: combo.style ? combo.style.alpha(combo.style.onSurfaceVariant, 0.85) : "#888888"
+        size: 20
+        color: combo.style ? combo.style.alpha(combo.style.onSurfaceVariant, 0.9) : "#cac4cf"
     }
 
     popup: Popup {
@@ -66,14 +68,15 @@ ComboBox {
                 background: Rectangle {
                     radius: combo.style ? combo.style.radiusXS : 4
                     color: parent.highlighted && combo.style
-                           ? combo.style.alpha(combo.style.primary, combo.style.isLight ? 0.14 : 0.22)
+                           ? combo.style.selectedContainer
                            : "transparent"
                 }
 
                 contentItem: Text {
                     text: modelData
-                    font.pixelSize: 13
-                    color: combo.style ? combo.style.onSurface : "#333333"
+                    font.family: combo.style ? combo.style.fontFamily : "Noto Sans"
+                    font.pixelSize: 14
+                    color: combo.style ? combo.style.onSurface : "#e6e0e9"
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -89,9 +92,9 @@ ComboBox {
 
         background: Rectangle {
             radius: combo.style ? combo.style.radiusM : 12
-            color: combo.style ? combo.style.paneColor : "#ffffff"
+            color: combo.style ? combo.style.paneColor : "#1b191e"
             border.width: 1
-            border.color: combo.style ? combo.style.borderColor : "transparent"
+            border.color: combo.style ? combo.style.dividerColor : "transparent"
         }
     }
 }

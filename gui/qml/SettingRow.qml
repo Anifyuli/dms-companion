@@ -10,42 +10,52 @@ Item {
     property string subtitle: ""
     property string glyphName: ""
     property bool last: false
+    property bool hovered: rowArea.containsMouse
     default property alias content: trailing.data
 
     Layout.fillWidth: true
     implicitHeight: row.subtitle.length > 0 ? 72 : 56
 
+    Rectangle {
+        anchors.fill: parent
+        radius: row.style ? row.style.radiusXS : 4
+        color: row.style ? row.style.alpha(row.style.onSurface,
+                                          row.hovered ? 0.06 : 0)
+                         : "transparent"
+    }
+
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: row.style ? row.style.rowPaddingH : 20
-        anchors.rightMargin: row.style ? row.style.rowPaddingH : 20
-        spacing: row.style ? row.style.spacingL : 16
+        anchors.leftMargin: row.style ? row.style.rowPaddingH : 18
+        anchors.rightMargin: row.style ? row.style.rowPaddingH : 18
+        spacing: row.style ? row.style.spacingXL : 16
 
         Rectangle {
             visible: row.glyphName.length > 0
-            Layout.preferredWidth: 36
-            Layout.preferredHeight: 36
-            radius: 18
-            color: row.style ? row.style.iconCircle : "#e8def8"
+            Layout.preferredWidth: row.style ? row.style.iconCircleSize : 36
+            Layout.preferredHeight: row.style ? row.style.iconCircleSize : 36
+            radius: width / 2
+            color: row.style ? row.style.groupCircle("") : "#36343a"
 
             DuxIcon {
                 anchors.centerIn: parent
                 name: row.glyphName
-                size: 19
-                color: row.style ? row.style.primary : "#6750a4"
+                size: row.style ? row.style.iconSize : 20
+                color: row.style ? row.style.primary : "#d0bcff"
             }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 2
+            spacing: row.style ? row.style.spacingXS : 2
 
             Label {
                 Layout.fillWidth: true
                 text: row.title
+                font.family: row.style ? row.style.fontFamily : "Noto Sans"
                 font.pixelSize: 14
                 font.weight: Font.Medium
-                color: row.style ? row.style.onSurface : "#333333"
+                color: row.style ? row.style.onSurface : "#e6e0e9"
                 elide: Text.ElideRight
             }
 
@@ -53,8 +63,9 @@ Item {
                 visible: row.subtitle.length > 0
                 Layout.fillWidth: true
                 text: row.subtitle
+                font.family: row.style ? row.style.fontFamily : "Noto Sans"
                 font.pixelSize: 12
-                color: row.style ? row.style.onSurfaceVariant : "#777777"
+                color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
                 elide: Text.ElideRight
             }
         }
@@ -62,7 +73,7 @@ Item {
         RowLayout {
             id: trailing
             Layout.fillWidth: true
-            spacing: row.style ? row.style.spacingM : 12
+            spacing: row.style ? row.style.spacingM : 8
 
             Item {
                 Layout.fillWidth: true
@@ -74,10 +85,19 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: row.style ? row.style.rowPaddingH : 20
-        anchors.rightMargin: row.style ? row.style.rowPaddingH : 20
+        anchors.leftMargin: row.style ? row.style.rowPaddingH : 18
+        anchors.rightMargin: row.style ? row.style.rowPaddingH : 18
         height: 1
         visible: !row.last
-        color: row.style ? row.style.dividerColor : "#dddddd"
+        color: row.style ? row.style.dividerColor : "#49454f"
+    }
+
+    MouseArea {
+        id: rowArea
+        anchors.fill: parent
+        hoverEnabled: true
+        z: -1
+        propagateComposedEvents: true
+        onPressed: mouse.accepted = false
     }
 }

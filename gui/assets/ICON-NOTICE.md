@@ -1,17 +1,16 @@
 # GUI icon notice
 
-`dms-companion-gui.svg` and its PNG renders are an unofficial adaptation of
-the Dux Shell logo:
+`dms-companion-gui.svg` and its PNG renders reuse the Dux Shell application
+mark under its MIT license. The launcher icon is unofficial and belongs to this
+companion app, not to Dux Labs.
 
-- Source: <https://github.com/duxlabs-dev/dux-shell/blob/master/assets/duxlogo.svg>
+- Source: <https://github.com/duxlabs-dev/dux-shell/blob/master/assets/dev.duxlabs.shell.svg>
 - Upstream license: MIT
 - Upstream copyright: Copyright (c) 2025 Avenge Media LLC
 
-Changes made in this project: the artwork is a simplified geometric
-reinterpretation drawn from scratch. The circular ring and the detailed rays were
-dropped, the standing silhouette was reduced to a few bold shapes, the whole mark
-was recolored to a single muted teal, and a person badge was added at the bottom
-right with a transparent gap around it.
+Changes made in this project: none to the artwork; the upstream SVG is shipped
+under this project's icon name and rendered to PNG at the sizes used by the
+desktop entry.
 
 Dux Labs is not affiliated with this project. No endorsement is implied.
 
