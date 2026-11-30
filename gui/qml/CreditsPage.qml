@@ -21,10 +21,11 @@ Item {
 
         Label {
             Layout.fillWidth: true
-            text: page.tr.t("creditsMade")
+            text: page.tr.t("creditsAbout")
             font.family: page.style ? page.style.fontFamily : ""
-            font.pixelSize: 12
+            font.pixelSize: 13
             color: page.style ? page.style.onSurfaceVariant : "#cac4cf"
+            wrapMode: Text.Wrap
         }
 
         SettingsGroup {

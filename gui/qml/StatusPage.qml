@@ -9,48 +9,21 @@ Item {
     property var tr
 
     readonly property var status: companion.status
-    readonly property var modules: [
-        { key: "icons", nameKey: "modIcons" },
-        { key: "libreoffice-icons", nameKey: "modLoIcons" },
-        { key: "kitty", nameKey: "modKitty" },
-        { key: "kvantum", nameKey: "modKvantum" },
-        { key: "bluetooth", nameKey: "modBtService" }
-    ]
-
-    readonly property var units: [
-        { key: "dms" },
-        { key: "dms-splash" },
-        { key: "niri" },
-        { key: "bluetooth" },
-        { key: "dms-battery-threshold" },
-        { key: "dms-companion-bluetooth-early" }
-    ]
-
-    function unitValue(key, suffix) {
-        return String(page.status["unit." + key + "." + suffix] || "")
-    }
-
-    function unitRunning(key) {
-        return page.unitValue(key, "active") === "active"
-    }
-
-    function moduleUnit(key) {
-        return "dms-companion-" + key + ".service"
-    }
 
     function stateValue(key, suffix) {
         return String(page.status[key + "." + suffix] || "")
+    }
+
+    function unitValue(key, suffix) {
+        return String(page.status["unit." + key + "." + suffix] || "")
     }
 
     function isRunning(key) {
         return page.stateValue(key, "active") === "active"
     }
 
-    function stateColor(active) {
-        return active
-               ? (page.style ? page.style.primary : "#8ab4f8")
-               : (page.style ? page.style.alpha(page.style.onSurfaceVariant, 0.5)
-                             : "#666666")
+    function unitRunning(key) {
+        return page.unitValue(key, "active") === "active"
     }
 
     function stateText(key) {
@@ -60,6 +33,10 @@ Item {
     function enabledText(key) {
         return page.stateValue(key, "enabled") === "enabled"
                ? page.tr.t("enabled") : page.tr.t("disabled")
+    }
+
+    function moduleUnit(key) {
+        return "dms-companion-" + key + ".service"
     }
 
     SettingsPane {
@@ -82,62 +59,55 @@ Item {
         SettingsGroup {
             style: page.style
 
-            Repeater {
-                model: page.modules
+            StatusStateRow {
+                style: page.style
+                title: page.tr.t("modIcons")
+                subtitle: page.moduleUnit("icons")
+                glyphName: "status"
+                running: page.isRunning("icons")
+                stateLabel: page.stateText("icons")
+                enabledLabel: page.enabledText("icons")
+            }
 
-                delegate: SettingRow {
-                    style: page.style
-                    title: page.tr.t(modelData.nameKey)
-                    subtitle: page.moduleUnit(modelData.key)
-                    glyphName: "status"
-                    last: index === page.modules.length - 1
+            StatusStateRow {
+                style: page.style
+                title: page.tr.t("modLoIcons")
+                subtitle: page.moduleUnit("libreoffice-icons")
+                glyphName: "status"
+                running: page.isRunning("libreoffice-icons")
+                stateLabel: page.stateText("libreoffice-icons")
+                enabledLabel: page.enabledText("libreoffice-icons")
+            }
 
-                    RowLayout {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 8
+            StatusStateRow {
+                style: page.style
+                title: page.tr.t("modKitty")
+                subtitle: page.moduleUnit("kitty")
+                glyphName: "status"
+                running: page.isRunning("kitty")
+                stateLabel: page.stateText("kitty")
+                enabledLabel: page.enabledText("kitty")
+            }
 
-                        Rectangle {
-                            radius: 14
-                            implicitWidth: svcPill.implicitWidth + 20
-                            implicitHeight: 28
-                            color: page.style
-                                   ? page.style.alpha(page.style.primary,
-                                                        page.isRunning(modelData.key) ? 0.16 : 0.08)
-                                   : "#2a2a33"
+            StatusStateRow {
+                style: page.style
+                title: page.tr.t("modKvantum")
+                subtitle: page.moduleUnit("kvantum")
+                glyphName: "status"
+                running: page.isRunning("kvantum")
+                stateLabel: page.stateText("kvantum")
+                enabledLabel: page.enabledText("kvantum")
+            }
 
-                            Row {
-                                id: svcPill
-                                anchors.centerIn: parent
-                                spacing: 6
-
-                                Rectangle {
-                                    width: 7
-                                    height: 7
-                                    radius: 4
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    color: page.stateColor(page.isRunning(modelData.key))
-                                }
-                                Label {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: page.stateText(modelData.key)
-                                    font.family: page.style ? page.style.fontFamily : ""
-                                    font.pixelSize: 11
-                                    color: page.isRunning(modelData.key)
-                                           ? (page.style ? page.style.selectedText : "#d0bcff")
-                                           : (page.style ? page.style.onSurfaceVariant : "#cac4cf")
-                                }
-                            }
-                        }
-
-                        Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: page.enabledText(modelData.key)
-                            font.family: page.style ? page.style.fontFamily : ""
-                            font.pixelSize: 11
-                            color: page.style ? page.style.onSurfaceVariant : "#cac4cf"
-                        }
-                    }
-                }
+            StatusStateRow {
+                style: page.style
+                title: page.tr.t("modBtService")
+                subtitle: page.moduleUnit("bluetooth")
+                glyphName: "status"
+                running: page.isRunning("bluetooth")
+                stateLabel: page.stateText("bluetooth")
+                enabledLabel: page.enabledText("bluetooth")
+                last: true
             }
         }
 
@@ -150,62 +120,65 @@ Item {
         SettingsGroup {
             style: page.style
 
-            Repeater {
-                model: page.units
+            StatusStateRow {
+                style: page.style
+                title: "dms.service"
+                glyphName: "status"
+                running: page.unitRunning("dms")
+                stateLabel: page.unitRunning("dms")
+                             ? page.tr.t("active") : page.tr.t("inactive")
+                enabledLabel: page.unitValue("dms", "enabled")
+            }
 
-                delegate: SettingRow {
-                    style: page.style
-                    title: modelData.key + ".service"
-                    glyphName: "status"
-                    last: index === page.units.length - 1
+            StatusStateRow {
+                style: page.style
+                title: "dms-splash.service"
+                glyphName: "status"
+                running: page.unitRunning("dms-splash")
+                stateLabel: page.unitRunning("dms-splash")
+                             ? page.tr.t("active") : page.tr.t("inactive")
+                enabledLabel: page.unitValue("dms-splash", "enabled")
+            }
 
-                    RowLayout {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 8
+            StatusStateRow {
+                style: page.style
+                title: "niri.service"
+                glyphName: "status"
+                running: page.unitRunning("niri")
+                stateLabel: page.unitRunning("niri")
+                             ? page.tr.t("active") : page.tr.t("inactive")
+                enabledLabel: page.unitValue("niri", "enabled")
+            }
 
-                        Rectangle {
-                            radius: 14
-                            implicitWidth: unitPill.implicitWidth + 20
-                            implicitHeight: 28
-                            color: page.style
-                                   ? page.style.alpha(page.style.primary,
-                                                        page.unitRunning(modelData.key) ? 0.16 : 0.08)
-                                   : "#2a2a33"
+            StatusStateRow {
+                style: page.style
+                title: "bluetooth.service"
+                glyphName: "status"
+                running: page.unitRunning("bluetooth")
+                stateLabel: page.unitRunning("bluetooth")
+                             ? page.tr.t("active") : page.tr.t("inactive")
+                enabledLabel: page.unitValue("bluetooth", "enabled")
+            }
 
-                            Row {
-                                id: unitPill
-                                anchors.centerIn: parent
-                                spacing: 6
+            StatusStateRow {
+                style: page.style
+                title: "dms-battery-threshold.service"
+                glyphName: "status"
+                running: page.unitRunning("dms-battery-threshold")
+                stateLabel: page.unitRunning("dms-battery-threshold")
+                             ? page.tr.t("active") : page.tr.t("inactive")
+                enabledLabel: page.unitValue("dms-battery-threshold", "enabled")
+            }
 
-                                Rectangle {
-                                    width: 7
-                                    height: 7
-                                    radius: 4
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    color: page.stateColor(page.unitRunning(modelData.key))
-                                }
-                                Label {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: page.unitRunning(modelData.key)
-                                          ? page.tr.t("active") : page.tr.t("inactive")
-                                    font.family: page.style ? page.style.fontFamily : ""
-                                    font.pixelSize: 11
-                                    color: page.unitRunning(modelData.key)
-                                           ? (page.style ? page.style.selectedText : "#d0bcff")
-                                           : (page.style ? page.style.onSurfaceVariant : "#cac4cf")
-                                }
-                            }
-                        }
-
-                        Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: page.unitValue(modelData.key, "enabled")
-                            font.family: page.style ? page.style.fontFamily : ""
-                            font.pixelSize: 11
-                            color: page.style ? page.style.onSurfaceVariant : "#cac4cf"
-                        }
-                    }
-                }
+            StatusStateRow {
+                style: page.style
+                title: "dms-companion-bluetooth-early.service"
+                glyphName: "status"
+                running: page.unitRunning("dms-companion-bluetooth-early")
+                stateLabel: page.unitRunning("dms-companion-bluetooth-early")
+                             ? page.tr.t("active") : page.tr.t("inactive")
+                enabledLabel: page.unitValue("dms-companion-bluetooth-early", "enabled")
+                last: true
             }
         }
 
