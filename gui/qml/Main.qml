@@ -5,7 +5,8 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: win
 
-    visible: !smokeMode
+    readonly property bool smokeActive: typeof smokeMode !== "undefined" ? smokeMode : false
+    visible: !smokeActive
     width: 1100
     height: 940
     minimumWidth: 500
@@ -106,11 +107,8 @@ ApplicationWindow {
                             visible: headerArea.width > 420
                             id: languageCombo
                             style: win.style
-                            model: ["Bahasa Indonesia", "English", "Español",
-                                    "日本語", "中文"]
-                            icons: ["qrc:/assets/flags/id.svg", "qrc:/assets/flags/gb.svg",
-                                    "qrc:/assets/flags/es.svg", "qrc:/assets/flags/jp.svg",
-                                    "qrc:/assets/flags/cn.svg"]
+                            model: ["ID  Bahasa Indonesia", "EN  English",
+                                    "ES  Español", "JP  日本語", "CN  中文"]
                             property var values: ["id", "en", "es", "ja", "zh"]
                             implicitWidth: 190
                             currentIndex: Math.max(0, languageCombo.values.indexOf(win.tr.language))
@@ -212,7 +210,7 @@ ApplicationWindow {
     Timer {
         interval: 5000
         repeat: true
-        running: win.visible && !smokeMode
+        running: win.visible && !win.smokeActive
         onTriggered: companion.refresh()
     }
 

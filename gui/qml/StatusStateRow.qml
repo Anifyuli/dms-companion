@@ -4,13 +4,14 @@ import QtQuick.Layouts
 
 SettingRow {
     id: row
+    objectName: "statusRow"
 
     property bool running: false
     property string stateLabel: ""
     property string enabledLabel: ""
 
     RowLayout {
-        anchors.verticalCenter: parent.verticalCenter
+        Layout.alignment: Qt.AlignVCenter
         spacing: 8
 
         Rectangle {
@@ -49,7 +50,7 @@ SettingRow {
         }
 
         Label {
-            anchors.verticalCenter: parent.verticalCenter
+            Layout.alignment: Qt.AlignVCenter
             text: row.enabledLabel
             font.family: row.style ? row.style.fontFamily : ""
             font.pixelSize: 11
