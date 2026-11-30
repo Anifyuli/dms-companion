@@ -20,14 +20,23 @@ PKG_CONFIG ?= pkg-config
 GUI_QT_MODULES ?= Qt5Core Qt5Gui Qt5Qml Qt5Quick
 LOCAL_QT_PC ?= /tmp/opencode/qt5devel/usr/lib/pkgconfig
 LOCAL_QT_LIB ?= /tmp/opencode/qt5devel/usr/lib
-ifneq ($(wildcard $(LOCAL_QT_PC)/Qt5Qml.pc),)
+SYSTEM_GUI_QT_CFLAGS := $(shell PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" $(PKG_CONFIG) --cflags $(GUI_QT_MODULES) 2>/dev/null)
+SYSTEM_GUI_QT_LIBS := $(shell PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" $(PKG_CONFIG) --libs $(GUI_QT_MODULES) 2>/dev/null)
+ifneq ($(SYSTEM_GUI_QT_LIBS),)
+# System Qt5 development packages win so RPM builds get a clean runpath.
+GUI_PC_PATH := $(PKG_CONFIG_PATH)
+GUI_QT_CFLAGS ?= $(SYSTEM_GUI_QT_CFLAGS)
+GUI_QT_LIBS ?= $(SYSTEM_GUI_QT_LIBS)
+else ifneq ($(wildcard $(LOCAL_QT_PC)/Qt5Qml.pc),)
 GUI_PC_PATH := $(LOCAL_QT_PC)$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
 GUI_QT_LDFLAGS ?= -L$(LOCAL_QT_LIB) -Wl,-rpath,$(LOCAL_QT_LIB)
-else
-GUI_PC_PATH := $(PKG_CONFIG_PATH)
-endif
 GUI_QT_CFLAGS ?= $(shell PKG_CONFIG_PATH="$(GUI_PC_PATH)" $(PKG_CONFIG) --cflags $(GUI_QT_MODULES) 2>/dev/null)
 GUI_QT_LIBS ?= $(shell PKG_CONFIG_PATH="$(GUI_PC_PATH)" $(PKG_CONFIG) --libs $(GUI_QT_MODULES) 2>/dev/null)
+else
+GUI_PC_PATH := $(PKG_CONFIG_PATH)
+GUI_QT_CFLAGS ?= $(SYSTEM_GUI_QT_CFLAGS)
+GUI_QT_LIBS ?= $(SYSTEM_GUI_QT_LIBS)
+endif
 
 DESKTOP_DIR ?= $(PREFIX)/share/applications
 ICON_256_DIR ?= $(PREFIX)/share/icons/hicolor/256x256/apps
