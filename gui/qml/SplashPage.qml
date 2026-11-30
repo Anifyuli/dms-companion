@@ -33,6 +33,7 @@ Item {
             textColor: String(p.textColor || ""),
             indicator: String(p.indicator || "bar"),
             logoSize: Number(p.logoSize) || 0,
+            duxLogoSize: Number(p.duxLogoSize) || 0,
             showVersion: p.showVersion === true || p.showVersion === "true"
         };
     }
@@ -52,6 +53,7 @@ Item {
         companion.setSplashPref("textColor", String(d.textColor || ""));
         companion.setSplashPref("indicator", String(d.indicator || "bar"));
         companion.setSplashPref("logoSize", String(d.logoSize || 0));
+        companion.setSplashPref("duxLogoSize", String(d.duxLogoSize || 0));
         companion.setSplashPref("showVersion", d.showVersion ? "true" : "false");
     }
 
@@ -325,6 +327,25 @@ Item {
                     suffix: " px"
                     onRequested: function(next) {
                         page.draft.logoSize = next
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashDuxLogoSize")
+                subtitle: page.tr.t("logoSizeAuto")
+                glyphName: "splash"
+
+                DuxNumberStepper {
+                    style: page.style
+                    value: Number(page.draft.duxLogoSize) || 0
+                    minimum: 0
+                    maximum: 256
+                    step: 4
+                    suffix: " px"
+                    onRequested: function(next) {
+                        page.draft.duxLogoSize = next
                     }
                 }
             }

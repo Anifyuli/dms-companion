@@ -951,6 +951,7 @@ QVariantMap CompanionBridge::splashPrefs() const
     prefs[QStringLiteral("logoDux")] = detectDuxLogo();
     prefs[QStringLiteral("indicator")] = QStringLiteral("bar");
     prefs[QStringLiteral("logoSize")] = 0;
+    prefs[QStringLiteral("duxLogoSize")] = 0;
     prefs[QStringLiteral("showVersion")] = QStringLiteral("false");
     prefs[QStringLiteral("splashAvailable")] = !companionSplashPath().isEmpty();
 
@@ -993,6 +994,11 @@ QVariantMap CompanionBridge::splashPrefs() const
     const int logoSize = stored.value(QStringLiteral("logoSize")).toInt(&logoSizeOk);
     if (logoSizeOk && (logoSize == 0 || (logoSize >= 32 && logoSize <= 256))) {
         prefs[QStringLiteral("logoSize")] = logoSize;
+    }
+    bool duxLogoSizeOk = false;
+    const int duxLogoSize = stored.value(QStringLiteral("duxLogoSize")).toInt(&duxLogoSizeOk);
+    if (duxLogoSizeOk && (duxLogoSize == 0 || (duxLogoSize >= 8 && duxLogoSize <= 256))) {
+        prefs[QStringLiteral("duxLogoSize")] = duxLogoSize;
     }
     const QString showVersion = stored.value(QStringLiteral("showVersion")).toString();
     if (showVersion == QStringLiteral("true") || showVersion == QStringLiteral("false")) {
@@ -1047,6 +1053,10 @@ bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
         bool ok = false;
         const int size = v.toInt(&ok);
         valid = ok && (size == 0 || (size >= 32 && size <= 256));
+    } else if (key == QStringLiteral("duxLogoSize")) {
+        bool ok = false;
+        const int size = v.toInt(&ok);
+        valid = ok && (size == 0 || (size >= 8 && size <= 256));
     } else if (key == QStringLiteral("showVersion")) {
         valid = v == QStringLiteral("true") || v == QStringLiteral("false");
     } else if (key == QStringLiteral("title")) {
@@ -1129,7 +1139,7 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
         values[QStringLiteral("message")] = prefs.value(QStringLiteral("message")).toString();
         values[QStringLiteral("layout")] = prefs.value(QStringLiteral("layout")).toString();
         for (const char *key : {"logo", "font", "bgColor", "textColor", "indicator",
-                                "logoSize", "showVersion"}) {
+                                "logoSize", "duxLogoSize", "showVersion"}) {
             values[QLatin1String(key)] = prefs.value(QLatin1String(key)).toString();
         }
         const int duration = prefs.value(QStringLiteral("duration")).toInt();
@@ -1139,7 +1149,8 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
         // Draft overrides from the GUI let the preview reflect unsaved edits.
         for (const char *key : {"enabled", "theme", "layout", "accent", "title",
                                 "message", "duration", "logo", "font", "bgColor",
-                                "textColor", "indicator", "logoSize", "showVersion"}) {
+                                "textColor", "indicator", "logoSize", "duxLogoSize",
+                                "showVersion"}) {
             const QVariant ov = overrides.value(QLatin1String(key));
             if (ov.isValid()) {
                 values[QLatin1String(key)] = ov.toString();

@@ -34,6 +34,7 @@ ShellRoot {
         textColor: "",
         indicator: "bar",
         logoSize: 0,
+        duxLogoSize: 0,
         showVersion: "false",
         enabled: true
     })
@@ -102,6 +103,10 @@ ShellRoot {
                                       : (root.prefs.layout === "brand" ? 96 : 64);
     }
 
+    function duxLogoPx() {
+        return root.prefs.duxLogoSize > 0 ? root.prefs.duxLogoSize : 40;
+    }
+
     function showVersionText() {
         return root.prefs.showVersion === true || root.prefs.showVersion === "true";
     }
@@ -122,6 +127,7 @@ ShellRoot {
             textColor: root.prefs.textColor,
             indicator: root.prefs.indicator,
             logoSize: root.prefs.logoSize,
+            duxLogoSize: root.prefs.duxLogoSize,
             showVersion: root.prefs.showVersion,
             enabled: root.prefs.enabled
         };
@@ -282,8 +288,8 @@ ShellRoot {
         Image {
             anchors.horizontalCenter: parent.horizontalCenter
             source: "file:///usr/share/quickshell/dms/assets/danklogo.svg"
-            width: 40
-            height: 40
+            width: root.duxLogoPx()
+            height: root.duxLogoPx()
             fillMode: Image.PreserveAspectFit
             smooth: true
         }
