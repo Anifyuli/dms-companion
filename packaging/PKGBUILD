@@ -1,14 +1,17 @@
-pkgname=dms-companion
+pkgname=('dms-companion' 'dms-companion-gui' 'dms-companion-gui-splash')
 pkgver=0.1.0
-pkgrel=23
+pkgrel=25
 pkgdesc='C CLI and user daemons for DMS, LibreOffice, Kitty, Kvantum and Bluetooth sync'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Anifyuli/dms-companion'
 license=('MIT')
+_dms_provider=${_dms_provider:-dms}
+_quickshell_provider=${_quickshell_provider:-quickshell}
+_dms_splash_host=${_dms_splash_host:-'!*'}
 depends=('glib2' 'jq' 'coreutils' 'polkit')
-makedepends=('gcc' 'make')
+makedepends=('gcc' 'make' 'qt5-base' 'qt5-declarative')
 optdepends=(
-  'dms: read light/dark mode and icon theme settings'
+  "$_dms_provider: read light/dark mode and icon theme settings"
   'niri: workspace cycling commands'
   'flatpak: apply icon theme inside Flatpak apps'
   'papirus-icon-theme: default icon themes used by DMS'
@@ -16,20 +19,41 @@ optdepends=(
   'libreoffice-icon-theme-papirus: default Papirus icon variants for LibreOffice'
   'kvantum: palette-driven Qt theme selected by the Kvantum daemon'
 )
-source=("$pkgname-$pkgver.tar.gz")
+source=("dms-companion-$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 build() {
-  cd "$pkgname-$pkgver"
+  cd "dms-companion-$pkgver"
   make
+  make gui
 }
 
 check() {
-  cd "$pkgname-$pkgver"
+  cd "dms-companion-$pkgver"
   make test
+  make test-gui
 }
 
-package() {
-  cd "$pkgname-$pkgver"
+package_dms-companion() {
+  pkgdesc='C CLI and user daemons for DMS, LibreOffice, Kitty, Kvantum and Bluetooth sync'
+  depends=('glib2' 'jq' 'coreutils' 'polkit')
+
+  cd "dms-companion-$pkgver"
   make DESTDIR="$pkgdir" PREFIX=/usr install
+}
+
+package_dms-companion-gui() {
+  pkgdesc='Qt/QML Material control plane for dms-companion'
+  depends=('dms-companion' "$_dms_provider" "$_quickshell_provider" 'qt5-base' 'qt5-declarative' 'qt5-quickcontrols2')
+
+  cd "dms-companion-$pkgver"
+  make DESTDIR="$pkgdir" PREFIX=/usr install-gui
+}
+
+package_dms-companion-gui-splash() {
+  pkgdesc='Host-guarded Quickshell splash'
+  depends=('dms-companion-gui' "$_dms_provider" "$_quickshell_provider")
+
+  cd "dms-companion-$pkgver"
+  make DESTDIR="$pkgdir" PREFIX=/usr DMS_SPLASH_HOST="$_dms_splash_host" install-splash
 }

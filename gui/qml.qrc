@@ -1,0 +1,27 @@
+<RCC>
+    <qresource prefix="/qml">
+        <file alias="Strings.qml">qml/Strings.qml</file>
+        <file alias="DuxTheme.qml">qml/DuxTheme.qml</file>
+        <file alias="DuxIcon.qml">qml/DuxIcon.qml</file>
+        <file alias="DuxButton.qml">qml/DuxButton.qml</file>
+        <file alias="DuxField.qml">qml/DuxField.qml</file>
+        <file alias="DuxCombo.qml">qml/DuxCombo.qml</file>
+        <file alias="DuxSwitch.qml">qml/DuxSwitch.qml</file>
+        <file alias="SettingsPane.qml">qml/SettingsPane.qml</file>
+        <file alias="SectionLabel.qml">qml/SectionLabel.qml</file>
+        <file alias="SettingsGroup.qml">qml/SettingsGroup.qml</file>
+        <file alias="SettingRow.qml">qml/SettingRow.qml</file>
+        <file alias="ActionRow.qml">qml/ActionRow.qml</file>
+        <file alias="NavSidebar.qml">qml/NavSidebar.qml</file>
+        <file alias="OverviewPage.qml">qml/OverviewPage.qml</file>
+        <file alias="ActionsPage.qml">qml/ActionsPage.qml</file>
+        <file alias="SplashPage.qml">qml/SplashPage.qml</file>
+        <file alias="PanelPage.qml">qml/PanelPage.qml</file>
+        <file alias="InputsPage.qml">qml/InputsPage.qml</file>
+        <file alias="LibreOfficePage.qml">qml/LibreOfficePage.qml</file>
+        <file alias="Main.qml">qml/Main.qml</file>
+    </qresource>
+    <qresource prefix="/assets">
+        <file alias="dms-companion-gui.png">assets/dms-companion-gui-256.png</file>
+    </qresource>
+</RCC>

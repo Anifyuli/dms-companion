@@ -11,6 +11,8 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+#define PANEL_LINE_MAX 4096
+
 void dms_parse_value(const char *text, char *out, size_t len)
 {
     size_t n;
@@ -808,4 +810,138 @@ bool dms_find_newest_state_file(const char *root, char *out, size_t len)
     }
     closedir(dir);
     return found;
+}
+
+bool dms_parse_bool(const char *text, bool fallback)
+{
+    if (!text || !*text) {
+        return fallback;
+    }
+    if (strcasecmp(text, "true") == 0 || strcasecmp(text, "yes") == 0 ||
+        strcmp(text, "1") == 0) {
+        return true;
+    }
+    if (strcasecmp(text, "false") == 0 || strcasecmp(text, "no") == 0 ||
+        strcmp(text, "0") == 0) {
+        return false;
+    }
+    return fallback;
+}
+
+static bool dms_panel_token(const char *value, size_t max)
+{
+    size_t len;
+
+    if (!value || !*value) {
+        return false;
+    }
+    len = strlen(value);
+    if (len >= max) {
+        return false;
+    }
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)value[i];
+
+        if (!isalnum(c) && c != '_' && c != '.' && c != '-') {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool dms_parse_panel_config(const char *text, DmsPanelConfig *config)
+{
+    char line[PANEL_LINE_MAX];
+    const char *cursor = text ? text : "";
+    bool valid = true;
+
+    if (!config) {
+        return false;
+    }
+    config->autohide = true;
+    config->reveal_delay = 150;
+    snprintf(config->selector, sizeof(config->selector), "%s", "index");
+    snprintf(config->value, sizeof(config->value), "%s", "0");
+
+    while (*cursor) {
+        const char *end = strchr(cursor, '\n');
+        const char *key;
+        char *value;
+        char *trimmed;
+        size_t len;
+
+        if (end) {
+            len = (size_t)(end - cursor);
+        } else {
+            len = strlen(cursor);
+        }
+        if (len >= sizeof(line)) {
+            len = sizeof(line) - 1;
+        }
+        memcpy(line, cursor, len);
+        line[len] = '\0';
+        cursor = end ? end + 1 : cursor + strlen(cursor);
+
+        while (len && isspace((unsigned char)line[0])) {
+            memmove(line, line + 1, --len);
+            line[len] = '\0';
+        }
+        while (len && isspace((unsigned char)line[len - 1])) {
+            line[--len] = '\0';
+        }
+        if (!len || line[0] == '#' || line[0] == '[') {
+            continue;
+        }
+
+        key = line;
+        value = strchr(line, '=');
+        if (!value) {
+            valid = false;
+            continue;
+        }
+        *(char *)value = '\0';
+        value++;
+        while (*value && isspace((unsigned char)*value)) {
+            value++;
+        }
+        trimmed = value + strlen(value);
+        while (trimmed > value && isspace((unsigned char)trimmed[-1])) {
+            *--trimmed = '\0';
+        }
+
+        if (strcmp(key, "autohide") == 0) {
+            if (strcasecmp(value, "true") == 0 || strcasecmp(value, "yes") == 0 ||
+                strcmp(value, "1") == 0) {
+                config->autohide = true;
+            } else if (strcasecmp(value, "false") == 0 || strcasecmp(value, "no") == 0 ||
+                       strcmp(value, "0") == 0) {
+                config->autohide = false;
+            } else {
+                valid = false;
+            }
+        } else if (strcmp(key, "reveal_delay") == 0) {
+            char *endptr = NULL;
+            long parsed = strtol(value, &endptr, 10);
+
+            if (endptr == value || *endptr || parsed < 0 || parsed > 5000) {
+                valid = false;
+            } else {
+                config->reveal_delay = (int)parsed;
+            }
+        } else if (strcmp(key, "selector") == 0) {
+            if (strcmp(value, "id") != 0 && strcmp(value, "name") != 0 &&
+                strcmp(value, "index") != 0) {
+                valid = false;
+            } else {
+                snprintf(config->selector, sizeof(config->selector), "%s", value);
+            }
+        } else if (strcmp(key, "value") == 0) {
+            if (!dms_panel_token(value, sizeof(config->value))) {
+                valid = false;
+            } else {
+                snprintf(config->value, sizeof(config->value), "%s", value);
+            }
+        }
+    }
+    return valid;
 }

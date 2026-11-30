@@ -1,10 +1,11 @@
 # Usage guide (English)
 
 `dms-companion` is a single C executable used alongside DMS on a Niri session.
-It handles six small jobs that DMS or Niri do not cover by themselves:
+It handles seven small jobs that DMS or Niri do not cover by themselves:
 workspace wrap-around, Flatpak icon-theme mirroring, configurable LibreOffice
-icon and theme sync, Kitty color reloads, Kvantum theme switching, and Bluetooth
-power-state persistence.
+icon and theme sync, Kitty color reloads, Kvantum theme switching, Bluetooth
+power-state persistence, and headless panel autohide configuration.
+An optional Qt/QML Material GUI acts only as a control plane over the CLI.
 
 For the project overview, packaging commands, and safety notes, see the
 [README](../../README.md). This guide focuses on day-to-day operation.
@@ -45,12 +46,14 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Toggle Bluetooth power and save it | `dms-companion bluetooth toggle` |
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
 | Apply the one-time Bluetooth boot fix | `dms-companion bluetooth root-fix` |
+| Inspect panel autohide config and DMS bar status | `dms-companion panel status` |
+| Save and re-apply panel autohide settings | `dms-companion panel reload\|enable\|disable\|delay\|target` |
 
 ## Shell completion
 
 Installed packages include completion for Bash, Zsh, and Fish. It covers the
 top-level subcommands and their actions, including `libreoffice-icons list`,
-`kitty daemon`, `kvantum daemon`, and `bluetooth root-fix`.
+`kitty daemon`, `kvantum daemon`, `bluetooth root-fix`, and `panel status`.
 
 | Shell | Installed path |
 | --- | --- |
@@ -244,6 +247,67 @@ The two theme directories must already exist. This command does not install
 theme assets. Qt applications read the new selection on launch; reopen Kvantum
 Manager if it was already running.
 
+## How panel autohide works
+
+Panel settings live in `$XDG_CONFIG_HOME/dms-companion/panel.conf`: `autohide`,
+`reveal_delay`, `selector`, and `value`. Defaults are `true`, `150` ms, `index`,
+and `0`.
+
+```sh
+$ dms-companion panel target index 0
+$ dms-companion panel delay 300
+$ dms-companion panel enable
+$ dms-companion panel status
+```
+
+`enable`, `disable`, `delay`, `target`, and `reload` save the config and apply it.
+When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS bar config is
+patched atomically with `jq`, keeping a `.bak` copy, and receives `autoHide`,
+`autoHideDelay`, and `hideOnFullscreen`. Without that file, the CLI falls back to
+`dms ipc call bar autoHide|manualHide`.
+
+Hover detection and reveal-on-hover during fullscreen stay in DMS/QuickShell and
+the layer shell. The companion does not poll the cursor, issue per-hover reveal
+commands, or override fullscreen from userspace.
+
+## GUI control plane and splash
+
+The optional `dms-companion-gui` binary is a Qt 5 / QML application with a
+Dux-style sidebar, live DMS theme tokens, and Indonesian/English labels. It is
+separate from the headless CLI: it reads the active Quickshell splash config,
+previews it with real Quickshell, edits shortcuts, validates Niri binds, and
+calls `dms-companion` or `systemctl`. It never writes `kvantum.kvconfig`,
+companion state files, or the splash source.
+
+GUI shortcuts live in `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf`. The
+splash is read from `~/.config/quickshell/dms-splash/shell.qml`, optionally
+overridden by `DMS_COMPANION_SPLASH_SHELL`; it is never treated as a GUI
+preference. Niri workspace binds stay the source of truth in
+`~/.config/niri/dms/binds.kdl`; the GUI saves a `.bak` copy and validates the
+file.
+
+The GUI packages require DMS and Quickshell. Package names differ across repos,
+so the spec defaults to `dms_provider=dms` and
+`quickshell_provider=quickshell` and the PKGBUILD uses `_dms_provider` and
+`_quickshell_provider`. Fedora packagers can pass `--define`; Arch maintainers
+can set the environment variables before `makepkg`.
+
+The `dms-companion-gui-splash` package can install a generic Quickshell splash
+and a generated `dms-splash.service`. `DMS_SPLASH_HOST` supplies `ConditionHost`
+when the unit is installed. It accepts a hostname or shell-style glob,
+optionally negated with `!`. The default `!*` matches no host, so the unit is
+inert until a pattern is configured. The splash runs under Quickshell before
+`dms.service` and is `WantedBy=graphical-session.target`; the GUI process never
+renders it. The GUI's Splash page always reads the active Quickshell config, and
+its preview runs `quickshell -p` on a temporary patched copy, leaving the
+source untouched.
+
+```sh
+$ rpmbuild -ba --with gui --define 'dms_splash_host *MyHost*' \
+    ~/rpmbuild/SPECS/dms-companion.spec
+$ _dms_splash_host='*MyHost*' makepkg -si
+```
+
 ## How Bluetooth persistence works
 
 Before the greeter, the root unit calls `apply-saved`. It picks the newest
@@ -278,6 +342,9 @@ Only run it if the adapter is blocked again after reboot.
 | File | Purpose |
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Optional LibreOffice icon family |
+| `$XDG_CONFIG_HOME/dms-companion/panel.conf` | Panel autohide, reveal delay, bar selector and value |
+| `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf` | GUI-only shortcuts |
+| `~/.config/quickshell/dms-splash/shell.qml` | Splash source of truth; read-only from GUI |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Selected Kvantum theme |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Last applied `mode:theme` |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` | Last applied `mode:style:theme-v4` |
@@ -310,17 +377,23 @@ No config files are rewritten by installation or removal.
 | Bluetooth state resets after login | Bluetooth user daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
 | `pkexec` prompt cancelled | Toggle exits with status 1; no state is written |
 | `hci0` never appears | Run `dms-companion bluetooth root-fix` once, then retry the toggle |
+| Panel autohide is not applied | `dms-companion panel status`; `jq` availability; `settings.json` bar selector; generated unit fallback logs |
+| Splash never appears | `systemctl --user status dms-splash.service`; generated `ConditionHost` versus hostname; Quickshell installed and graphical session active |
+| GUI reports no CLI | `DMS_COMPANION_BIN`, GUI directory, or `/usr/bin/dms-companion` must point to an executable |
 
 ## Build and test
 
 ```sh
 $ make
 $ make test
+$ make gui
+$ make test-gui
 ```
 
 The test suite contains C unit tests for decision logic and shell smoke tests
-with stubbed `niri`, `dms`, `soffice`, and `gdbus`. No live DMS, Flatpak,
-LibreOffice, or Bluetooth state is modified by the tests.
+with stubbed `niri`, `dms`, `soffice`, and `gdbus`. The GUI smoke test loads the
+QML tree offscreen and exits. No live DMS, Flatpak, LibreOffice, or Bluetooth
+state is modified by the tests.
 
 ## Supported architectures
 
@@ -334,7 +407,9 @@ source is portable, but this x86_64 workspace does not cross-compile them.
 The binary uses `execvp` to call well-known desktop tools instead of
 reimplementing D-Bus, JSON, or Flatpak clients. Pure decisions live in
 `src/core.c`; process handling lives in `src/main.c`. This split keeps the
-logic testable without a running session.
+logic testable without a running session. The Qt/QML GUI is a separate binary:
+it calls this CLI through `QProcess` and contains no runtime state logic of its
+own.
 
 ## Credits
 

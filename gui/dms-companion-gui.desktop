@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DMS Companion
+GenericName=DMS Control Plane
+Comment=Preview and control DMS companion features
+Icon=dms-companion-gui
+Exec=dms-companion-gui
+Terminal=false
+Categories=Utility;Settings;

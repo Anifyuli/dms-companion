@@ -22,13 +22,13 @@ check_contains() {
     fi
 }
 
-for command in workspace flatpak-icons libreoffice-icons bluetooth kitty kvantum; do
+for command in workspace flatpak-icons libreoffice-icons bluetooth kitty kvantum panel; do
     check_contains "$bash_file" "$command"
     check_contains "$zsh_file" "$command"
     check_contains "$fish_file" "$command"
 done
 
-for action in next prev apply daemon list apply-saved toggle root-fix; do
+for action in next prev apply daemon list apply-saved toggle root-fix status reload enable disable delay target; do
     check_contains "$bash_file" "$action"
     check_contains "$zsh_file" "$action"
     check_contains "$fish_file" "$action"
@@ -86,6 +86,12 @@ if command -v bash >/dev/null 2>&1; then
         _dms_companion
         check_reply apply
         check_reply daemon
+
+        COMP_WORDS=(dms-companion panel "")
+        COMP_CWORD=2
+        _dms_companion
+        check_reply status
+        check_reply reload
     ' sh "$bash_file"
 fi
 

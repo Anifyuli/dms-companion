@@ -1,10 +1,11 @@
 # Panduan penggunaan (Bahasa Indonesia)
 
 `dms-companion` adalah satu program C yang dipakai bersama DMS pada sesi Niri.
-Program ini menangani enam hal kecil yang belum dicakup DMS atau Niri:
+Program ini menangani tujuh hal kecil yang belum dicakup DMS atau Niri:
 workspace wrap-around, sinkronisasi ikon Flatpak, sinkronisasi ikon dan tema
 LibreOffice yang bisa dipilih familinya, reload warna Kitty, pengalihan tema
-Kvantum, dan persisten daya Bluetooth.
+Kvantum, persisten daya Bluetooth, dan konfigurasi autohide panel headless.
+GUI Qt/QML Material opsional hanya berperangkat kontrol terhadap CLI.
 
 Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
 [README](../../README.md). Dokumen ini fokus pada pemakaian sehari-hari.
@@ -46,13 +47,15 @@ terakhir.
 | Toggle daya Bluetooth dan simpan hasilnya | `dms-companion bluetooth toggle` |
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
 | Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
+| Periksa config autohide panel dan status bar DMS | `dms-companion panel status` |
+| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|delay\|target` |
 
 ## Pelengkap shell
 
 Paket yang terpasang menyertakan pelengkap untuk Bash, Zsh, dan Fish.
 Pelengkap mencakup subperintah utama serta aksinya, termasuk
-`libreoffice-icons list`, `kitty daemon`, `kvantum daemon`, dan
-`bluetooth root-fix`.
+`libreoffice-icons list`, `kitty daemon`, `kvantum daemon`,
+`bluetooth root-fix`, dan `panel status`.
 
 | Shell | Jalur terpasang |
 | --- | --- |
@@ -249,6 +252,67 @@ Kedua direktori tema harus sudah ada. Perintah ini tidak memasang aset tema.
 Aplikasi Qt membaca pilihan baru saat diluncurkan; tutup dan buka Kvantum Manager
 jika sudah berjalan.
 
+## Cara kerja autohide panel
+
+Pengaturan panel ada di `$XDG_CONFIG_HOME/dms-companion/panel.conf`: `autohide`,
+`reveal_delay`, `selector`, dan `value`. Nilai awalnya `true`, `150` ms, `index`,
+dan `0`.
+
+```sh
+$ dms-companion panel target index 0
+$ dms-companion panel delay 300
+$ dms-companion panel enable
+$ dms-companion panel status
+```
+
+`enable`, `disable`, `delay`, `target`, dan `reload` menyimpan config lalu
+menerapkannya. Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang cocok
+ditambal secara atomik dengan `jq` dan disimpan salinan `.bak`-nya, lalu menerima
+`autoHide`, `autoHideDelay`, dan `hideOnFullscreen`. Tanpa file itu, CLI memakai
+fallback `dms ipc call bar autoHide|manualHide`.
+
+Deteksi hover dan reveal saat fullscreen tetap ada di DMS/QuickShell dan layer
+shell. Companion tidak polling kursor, tidak mengirim perintah per-hover, dan
+tidak menimpa status fullscreen dari userspace.
+
+## GUI control plane dan splash
+
+Binary `dms-companion-gui` opsional adalah aplikasi Qt 5 / QML dengan sidebar
+bergaya Dux, token tema DMS langsung, dan label Bahasa Indonesia/Inggris. Binary
+ini terpisah dari CLI headless: GUI membaca konfigurasi splash Quickshell yang
+aktif, mempratinjaunya dengan Quickshell asli, menyunting pintasan, memvalidasi
+bind Niri, dan memanggil `dms-companion` atau `systemctl`. GUI tidak pernah
+menulis `kvantum.kvconfig`, file state companion, atau sumber splash.
+
+Pintasan GUI ada di `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf`. Splash
+dibaca dari `~/.config/quickshell/dms-splash/shell.qml`, bisa ditimpa dengan
+`DMS_COMPANION_SPLASH_SHELL`; file itu bukan preferensi GUI dan tidak pernah
+ditulis. Bind workspace Niri tetap menjadi sumber kebenaran di
+`~/.config/niri/dms/binds.kdl`; GUI membuat salinan `.bak` saat menyimpan lalu
+memvalidasi file.
+
+Paket GUI mensyaratkan DMS dan Quickshell. Nama paket beda antar repo, jadi spec
+RPM memakai `dms_provider=dms` dan `quickshell_provider=quickshell` sebagai
+nilai awal, sedangkan PKGBUILD memakai `_dms_provider` dan
+`_quickshell_provider`. Packager Fedora bisa memakai `--define`; maintainer Arch
+bisa menetapkan variabel itu sebelum `makepkg`.
+
+Paket `dms-companion-gui-splash` dapat memasang splash Quickshell generik dan
+`dms-splash.service` yang dihasilkan saat instalasi. `DMS_SPLASH_HOST` mengisi
+`ConditionHost` pada unit tersebut. Nilainya boleh hostname atau glob shell,
+boleh diawali `!` untuk negasi. Nilai awal `!*` tidak cocok dengan host mana pun,
+jadi unit tetap nonaktif sampai pola host ditetapkan. Splash dijalankan oleh
+Quickshell sebelum `dms.service` dan `WantedBy=graphical-session.target`; proses
+GUI tidak pernah merendernya. Halaman Splash GUI selalu membaca konfigurasi
+Quickshell aktif, dan pratinjaunya menjalankan `quickshell -p` pada salinan
+sementara yang sudah dimodifikasi; sumber tetap utuh.
+
+```sh
+$ rpmbuild -ba --with gui --define 'dms_splash_host *MyHost*' \
+    ~/rpmbuild/SPECS/dms-companion.spec
+$ _dms_splash_host='*MyHost*' makepkg -si
+```
+
 ## Cara kerja persisten Bluetooth
 
 Sebelum greeter, unit root memanggil `apply-saved`. Perintah ini memilih file
@@ -284,6 +348,9 @@ resume. Jalankan hanya jika adapter kembali terblokir setelah reboot.
 | File | Fungsi |
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Family ikon LibreOffice opsional |
+| `$XDG_CONFIG_HOME/dms-companion/panel.conf` | Autohide panel, jeda reveal, pemilih dan nilai bar |
+| `$XDG_CONFIG_HOME/dms-companion-gui/shortcuts.conf` | Pintasan khusus GUI |
+| `~/.config/quickshell/dms-splash/shell.qml` | Sumber splash; hanya dibaca GUI |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Tema Kvantum yang dipilih |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Pasangan `mode:theme` terakhir |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` | State `mode:style:theme-v4` terakhir |
@@ -316,17 +383,23 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Daya Bluetooth reset setelah login | Daemon Bluetooth user aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
 | Prompt `pkexec` dibatalkan | Toggle keluar status 1; state tidak ditulis |
 | `hci0` tidak pernah muncul | Jalankan `dms-companion bluetooth root-fix` sekali, lalu ulangi toggle |
+| Autohide panel tidak diterapkan | `dms-companion panel status`; ketersediaan `jq`; pemilih bar di `settings.json`; log fallback |
+| Splash tidak pernah muncul | `systemctl --user status dms-splash.service`; `ConditionHost` hasil generate versus hostname; QuickShell terpasang dan sesi grafis aktif |
+| GUI melaporkan CLI tidak ada | `DMS_COMPANION_BIN`, direktori GUI, atau `/usr/bin/dms-companion` harus menunjuk ke executable |
 
 ## Build dan test
 
 ```sh
 $ make
 $ make test
+$ make gui
+$ make test-gui
 ```
 
 Test terdiri dari unit test C untuk logika keputusan dan smoke test shell
-dengan stub `niri`, `dms`, `soffice`, dan `gdbus`. Test tidak mengubah state
-DMS, Flatpak, LibreOffice, atau Bluetooth yang sebenarnya.
+dengan stub `niri`, `dms`, `soffice`, dan `gdbus`. Smoke test GUI memuat pohon
+QML secara offscreen lalu keluar. Test tidak mengubah state DMS, Flatpak,
+LibreOffice, atau Bluetooth yang sebenarnya.
 
 ## Arsitektur yang didukung
 
@@ -340,7 +413,9 @@ portable, tapi workspace x86_64 ini tidak melakukan cross-compile.
 Binary memanggil tool desktop yang sudah ada lewat `execvp`, bukan
 mengimplementasikan ulang klien D-Bus, JSON, atau Flatpak. Logika murni ada di
 `src/core.c`; penanganan proses ada di `src/main.c`. Pemisahan ini membuat
-logika bisa diuji tanpa sesi desktop aktif.
+logika bisa diuji tanpa sesi desktop aktif. GUI Qt/QML adalah binary terpisah:
+GUI memanggil CLI ini melalui `QProcess` dan tidak berisi logika state runtime
+sendiri.
 
 ## Kredit
 

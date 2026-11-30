@@ -26,6 +26,8 @@
 static volatile sig_atomic_t stopped = 0;
 static pid_t active_monitors[MAX_ACTIVE_MONITORS] = {-1, -1};
 
+static void usage(FILE *stream);
+
 static void monitor_register(pid_t pid)
 {
     for (size_t i = 0; i < MAX_ACTIVE_MONITORS; i++) {
@@ -1562,6 +1564,198 @@ static void watch_bluetooth(void)
     free(path);
 }
 
+static int panel_read(DmsPanelConfig *config)
+{
+    char *path = config_path("dms-companion/panel.conf");
+    char *text = read_state(path);
+    bool valid = dms_parse_panel_config(text, config);
+
+    if (!valid) {
+        fprintf(stderr, "dms-companion: invalid panel config: %s\n", path);
+    }
+    free(text);
+    free(path);
+    return valid ? 0 : 1;
+}
+
+static int panel_write(const DmsPanelConfig *config)
+{
+    char content[512];
+
+    snprintf(content, sizeof(content),
+             "[panel]\nautohide=%s\nreveal_delay=%d\nselector=%s\nvalue=%s",
+             config->autohide ? "true" : "false", config->reveal_delay,
+             config->selector, config->value);
+    if (!write_state(config_path("dms-companion/panel.conf"), content)) {
+        fputs("dms-companion: cannot write panel config\n", stderr);
+        return 1;
+    }
+    return 0;
+}
+
+static int panel_ipc(const char *function, const DmsPanelConfig *config, Buffer *output)
+{
+    const char *argv[] = {"dms", "ipc", "call", "bar", function, config->selector,
+                          config->value, NULL};
+
+    return run_command(argv, NULL, output, NULL);
+}
+
+static int panel_print_status(const DmsPanelConfig *config)
+{
+    char value[256] = "";
+    Buffer output = {0};
+    int status = 0;
+
+    printf("panel.autohide=%s\n", config->autohide ? "true" : "false");
+    printf("panel.reveal_delay=%d\n", config->reveal_delay);
+    printf("panel.selector=%s\n", config->selector);
+    printf("panel.value=%s\n", config->value);
+
+    if (panel_ipc("status", config, &output) != 0) {
+        puts("dms.bar=unavailable");
+    } else {
+        dms_parse_value(output.data, value, sizeof(value));
+        printf("dms.bar=%s\n", *value ? value : "unknown");
+    }
+    buffer_free(&output);
+    return status;
+}
+
+static int panel_patch_settings(const DmsPanelConfig *config)
+{
+    static const char script[] =
+        "[ -f \"$1\" ] || exit 1\n"
+        "tmp=$(mktemp \"$(dirname \"$1\")/.settings.XXXXXX\") || exit 1\n"
+        "cp -p \"$1\" \"$1.bak\" 2>/dev/null || true\n"
+        "if jq --arg selector \"$2\" --arg value \"$3\" --argjson delay \"$4\" "
+        "--argjson autohide \"$5\" '\n"
+        "  if $selector == \"index\" then\n"
+        "    .barConfigs |= (if .[($value|tonumber)] != null then "
+        ".[($value|tonumber)].autoHide = $autohide | "
+        ".[($value|tonumber)].autoHideDelay = $delay | "
+        ".[($value|tonumber)].hideOnFullscreen = $autohide else . end)\n"
+        "  else\n"
+        "    .barConfigs |= map(if .[$selector] == $value then "
+        ".autoHide = $autohide | .autoHideDelay = $delay | "
+        ".hideOnFullscreen = $autohide else . end)\n"
+        "  end\n"
+        "' \"$1\" > \"$tmp\"; then\n"
+        "  mv \"$tmp\" \"$1\"\n"
+        "else\n"
+        "  rm -f \"$tmp\"\n"
+        "  exit 1\n"
+        "fi\n";
+    char *path = config_path("dms/settings.json");
+    char delay[16];
+    char autohide[8];
+    Buffer error = {0};
+    const char *argv[] = {"sh",  "-c",   script,   "sh",     path,
+                          config->selector, config->value, delay, autohide, NULL};
+    int status;
+
+    if (access(path, F_OK) != 0) {
+        free(path);
+        return 1;
+    }
+    snprintf(delay, sizeof(delay), "%d", config->reveal_delay);
+    snprintf(autohide, sizeof(autohide), "%s", config->autohide ? "true" : "false");
+    status = run_command(argv, NULL, NULL, &error);
+    if (status != 0 && error.data && *error.data) {
+        fprintf(stderr, "dms-companion: cannot patch DMS settings: %s", error.data);
+    }
+    buffer_free(&error);
+    free(path);
+    return status;
+}
+
+static int panel_apply(const DmsPanelConfig *config)
+{
+    Buffer output = {0};
+    char value[256] = "";
+    int status;
+
+    if (panel_patch_settings(config) == 0) {
+        puts("panel config applied to DMS settings");
+        return 0;
+    }
+
+    status = panel_ipc(config->autohide ? "autoHide" : "manualHide", config, &output);
+    if (status != 0) {
+        fprintf(stderr, "dms-companion: DMS bar IPC unavailable; config saved but not applied\n");
+    } else {
+        dms_parse_value(output.data, value, sizeof(value));
+        if (*value) {
+            puts(value);
+        }
+    }
+    buffer_free(&output);
+    return status == 0 ? 0 : 1;
+}
+
+static int panel_command(int argc, char **argv)
+{
+    DmsPanelConfig config;
+    int status;
+
+    if (panel_read(&config) != 0) {
+        return 1;
+    }
+    if (argc == 3 && strcmp(argv[2], "status") == 0) {
+        return panel_print_status(&config);
+    }
+    if (argc == 3 && strcmp(argv[2], "reload") == 0) {
+        return panel_apply(&config);
+    }
+    if (argc == 3 && (strcmp(argv[2], "enable") == 0 ||
+                      strcmp(argv[2], "disable") == 0)) {
+        config.autohide = strcmp(argv[2], "enable") == 0;
+        status = panel_write(&config);
+        if (status == 0) {
+            status = panel_apply(&config);
+        }
+        return status;
+    }
+    if (argc == 4 && strcmp(argv[2], "delay") == 0) {
+        DmsPanelConfig next;
+        char text[512];
+
+        snprintf(text, sizeof(text),
+                 "[panel]\nautohide=%s\nreveal_delay=%s\nselector=%s\nvalue=%s",
+                 config.autohide ? "true" : "false", argv[3], config.selector,
+                 config.value);
+        if (!dms_parse_panel_config(text, &next)) {
+            fprintf(stderr, "dms-companion: reveal_delay must be 0-5000 ms\n");
+            return 2;
+        }
+        status = panel_write(&next);
+        if (status == 0) {
+            status = panel_apply(&next);
+        }
+        return status;
+    }
+    if (argc == 5 && strcmp(argv[2], "target") == 0) {
+        DmsPanelConfig next;
+        char text[512];
+
+        snprintf(text, sizeof(text),
+                 "[panel]\nautohide=%s\nreveal_delay=%d\nselector=%s\nvalue=%s",
+                 config.autohide ? "true" : "false", config.reveal_delay,
+                 argv[3], argv[4]);
+        if (!dms_parse_panel_config(text, &next)) {
+            fprintf(stderr, "dms-companion: selector must be id|name|index and value a token\n");
+            return 2;
+        }
+        status = panel_write(&next);
+        if (status == 0) {
+            status = panel_apply(&next);
+        }
+        return status;
+    }
+    usage(stderr);
+    return 2;
+}
+
 static void usage(FILE *stream)
 {
     fputs("dms-companion - desktop glue for Niri, DMS, Flatpak, LibreOffice and Bluetooth\n"
@@ -1592,8 +1786,16 @@ static void usage(FILE *stream)
           "  kvantum apply             Select the Kvantum theme for the DMS mode\n"
           "  kvantum daemon            Watch DMS colors and switch Kvantum theme\n"
           "\n"
+          "  panel status              Print panel config and DMS bar status\n"
+          "  panel reload              Re-apply saved panel config to DMS bar IPC\n"
+          "  panel enable              Enable autohide and apply it to DMS\n"
+          "  panel disable             Disable autohide and apply it to DMS\n"
+          "  panel delay <ms>          Set reveal delay (0-5000 ms)\n"
+          "  panel target <sel> <val>  Choose DMS bar by id, name, or index\n"
+          "\n"
           "Files:\n"
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"
+          "  Config: ~/.config/dms-companion/panel.conf\n"
           "  State:  $XDG_STATE_HOME/bluetooth/power (~/.local/state/bluetooth/power)\n"
           "  Watches: ~/.config/kitty/dank-theme.conf -> kitty.conf\n"
           "  Watches: ~/.local/share/color-schemes/DankMatugen.colors\n"
@@ -1685,6 +1887,9 @@ int main(int argc, char **argv)
             watch_kvantum();
             return 0;
         }
+    }
+    if (strcmp(argv[1], "panel") == 0) {
+        return panel_command(argc, argv);
     }
     usage(stderr);
     return 2;

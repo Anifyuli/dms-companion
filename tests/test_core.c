@@ -489,9 +489,30 @@ static void test_newest_state_file(void)
     }
 }
 
+static void test_panel_config(void)
+{
+    DmsPanelConfig config;
+
+    CHECK(dms_parse_panel_config(NULL, &config));
+    CHECK(config.autohide && config.reveal_delay == 150);
+    CHECK(strcmp(config.selector, "index") == 0 && strcmp(config.value, "0") == 0);
+
+    CHECK(dms_parse_panel_config(
+        "[panel]\nautohide=false\nreveal_delay=350\nselector=id\nvalue=main\n", &config));
+    CHECK(!config.autohide && config.reveal_delay == 350);
+    CHECK(strcmp(config.selector, "id") == 0 && strcmp(config.value, "main") == 0);
+
+    CHECK(!dms_parse_panel_config("reveal_delay=9000\n", &config));
+    CHECK(!dms_parse_panel_config("selector=bogus\n", &config));
+    CHECK(!dms_parse_panel_config("value=bad value\n", &config));
+    CHECK(dms_parse_bool("YES", false));
+    CHECK(!dms_parse_bool("no", true));
+}
+
 int main(void)
 {
     test_parse_dms_value();
+    test_panel_config();
     test_color_scheme();
     test_workspaces();
     test_flatpak_apps();

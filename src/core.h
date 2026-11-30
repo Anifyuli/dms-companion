@@ -4,6 +4,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#define DMS_PANEL_SELECTOR_LEN 32
+#define DMS_PANEL_VALUE_LEN 128
+
 typedef enum {
     DMS_MODE_NONE = 0,
     DMS_MODE_DARK,
@@ -37,5 +40,15 @@ char *dms_libreoffice_patch_xcu(const char *xml, const char *style);
 char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode);
 bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style);
 bool dms_find_newest_state_file(const char *root, char *out, size_t len);
+
+typedef struct {
+    bool autohide;
+    int reveal_delay;
+    char selector[DMS_PANEL_SELECTOR_LEN];
+    char value[DMS_PANEL_VALUE_LEN];
+} DmsPanelConfig;
+
+bool dms_parse_bool(const char *text, bool fallback);
+bool dms_parse_panel_config(const char *text, DmsPanelConfig *config);
 
 #endif

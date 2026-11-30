@@ -1,0 +1,116 @@
+import QtQuick 2.15
+import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
+
+Item {
+    id: page
+
+    property var style
+    property var tr
+    property var panel: companion.panelPrefs
+    property var selectors: ["index", "id", "name"]
+
+    SettingsPane {
+        anchors.fill: parent
+        style: page.style
+
+        SectionLabel {
+            Layout.fillWidth: true
+            style: page.style
+            text: page.tr.t("panelTitle")
+            hint: page.tr.t("panelDesc")
+        }
+
+        SettingsGroup {
+            Layout.fillWidth: true
+            style: page.style
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("autohide")
+                glyphName: "panel"
+                DuxSwitch {
+                    id: panelSwitch
+                    style: page.style
+                    checked: page.panel.autohide
+                    enabled: !companion.busy
+                    onToggled: companion.setPanelAutohide(checked)
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("revealDelay")
+                DuxField {
+                    id: delayField
+                    Layout.preferredWidth: 180
+                    style: page.style
+                    text: page.panel.reveal_delay
+                    validator: IntValidator { bottom: 0; top: 5000 }
+                    enabled: !companion.busy
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("barSelector")
+                DuxCombo {
+                    id: panelSelector
+                    Layout.preferredWidth: 180
+                    style: page.style
+                    model: page.selectors
+                    currentIndex: Math.max(0, page.selectors.indexOf(page.panel.selector))
+                    enabled: !companion.busy
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("barValue")
+                last: true
+                DuxField {
+                    id: panelValue
+                    Layout.preferredWidth: 220
+                    style: page.style
+                    text: page.panel.value
+                    enabled: !companion.busy
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.style ? page.style.spacingM : 12
+
+            Item { Layout.fillWidth: true }
+
+            DuxButton {
+                style: page.style
+                quiet: true
+                text: page.tr.t("validation")
+                enabled: !companion.busy
+                onClicked: companion.run(["panel", "status"])
+            }
+
+            DuxButton {
+                style: page.style
+                quiet: true
+                text: page.tr.t("reloadPanel")
+                enabled: !companion.busy
+                onClicked: companion.run(["panel", "reload"])
+            }
+
+            DuxButton {
+                style: page.style
+                accent: true
+                glyphName: "check"
+                text: page.tr.t("save")
+                enabled: !companion.busy
+                onClicked: {
+                    companion.setPanelDelay(Number(delayField.text))
+                    companion.setPanelTarget(panelSelector.currentText, panelValue.text)
+                }
+            }
+        }
+    }
+}

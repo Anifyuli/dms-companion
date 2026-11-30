@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <mask id="mark">
+      <rect width="256" height="256" fill="#fff"/>
+      <circle cx="124" cy="78" r="6" fill="#000"/>
+      <circle cx="198" cy="198" r="52" fill="#000"/>
+      <circle cx="198" cy="198" r="42" fill="#fff"/>
+      <circle cx="198" cy="184" r="12" fill="#000"/>
+      <path d="M174 224c1-17 11-26 24-26s23 9 24 26z" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="#4F7076" mask="url(#mark)">
+    <path d="M92 116C64 143 42 176 40 214c46 22 108 22 152-4-8-38-30-70-52-94z"/>
+    <circle cx="112" cy="82" r="42"/>
+    <path d="M142 70l62 16-62 18z"/>
+    <circle cx="198" cy="198" r="42"/>
+  </g>
+</svg>

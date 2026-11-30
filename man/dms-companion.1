@@ -28,6 +28,10 @@ dms-companion \- DMS companion utilities for Niri, Flatpak and Qt themes
 .B dms-companion
 .B kvantum
 .I apply|daemon
+.br
+.B dms-companion
+.B panel
+.I status|reload|enable|disable|delay|target
 .SH DESCRIPTION
 .B dms-companion
 is a small C program that supplies missing glue around a Niri + DMS desktop.
@@ -35,8 +39,10 @@ It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
 into Flatpak applications, switches LibreOffice icon variants from the
 configured family and LibreOffice appearance with the same mode, refreshes
 Kitty config when DMS rewrites its color files, switches Kvantum themes with the
-DMS light/dark mode, and remembers BlueZ adapter power state before the greeter
-and across logins.
+DMS light/dark mode, remembers BlueZ adapter power state before the greeter
+and across logins, and exposes headless panel autohide settings for DMS bars.
+Hover detection and reveal stay inside DMS/QuickShell; this program only edits
+configuration and calls DMS IPC.
 .PP
 The program delegates protocol work to existing tools:
 .BR gdbus (1),
@@ -175,6 +181,46 @@ the color-scheme fallback and updates the config only when the theme changed.
 DMS remains the color authority; the companion only switches between matching
 light and dark SVG themes so buttons keep contrast in both modes.
 .TP
+.B panel status
+Print saved panel values and query the selected DMS bar with
+.BR "dms ipc call bar status" .
+.TP
+.B panel reload
+Re-apply the saved panel configuration. When
+.I $XDG_CONFIG_HOME/dms/settings.json
+exists, the matching bar config receives
+.BR autoHide ,
+.B autoHideDelay
+and
+.B hideOnFullscreen
+through an atomic
+.B jq
+edit with a
+.B .bak
+copy. Otherwise the command falls back to DMS bar IPC.
+.TP
+.B panel enable
+.br
+.B panel disable
+Set
+.B autohide
+to true or false, save it, and re-apply.
+.TP
+.B panel delay
+.I ms
+Set
+.B reveal_delay
+from 0 to 5000 milliseconds and re-apply.
+.TP
+.B panel target
+.I selector value
+Choose the DMS bar by
+.BR id ,
+.B name
+or
+.BR index .
+Values are restricted to alphanumeric tokens, underscores, dots and hyphens.
+.TP
 .B bluetooth apply-saved
 Find the newest regular
 .I /home/*/.local/state/bluetooth/power
@@ -293,6 +339,16 @@ is unset,
 .I ~/.config/dms-companion/libreoffice-icons.conf
 is used.
 .TP
+.I $XDG_CONFIG_HOME/dms-companion/panel.conf
+Panel autohide settings:
+.BR autohide ,
+.BR reveal_delay ,
+.B selector
+and
+.BR value .
+Defaults to
+.RB "autohide=true" ", " "reveal_delay=150" ", " "selector=index" " and " "value=0" .
+.TP
 .I $XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig
 Selected Kvantum theme, written by
 .BR "kvantum apply" .
@@ -381,6 +437,17 @@ dms-companion kvantum daemon
 dms-companion bluetooth daemon
 .RE
 .fi
+.PP
+Configure fullscreen panel autohide with a 300 ms reveal delay:
+.PP
+.nf
+.RS
+dms-companion panel target index 0
+dms-companion panel delay 300
+dms-companion panel enable
+dms-companion panel status
+.RE
+.fi
 .SH FILES
 .TP
 .I /usr/bin/dms-companion
@@ -397,6 +464,9 @@ Fish completion for commands and subcommands.
 .TP
 .I ~/.config/dms-companion/libreoffice-icons.conf
 Optional user config for the LibreOffice icon family.
+.TP
+.I ~/.config/dms-companion/panel.conf
+Optional user config for DMS panel autohide and reveal delay.
 .TP
 .I /usr/lib/systemd/system/dms-companion-bluetooth-early.service
 Pre-greeter Bluetooth restore unit.

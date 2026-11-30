@@ -1,0 +1,65 @@
+#!/bin/sh
+# panel config, IPC actions, and validation must stay headless.
+set -eu
+
+bin=$1
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+mkdir -p "$tmp/bin" "$tmp/config"
+cat >"$tmp/bin/dms" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$tmp/ipc.log"
+printf 'visible\n'
+EOF
+chmod +x "$tmp/bin/dms"
+
+run_panel() {
+    PATH="$tmp/bin:$PATH" HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" \
+        "$bin" panel "$@"
+}
+
+"$bin" --help >"$tmp/help"
+grep -q 'panel status' "$tmp/help"
+grep -q 'panel delay' "$tmp/help"
+
+run_panel status >"$tmp/out"
+grep -q '^panel.autohide=true$' "$tmp/out"
+grep -q '^panel.reveal_delay=150$' "$tmp/out"
+grep -q '^dms.bar=visible$' "$tmp/out"
+
+run_panel disable >/dev/null
+grep -q '^autohide=false$' "$tmp/config/dms-companion/panel.conf"
+grep -q 'ipc call bar manualHide index 0' "$tmp/ipc.log"
+
+run_panel delay 300 >/dev/null
+grep -q '^reveal_delay=300$' "$tmp/config/dms-companion/panel.conf"
+
+run_panel target id main >/dev/null
+grep -q '^selector=id$' "$tmp/config/dms-companion/panel.conf"
+grep -q '^value=main$' "$tmp/config/dms-companion/panel.conf"
+grep -q 'ipc call bar manualHide id main' "$tmp/ipc.log"
+
+run_panel reload >/dev/null
+grep -q 'ipc call bar manualHide id main' "$tmp/ipc.log"
+
+run_panel enable >/dev/null
+grep -q 'ipc call bar autoHide id main' "$tmp/ipc.log"
+
+mkdir -p "$tmp/config/dms"
+cat >"$tmp/config/dms/settings.json" <<EOF
+{"barConfigs":[{"id":"main","name":"Primary"}]}
+EOF
+run_panel reload >"$tmp/patch"
+grep -q 'applied to DMS settings' "$tmp/patch"
+jq -e '.barConfigs[0].autoHide == true and .barConfigs[0].autoHideDelay == 300 and .barConfigs[0].hideOnFullscreen == true' \
+    "$tmp/config/dms/settings.json" >/dev/null
+[ -f "$tmp/config/dms/settings.json.bak" ]
+
+if run_panel delay 9000 >"$tmp/bad" 2>&1; then
+    echo 'panel delay accepted an out-of-range value' >&2
+    exit 1
+fi
+grep -q '^reveal_delay=300$' "$tmp/config/dms-companion/panel.conf"
+
+printf '%s\n' 'panel cli test: OK'

@@ -1,8 +1,13 @@
 %global debug_package %{nil}
+%bcond_with gui
+%{!?dms_provider:%global dms_provider dms}
+%{!?quickshell_provider:%global quickshell_provider quickshell}
+# Default to an inert host guard; packagers set the hostname pattern explicitly.
+%{!?dms_splash_host:%global dms_splash_host !*}
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        23%{?dist}
+Release:        25%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty and Kvantum
 
 License:        MIT
@@ -13,6 +18,11 @@ BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  jq
 BuildRequires:  systemd-rpm-macros
+%if %{with gui}
+BuildRequires:  gcc-c++
+BuildRequires:  qt5-qtbase-devel
+BuildRequires:  qt5-qtdeclarative-devel
+%endif
 
 Requires:       coreutils
 Requires:       glib2
@@ -20,6 +30,32 @@ Requires:       jq
 Requires:       polkit
 
 ExclusiveArch:  x86_64 aarch64
+
+%if %{with gui}
+%package -n dms-companion-gui
+Summary:        Qt/QML Material control plane for dms-companion
+Requires:       dms-companion = %{version}-%{release}
+Requires:       %{dms_provider}
+Requires:       %{quickshell_provider}
+Requires:       qt5-qtbase
+Requires:       qt5-qtdeclarative
+Requires:       qt5-qtquickcontrols2
+
+%description -n dms-companion-gui
+A separate Qt/QML Material control plane for previewing splash settings,
+editing internal and Niri shortcuts, and driving headless dms-companion
+commands. It never writes Kvantum or companion state files directly.
+
+%package -n dms-companion-gui-splash
+Summary:        Host-guarded Quickshell splash
+Requires:       dms-companion-gui = %{version}-%{release}
+Requires:       %{dms_provider}
+Requires:       %{quickshell_provider}
+
+%description -n dms-companion-gui-splash
+Quickshell splash and user unit. The unit uses a hostname condition so it only
+starts on matching machines and never renders elsewhere.
+%endif
 
 %{?systemd_ordering}
 
@@ -37,12 +73,22 @@ Bluetooth power before the greeter starts.
 
 %build
 %make_build
+%if %{with gui}
+%make_build gui
+%endif
 
 %install
 %make_install PREFIX=%{_prefix}
+%if %{with gui}
+%{__make} install-gui DESTDIR=%{buildroot} PREFIX=%{_prefix}
+%{__make} install-splash DESTDIR=%{buildroot} PREFIX=%{_prefix} DMS_SPLASH_HOST='%{dms_splash_host}'
+%endif
 
 %check
 %{__make} test
+%if %{with gui}
+%{__make} test-gui
+%endif
 
 %post
 %systemd_user_post dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service
@@ -58,6 +104,17 @@ fi
 %postun
 %systemd_user_postun_with_restart dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service
 %systemd_postun dms-companion-bluetooth-early.service
+
+%if %{with gui}
+%post -n dms-companion-gui-splash
+%systemd_user_post dms-splash.service
+
+%preun -n dms-companion-gui-splash
+%systemd_user_preun dms-splash.service
+
+%postun -n dms-companion-gui-splash
+%systemd_user_postun dms-splash.service
+%endif
 
 %files
 %license %{_datadir}/licenses/%{name}/LICENSE
@@ -75,7 +132,26 @@ fi
 %{_datadir}/fish/vendor_completions.d/%{name}.fish
 %{_datadir}/doc/%{name}/
 
+%if %{with gui}
+%files -n dms-companion-gui
+%license %{_datadir}/licenses/dms-companion-gui/ICON-NOTICE.md
+%{_bindir}/dms-companion-gui
+%{_datadir}/applications/dms-companion-gui.desktop
+%{_datadir}/icons/hicolor/256x256/apps/dms-companion-gui.png
+%{_datadir}/icons/hicolor/512x512/apps/dms-companion-gui.png
+
+%files -n dms-companion-gui-splash
+%{_datadir}/dms-companion/splash/shell.qml
+%{_userunitdir}/dms-splash.service
+%endif
+
 %changelog
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-24
+- Add headless panel autohide config and DMS bar IPC actions
+- Add optional Qt/QML Material GUI control plane
+- Add host-configurable Quickshell splash subpackage
+- Add original GUI icon with person badge
+
 * Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-23
 - Switch Kvantum theme with DMS light/dark mode
 - Watch generated DMS colors for Kvantum theme changes

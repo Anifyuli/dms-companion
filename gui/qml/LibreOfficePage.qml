@@ -1,0 +1,74 @@
+import QtQuick 2.15
+import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
+
+Item {
+    id: page
+
+    property var style
+    property var tr
+
+    SettingsPane {
+        anchors.fill: parent
+        style: page.style
+
+        SectionLabel {
+            Layout.fillWidth: true
+            style: page.style
+            text: page.tr.t("loTitle")
+            hint: page.tr.t("loDesc")
+        }
+
+        SettingsGroup {
+            Layout.fillWidth: true
+            style: page.style
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("family")
+                glyphName: "libreoffice"
+                last: true
+
+                DuxCombo {
+                    id: loFamily
+                    Layout.preferredWidth: 260
+                    style: page.style
+                    editable: true
+                    model: companion.libreOfficeStyles()
+                    Component.onCompleted: {
+                        const current = companion.libreOfficeFamily
+                        const index = loFamily.find(current)
+                        if (index >= 0) {
+                            loFamily.currentIndex = index
+                        } else {
+                            loFamily.editText = current
+                        }
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.style ? page.style.spacingM : 12
+            Item { Layout.fillWidth: true }
+
+            DuxButton {
+                style: page.style
+                quiet: true
+                text: page.tr.t("apply")
+                enabled: !companion.busy
+                onClicked: companion.run(["libreoffice-icons", "apply"])
+            }
+
+            DuxButton {
+                style: page.style
+                accent: true
+                glyphName: "check"
+                text: page.tr.t("save")
+                enabled: !companion.busy
+                onClicked: companion.setLibreOfficeFamily(loFamily.editText)
+            }
+        }
+    }
+}

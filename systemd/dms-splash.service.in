@@ -1,0 +1,14 @@
+[Unit]
+Description=DMS Companion splash (host-guarded)
+Documentation=https://github.com/Anifyuli/dms-companion
+ConditionHost=@DMS_SPLASH_HOST@
+Before=dms.service
+After=graphical-session-pre.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/quickshell -p /usr/share/dms-companion/splash/shell.qml
+Restart=no
+
+[Install]
+WantedBy=graphical-session.target

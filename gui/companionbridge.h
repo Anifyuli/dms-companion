@@ -1,0 +1,103 @@
+#ifndef DMS_COMPANION_GUI_BRIDGE_H
+#define DMS_COMPANION_GUI_BRIDGE_H
+
+#include <QObject>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QString>
+#include <QStringList>
+#include <QVariantMap>
+
+class CompanionBridge : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QString log READ log NOTIFY logChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QVariantMap status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QVariantMap dmsTheme READ dmsTheme NOTIFY themeChanged)
+    Q_PROPERTY(QVariantMap splashInfo READ splashInfo NOTIFY splashInfoChanged)
+    Q_PROPERTY(QVariantMap guiShortcuts READ guiShortcuts NOTIFY prefsChanged)
+    Q_PROPERTY(QVariantMap niriBinds READ niriBinds NOTIFY prefsChanged)
+    Q_PROPERTY(QVariantMap panelPrefs READ panelPrefs NOTIFY prefsChanged)
+    Q_PROPERTY(QString libreOfficeFamily READ libreOfficeFamily NOTIFY prefsChanged)
+
+public:
+    explicit CompanionBridge(QObject *parent = nullptr);
+    ~CompanionBridge() override;
+
+    QString log() const;
+    bool busy() const { return m_busy; }
+    QVariantMap status() const { return m_status; }
+    QVariantMap dmsTheme() const { return m_theme; }
+
+    Q_INVOKABLE void run(const QStringList &args);
+    Q_INVOKABLE void runSystemctl(const QStringList &args);
+    Q_INVOKABLE void refresh();
+    Q_INVOKABLE void clearLog();
+
+    QVariantMap splashInfo() const;
+    Q_INVOKABLE void refreshSplashInfo();
+    Q_INVOKABLE void previewSplash();
+    QVariantMap guiShortcuts() const;
+    Q_INVOKABLE bool setGuiShortcut(const QString &name, const QString &sequence);
+
+    QVariantMap niriBinds() const;
+    Q_INVOKABLE bool setNiriBind(const QString &command, const QString &combo);
+    Q_INVOKABLE QString niriBindsText() const;
+
+    QVariantMap panelPrefs() const;
+    Q_INVOKABLE bool setPanelAutohide(bool enabled);
+    Q_INVOKABLE bool setPanelDelay(int delay);
+    Q_INVOKABLE bool setPanelTarget(const QString &selector, const QString &value);
+
+    QString libreOfficeFamily() const;
+    Q_INVOKABLE bool setLibreOfficeFamily(const QString &family);
+    Q_INVOKABLE QStringList libreOfficeStyles() const;
+
+    Q_INVOKABLE QString companionBinary() const;
+    Q_INVOKABLE QString guiConfigDir() const;
+
+signals:
+    void logChanged();
+    void busyChanged();
+    void statusChanged();
+    void themeChanged();
+    void prefsChanged();
+    void splashInfoChanged();
+    void commandFinished(const QString &label, bool success, const QString &output);
+
+private slots:
+    void onCommandFinished(int exitCode, QProcess::ExitStatus exitStatus);
+    void onCommandError(QProcess::ProcessError error);
+    void onStatusFinished(int exitCode, QProcess::ExitStatus exitStatus);
+    void onPreviewFinished(int exitCode, QProcess::ExitStatus exitStatus);
+
+private:
+    // Declared before QProcess members so it stays alive while they are destroyed.
+    bool m_shuttingDown = false;
+
+    void appendLog(const QString &line);
+    void setBusy(bool busy);
+    void parseStatus(const QString &output);
+    void parseTheme(const QString &output);
+    void cleanupPreview();
+    void startCommand(const QString &program, const QStringList &args, const QString &label);
+    QString resolveBinary() const;
+    QString splashConfigPath() const;
+    QString configDir(const QString &name) const;
+    QVariantMap readIni(const QString &path) const;
+    bool writeIni(const QString &path, const QVariantMap &values) const;
+    QString niriBindsPath() const;
+
+    QProcess m_command;
+    QProcess m_statusProcess;
+    QProcess m_previewProcess;
+    QTemporaryDir *m_previewDir = nullptr;
+    QString m_log;
+    QString m_commandLabel;
+    QVariantMap m_status;
+    QVariantMap m_theme;
+    bool m_busy = false;
+};
+
+#endif
