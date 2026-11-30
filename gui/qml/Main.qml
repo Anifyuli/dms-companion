@@ -75,7 +75,7 @@ ApplicationWindow {
                         id: headerTitle
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
-                        anchors.leftMargin: headerArea.inset
+                        anchors.leftMargin: headerArea.inset + 8
                         anchors.right: parent.right
                         anchors.rightMargin: headerArea.reserve
                         z: 1

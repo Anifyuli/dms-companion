@@ -41,6 +41,7 @@ public:
     Q_INVOKABLE void previewSplash();
     QVariantMap splashPrefs() const;
     Q_INVOKABLE bool setSplashPref(const QString &key, const QString &value);
+    Q_INVOKABLE void resetSplashPrefs();
     QVariantMap guiShortcuts() const;
     Q_INVOKABLE bool setGuiShortcut(const QString &name, const QString &sequence);
     Q_INVOKABLE bool clearGuiShortcut(const QString &name);
@@ -93,6 +94,8 @@ private:
     QString splashConfigPath() const;
     QString splashPrefsPath() const;
     QString companionSplashPath() const;
+    QString detectDistroLogo() const;
+    QString detectDuxLogo() const;
     QString configDir(const QString &name) const;
     QVariantMap readIni(const QString &path) const;
     bool writeIni(const QString &path, const QVariantMap &values) const;

@@ -171,6 +171,32 @@ Item {
 
             SettingRow {
                 style: page.style
+                title: page.tr.t("splashLogoPick")
+                glyphName: "splash"
+                visible: (page.prefs.logoDistro || "") !== "" ||
+                         (page.prefs.logoDux || "") !== ""
+
+                RowLayout {
+                    spacing: 8
+                    DuxButton {
+                        style: page.style
+                        text: page.tr.t("logoDistro")
+                        visible: (page.prefs.logoDistro || "") !== ""
+                        enabled: !companion.busy
+                        onClicked: companion.setSplashPref("logo", String(page.prefs.logoDistro))
+                    }
+                    DuxButton {
+                        style: page.style
+                        text: page.tr.t("logoDux")
+                        visible: (page.prefs.logoDux || "") !== ""
+                        enabled: !companion.busy
+                        onClicked: companion.setSplashPref("logo", String(page.prefs.logoDux))
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
                 title: page.tr.t("splashFont")
                 glyphName: "status"
 
@@ -213,6 +239,23 @@ Item {
             }
         }
 
+        Label {
+            Layout.fillWidth: true
+            Layout.topMargin: -8
+            text: page.tr.t("splashNotice")
+            font.family: page.style ? page.style.fontFamily : "Noto Sans"
+            font.pixelSize: 12
+            color: page.style ? page.style.onSurfaceVariant : "#777777"
+            wrapMode: Text.Wrap
+        }
+
+        SectionLabel {
+            Layout.fillWidth: true
+            visible: page.info.available
+            style: page.style
+            text: page.tr.t("splashDetected")
+        }
+
         ColumnLayout {
             Layout.fillWidth: true
             spacing: page.style ? page.style.cardGap : 20
@@ -250,7 +293,7 @@ Item {
 
                 SettingRow {
                     style: page.style
-                    title: page.tr.t("splashLogo")
+                    title: page.tr.t("splashActiveLogo")
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.info.logo || "-"
@@ -304,7 +347,7 @@ Item {
 
                 SettingRow {
                     style: page.style
-                    title: page.tr.t("splashTextColor")
+                    title: page.tr.t("splashActiveText")
                     RowLayout {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 8
@@ -326,7 +369,7 @@ Item {
 
                 SettingRow {
                     style: page.style
-                    title: page.tr.t("splashFont")
+                    title: page.tr.t("splashActiveFont")
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.info.fontFamily || "-"
@@ -409,6 +452,13 @@ Item {
                 font.pixelSize: 12
                 color: page.style ? page.style.onSurfaceVariant : "#777777"
                 wrapMode: Text.Wrap
+            }
+
+            DuxButton {
+                style: page.style
+                text: page.tr.t("resetSplash")
+                enabled: !companion.busy
+                onClicked: companion.resetSplashPrefs()
             }
 
             DuxButton {

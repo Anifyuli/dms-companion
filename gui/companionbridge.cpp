@@ -4,6 +4,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -847,6 +848,72 @@ QString CompanionBridge::companionSplashPath() const
     return QString();
 }
 
+QString CompanionBridge::detectDistroLogo() const
+{
+    QString id;
+    QFile osr(QStringLiteral("/etc/os-release"));
+    if (osr.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!osr.atEnd()) {
+            const QString line = QString::fromUtf8(osr.readLine()).trimmed();
+            if (line.startsWith(QStringLiteral("ID="))) {
+                id = line.mid(3).trimmed();
+                break;
+            }
+        }
+    }
+
+    QStringList candidates;
+    if (id == QStringLiteral("fedora")) {
+        candidates << QStringLiteral("/usr/share/icons/hicolor/256x256/apps/fedora-logo-icon.png")
+                   << QStringLiteral("/usr/share/icons/hicolor/scalable/apps/fedora-logo-icon.svg")
+                   << QStringLiteral("/usr/share/pixmaps/fedora-logo-icon.png");
+    } else if (id == QStringLiteral("arch")) {
+        candidates << QStringLiteral("/usr/share/pixmaps/archlinux.png")
+                   << QStringLiteral("/usr/share/icons/hicolor/256x256/apps/archlinux-icon.png");
+    } else if (id == QStringLiteral("ubuntu")) {
+        candidates << QStringLiteral("/usr/share/icons/hicolor/256x256/apps/ubuntu-logo-icon.png")
+                   << QStringLiteral("/usr/share/pixmaps/ubuntu-logo-icon.png");
+    }
+    for (const QString &candidate : candidates) {
+        if (QFileInfo(candidate).isFile()) {
+            return QStringLiteral("file://") + candidate;
+        }
+    }
+
+    // Generic fallback: first *logo* image found in the usual icon dirs.
+    const QStringList dirs = {QStringLiteral("/usr/share/pixmaps"),
+                              QStringLiteral("/usr/share/icons/hicolor/256x256/apps"),
+                              QStringLiteral("/usr/share/icons/hicolor/scalable/apps")};
+    for (const QString &dir : dirs) {
+        QDirIterator it(dir, {QStringLiteral("*logo*.png"), QStringLiteral("*logo*.svg")},
+                        QDir::Files, QDirIterator::NoIteratorFlags);
+        if (it.hasNext()) {
+            return QStringLiteral("file://") + it.next();
+        }
+    }
+    return QString();
+}
+
+QString CompanionBridge::detectDuxLogo() const
+{
+    QStringList candidates;
+    candidates << QStringLiteral("/usr/share/quickshell/dms/assets/danklogo.svg")
+               << QStringLiteral("/usr/share/dankdesktop/assets/danklogo.svg")
+               << QStringLiteral("/usr/share/quickshell/dms/assets/logo.svg");
+    for (const QString &candidate : candidates) {
+        if (QFileInfo(candidate).isFile()) {
+            return QStringLiteral("file://") + candidate;
+        }
+    }
+    QDirIterator it(QStringLiteral("/usr/share/quickshell"),
+                    {QStringLiteral("*logo*.svg"), QStringLiteral("*logo*.png")},
+                    QDir::Files, QDirIterator::Subdirectories);
+    if (it.hasNext()) {
+        return QStringLiteral("file://") + it.next();
+    }
+    return QString();
+}
+
 QVariantMap CompanionBridge::splashPrefs() const
 {
     QVariantMap prefs;
@@ -861,6 +928,8 @@ QVariantMap CompanionBridge::splashPrefs() const
     prefs[QStringLiteral("font")] = QString();
     prefs[QStringLiteral("bgColor")] = QString();
     prefs[QStringLiteral("textColor")] = QString();
+    prefs[QStringLiteral("logoDistro")] = detectDistroLogo();
+    prefs[QStringLiteral("logoDux")] = detectDuxLogo();
     prefs[QStringLiteral("splashAvailable")] = !companionSplashPath().isEmpty();
 
     const QVariantMap stored = readIni(splashPrefsPath());
@@ -960,6 +1029,17 @@ bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
               QStringLiteral("=") + v);
     emit prefsChanged();
     return true;
+}
+
+void CompanionBridge::resetSplashPrefs()
+{
+    const QString path = splashPrefsPath();
+    if (QFileInfo(path).exists() && !QFile::remove(path)) {
+        appendLog(QStringLiteral("gagal mereset preferensi splash / splash prefs reset failed"));
+        return;
+    }
+    appendLog(QStringLiteral("preferensi splash direset ke default / splash prefs reset to defaults"));
+    emit prefsChanged();
 }
 
 void CompanionBridge::previewSplash()
