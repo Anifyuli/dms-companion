@@ -18,7 +18,7 @@ ApplicationWindow {
     property var tr: Strings {}
     property QtObject style: DuxTheme { source: companion.dmsTheme }
     property int currentPage: 0
-    property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle", "status", "creditsTitle"]
+    property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle", "creditsTitle"]
     readonly property bool compactNav: win.width < 820
 
     DuxWindowControls {
@@ -182,11 +182,6 @@ ApplicationWindow {
                     }
 
                     LibreOfficePage {
-                        style: win.style
-                        tr: win.tr
-                    }
-
-                    StatusPage {
                         style: win.style
                         tr: win.tr
                     }
