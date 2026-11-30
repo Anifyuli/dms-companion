@@ -108,7 +108,7 @@ Item {
             Item { Layout.fillWidth: true }
             DuxButton {
                 style: page.style
-                quiet: true
+                variant: "outlined"
                 text: page.tr.t("validation")
                 enabled: !companion.busy
                 onClicked: companion.run(["panel", "status"])

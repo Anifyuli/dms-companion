@@ -101,7 +101,7 @@ ApplicationWindow {
 
                         DuxButton {
                             style: win.style
-                            quiet: true
+                            variant: "text"
                             glyphName: "language"
                             text: win.tr.language === "id" ? "EN" : "ID"
                             onClicked: win.tr.language = win.tr.language === "id" ? "en" : "id"
@@ -109,7 +109,7 @@ ApplicationWindow {
 
                         DuxButton {
                             style: win.style
-                            quiet: true
+                            variant: "icon"
                             glyphName: "refresh"
                             enabled: !companion.busy
                             onClicked: companion.refresh()

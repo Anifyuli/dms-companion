@@ -5,32 +5,35 @@ Item {
 
     property var style
     property bool checked: false
-    signal toggled()
+    property bool visualChecked: checked
+    signal toggled(bool desired)
+
+    onCheckedChanged: control.visualChecked = control.checked
 
     implicitWidth: control.style ? control.style.toggleWidth : 52
     implicitHeight: control.style ? control.style.toggleHeight : 32
     activeFocusOnTab: true
 
     Accessible.role: Accessible.CheckBox
-    Accessible.checked: control.checked
-    Accessible.name: control.checked ? "On" : "Off"
+    Accessible.checked: control.visualChecked
+    Accessible.name: control.visualChecked ? "On" : "Off"
 
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: control.checked
+        color: control.visualChecked
                ? (control.style ? control.style.primary : "#d0bcff")
                : (control.style ? control.style.controlNestedColor : "#36343a")
     }
 
     Rectangle {
-        readonly property real thumb: control.checked ? 28 : 24
+        readonly property real thumb: control.visualChecked ? 28 : 24
         width: thumb
         height: thumb
-        x: control.checked ? parent.width - thumb - 2 : 2
+        x: control.visualChecked ? parent.width - thumb - 2 : 2
         y: (parent.height - thumb) / 2
         radius: thumb / 2
-        color: control.checked
+        color: control.visualChecked
                ? (control.style ? control.style.primaryText : "#1b1b1b")
                : (control.style ? control.style.onSurfaceVariant : "#cac4cf")
 
@@ -60,7 +63,12 @@ Item {
     Keys.onReturnPressed: control.toggle()
 
     function toggle() {
-        control.checked = !control.checked
-        control.toggled()
+        const desired = !control.visualChecked
+        control.visualChecked = desired
+        control.toggled(desired)
+    }
+
+    function sync() {
+        control.visualChecked = control.checked
     }
 }

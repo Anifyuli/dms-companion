@@ -7,7 +7,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty and Kvantum
 
 License:        MIT
@@ -146,6 +146,10 @@ fi
 %endif
 
 %changelog
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-27
+- Use Material button variants for header, panel, input, and LibreOffice actions
+- Keep panel switch synced to CLI state after every command
+
 * Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-26
 - Match Dux Settings metrics, dark surfaces, grouped rows, and icon system
 - Replace launcher mark with MIT-licensed Dux Shell artwork

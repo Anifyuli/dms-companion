@@ -10,6 +10,15 @@ Item {
     property var panel: companion.panelPrefs
     property var selectors: ["index", "id", "name"]
 
+    Connections {
+        target: companion
+        onCommandFinished: {
+            if (label.startsWith("dms-companion panel")) {
+                panelSwitch.sync()
+            }
+        }
+    }
+
     SettingsPane {
         anchors.fill: parent
         style: page.style
@@ -34,7 +43,7 @@ Item {
                     style: page.style
                     checked: page.panel.autohide
                     enabled: !companion.busy
-                    onToggled: companion.setPanelAutohide(checked)
+                    onToggled: companion.setPanelAutohide(desired)
                 }
             }
 
@@ -86,7 +95,7 @@ Item {
 
             DuxButton {
                 style: page.style
-                quiet: true
+                variant: "outlined"
                 text: page.tr.t("validation")
                 enabled: !companion.busy
                 onClicked: companion.run(["panel", "status"])
@@ -94,7 +103,7 @@ Item {
 
             DuxButton {
                 style: page.style
-                quiet: true
+                variant: "outlined"
                 text: page.tr.t("reloadPanel")
                 enabled: !companion.busy
                 onClicked: companion.run(["panel", "reload"])

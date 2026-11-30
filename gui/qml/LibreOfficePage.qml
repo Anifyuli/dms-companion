@@ -55,7 +55,7 @@ Item {
 
             DuxButton {
                 style: page.style
-                quiet: true
+                variant: "outlined"
                 text: page.tr.t("apply")
                 enabled: !companion.busy
                 onClicked: companion.run(["libreoffice-icons", "apply"])
