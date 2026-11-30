@@ -1,5 +1,5 @@
 %global debug_package %{nil}
-%bcond_with gui
+%bcond_without gui
 %{!?dms_provider:%global dms_provider dms}
 %{!?quickshell_provider:%global quickshell_provider quickshell}
 # Default to an inert host guard; packagers set the hostname pattern explicitly.
