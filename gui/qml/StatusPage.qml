@@ -39,22 +39,6 @@ Item {
         return "dms-companion-" + key + ".service"
     }
 
-    function countStatusRows() {
-        var count = 0
-        var stack = [page]
-        while (stack.length > 0) {
-            var o = stack.pop()
-            if (o.objectName === "statusRow") {
-                count += 1
-            }
-            var children = o.children || []
-            for (var i = 0; i < children.length; ++i) {
-                stack.push(children[i])
-            }
-        }
-        return count
-    }
-
     SettingsPane {
         anchors.fill: parent
         style: page.style
@@ -64,18 +48,6 @@ Item {
             tr: page.tr
             titleKey: "status"
             hint: page.tr.t("hintStatus")
-        }
-
-        Label {
-            Layout.fillWidth: true
-            text: {
-                var keys = -1
-                try { keys = Object.keys(page.status).length } catch (e) {}
-                return "DEBUG type=" + typeof page.status + " keys=" + keys
-                       + " rows=" + page.countStatusRows()
-            }
-            font.pixelSize: 14
-            color: "red"
         }
 
         SectionLabel {
