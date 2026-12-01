@@ -20,6 +20,7 @@ Item {
         { id: "shortcuts", titleKey: "shortcutsTitle", hintKey: "hintShortcuts", glyph: "inputs", group: "input" },
         { id: "binds", titleKey: "bindsTitle", hintKey: "hintBinds", glyph: "binds", group: "input" },
         { id: "libreoffice", titleKey: "loTitle", hintKey: "hintLibreOffice", glyph: "libreoffice", group: "integrations" },
+        { id: "status", titleKey: "status", hintKey: "hintStatus", glyph: "status", group: "integrations" },
         { id: "credits", titleKey: "creditsTitle", hintKey: "hintCredits", glyph: "status", group: "about" }
     ]
 

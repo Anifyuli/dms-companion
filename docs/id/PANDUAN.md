@@ -298,7 +298,7 @@ tidak menimpa status fullscreen dari userspace.
 
 ## GUI control plane dan splash
 
-Binary `dms-companion-gui` opsional adalah aplikasi Qt 5 / QML dengan sidebar
+Binary `dms-companion-gui` opsional adalah aplikasi Qt 6 / QML dengan sidebar
 bergaya Dux, token tema DMS langsung, dan label Bahasa Indonesia/Inggris. Binary
 ini terpisah dari CLI headless: GUI membaca konfigurasi splash Quickshell yang
 aktif, mempratinjaunya dengan Quickshell asli, menyunting keybind DMS,

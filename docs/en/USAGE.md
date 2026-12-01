@@ -293,7 +293,7 @@ commands, or override fullscreen from userspace.
 
 ## GUI control plane and splash
 
-The optional `dms-companion-gui` binary is a Qt 5 / QML application with a
+The optional `dms-companion-gui` binary is a Qt 6 / QML application with a
 Dux-style sidebar, live DMS theme tokens, and Indonesian/English labels. It is
 separate from the headless CLI: it reads the active Quickshell splash config,
 previews it with real Quickshell, edits DMS keybinds, validates Niri binds, and

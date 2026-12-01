@@ -120,5 +120,21 @@ Item {
                 }
             }
         }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.style ? page.style.spacingM : 12
+
+            Item { Layout.fillWidth: true }
+
+            DuxButton {
+                style: page.style
+                variant: "outlined"
+                glyphName: "splash"
+                text: page.tr.t("previewSplash")
+                enabled: !companion.busy
+                onClicked: companion.previewSplash({})
+            }
+        }
     }
 }

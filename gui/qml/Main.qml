@@ -18,7 +18,7 @@ ApplicationWindow {
     property var tr: Strings {}
     property QtObject style: DuxTheme { source: companion.dmsTheme }
     property int currentPage: 0
-    property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle", "creditsTitle"]
+    property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle", "status", "creditsTitle"]
     readonly property bool compactNav: win.width < 820
 
     DuxWindowControls {
@@ -186,6 +186,11 @@ ApplicationWindow {
                         tr: win.tr
                     }
 
+                    StatusPage {
+                        style: win.style
+                        tr: win.tr
+                    }
+
                     CreditsPage {
                         style: win.style
                         tr: win.tr
@@ -257,6 +262,17 @@ ApplicationWindow {
                 width: Math.min(implicitWidth, 460)
             }
         }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                win.toastVisible = false
+                var statusIndex = win.pageKeys.indexOf("status")
+                if (statusIndex >= 0)
+                    win.currentPage = statusIndex
+            }
+        }
     }
 
     Connections {
@@ -265,6 +281,10 @@ ApplicationWindow {
             companion.refresh()
             var prefix = success ? win.tr.t("done") : win.tr.t("failed")
             win.showToast(success, prefix + " — " + label)
+        }
+        function onValidationDone(ok) {
+            var prefix = ok ? win.tr.t("done") : win.tr.t("failed")
+            win.showToast(ok, prefix + " — " + win.tr.t("shortcutsTitle"))
         }
     }
 

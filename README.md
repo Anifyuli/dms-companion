@@ -81,8 +81,8 @@ Optional integrations:
   installed for `kvantum apply|daemon` to change the visible theme
 
 Optional GUI packages require `dms` and `quickshell`; both names are overridable
-in packaging. The GUI binary also needs Qt 5 Core, Gui, Qml, Quick, and Qt Quick
-Controls 2. `dms-companion-gui-splash` installs a splash unit whose
+in packaging. The GUI binary also needs Qt 6 Core, Gui, Qml, Quick, Network,
+and Qt Quick Controls. `dms-companion-gui-splash` installs a splash unit whose
 `ConditionHost` comes from `DMS_SPLASH_HOST` at build time. The default `!*`
 matches no hostname, so the unit stays inert until a pattern is configured.
 
@@ -368,7 +368,7 @@ runs from the CLI or daemons.
 
 ## GUI control plane
 
-`dms-companion-gui` is a separate Qt 5 / QML Material application. It is not
+`dms-companion-gui` is a separate Qt 6 / QML Material application. It is not
 part of the default `make` target and the headless CLI package has no Qt
 dependency. The GUI:
 

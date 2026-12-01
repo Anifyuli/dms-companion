@@ -73,6 +73,7 @@ signals:
     void prefsChanged();
     void splashInfoChanged();
     void commandFinished(const QString &label, bool success, const QString &output);
+    void validationDone(bool ok);
 
 private slots:
     void onCommandFinished(int exitCode, QProcess::ExitStatus exitStatus);

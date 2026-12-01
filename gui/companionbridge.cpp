@@ -1404,14 +1404,17 @@ bool CompanionBridge::validateShortcuts()
     if (!runDmsJson(QStringList() << QStringLiteral("keybinds") << QStringLiteral("show")
                                   << QStringLiteral("niri"), &document, &error)) {
         appendLog(QStringLiteral("validasi keybind gagal / keybind validation failed: ") + error);
+        emit validationDone(false);
         return false;
     }
     if (!document.contains(QStringLiteral("binds"))) {
         appendLog(QStringLiteral("validasi keybind gagal / keybind validation failed: no binds"));
+        emit validationDone(false);
         return false;
     }
     appendLog(QStringLiteral("keybind DMS valid / DMS keybinds valid: niri"));
     emit prefsChanged();
+    emit validationDone(true);
     return true;
 }
 

@@ -1,0 +1,43 @@
+name: Copr build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  copr:
+    runs-on: ubuntu-latest
+    container: quay.io/fedora/fedora:latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: dnf install -y rpm-build copr-cli git
+
+      - name: Build source RPM
+        run: |
+          VER=$(grep -oP '^Version:\s+\K\S+' packaging/dms-companion.spec)
+          git archive --prefix=dms-companion-$VER/ -o dms-companion-$VER.tar.gz HEAD
+          mkdir -p ~/rpmbuild/SOURCES ~/rpmbuild/SPECS ~/rpmbuild/SRPMS
+          cp dms-companion-$VER.tar.gz ~/rpmbuild/SOURCES/
+          cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
+          rpmbuild -bs ~/rpmbuild/SPECS/dms-companion.spec
+          ls -l ~/rpmbuild/SRPMS/
+
+      - name: Configure copr-cli
+        run: |
+          mkdir -p ~/.config
+          cat > ~/.config/copr <<EOF
+          [copr-cli]
+          login = github-actions
+          username = ${{ secrets.COPR_USERNAME }}
+          token = ${{ secrets.COPR_TOKEN }}
+          copr_url = https://copr.fedorainfracloud.org
+          EOF
+
+      - name: Trigger Copr build
+        run: |
+          SRPM=$(ls ~/rpmbuild/SRPMS/*.src.rpm | head -1)
+          copr-cli build anifyuliansyah/dms-companion "$SRPM" --nowait
