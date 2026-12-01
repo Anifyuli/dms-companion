@@ -85,6 +85,7 @@ private:
     bool m_shuttingDown = false;
 
     void appendLog(const QString &line);
+    void ensureSplashSetup();
     void setBusy(bool busy);
     void parseStatus(const QString &output);
     void parseTheme(const QString &output);

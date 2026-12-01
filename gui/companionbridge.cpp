@@ -297,6 +297,7 @@ CompanionBridge::CompanionBridge(QObject *parent)
                     emit prefsChanged();
                 }
             });
+    ensureSplashSetup();
 }
 
 CompanionBridge::~CompanionBridge()
@@ -389,6 +390,62 @@ QVariantMap CompanionBridge::splashInfo() const
         QRegularExpression(QStringLiteral(R"DL("dms"\s*,\s*"version")DL")).match(text).hasMatch();
     info[QStringLiteral("bytes")] = static_cast<int>(file.size());
     return info;
+}
+
+void CompanionBridge::ensureSplashSetup()
+{
+    // First-run bootstrap: users without a Quickshell splash config get the
+    // packaged companion splash (driven by prefs.conf) at the conventional
+    // path, plus a user unit that registers it with the DMS session.
+    const QString target = configDir(QStringLiteral("quickshell")) +
+                           QStringLiteral("/dms-splash/shell.qml");
+    if (QFileInfo(target).isFile()) {
+        return;
+    }
+    const QString source = companionSplashPath();
+    if (source.isEmpty()) {
+        return;
+    }
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    if (!QFile::copy(source, target)) {
+        appendLog(QStringLiteral("gagal menyalin splash / splash copy failed: ") + target);
+        return;
+    }
+
+    const QString unitDirPath = configDir(QStringLiteral("systemd/user"));
+    const QString unitPath = unitDirPath + QStringLiteral("/dms-splash.service");
+    if (!QFileInfo(unitPath).exists()) {
+        QDir().mkpath(unitDirPath);
+        QFile unit(unitPath);
+        if (unit.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            unit.write("[Unit]\n"
+                       "Description=DMS loading splash (dms-companion)\n"
+                       "PartOf=graphical-session.target\n"
+                       "After=graphical-session-pre.target\n"
+                       "Before=graphical-session.target dms.service\n"
+                       "Wants=dms.service\n"
+                       "\n"
+                       "[Service]\n"
+                       "Type=simple\n"
+                       "Environment=QS_DISABLE_CRASH_HANDLER=1\n"
+                       "Environment=QT_LOGGING_RULES=qt.qpa.services.warning=false\n"
+                       "ExecStart=/usr/bin/quickshell --no-duplicate -p %h/.config/quickshell/dms-splash/shell.qml\n"
+                       "Restart=on-failure\n"
+                       "RestartSec=1\n"
+                       "\n"
+                       "[Install]\n"
+                       "WantedBy=graphical-session.target\n");
+        }
+    }
+    QProcess::execute(QStringLiteral("systemctl"),
+                      {QStringLiteral("--user"), QStringLiteral("daemon-reload")});
+    QProcess::execute(QStringLiteral("systemctl"),
+                      {QStringLiteral("--user"), QStringLiteral("enable"),
+                       QStringLiteral("dms-splash.service")});
+    appendLog(QStringLiteral("splash companion dipasang & didaftarkan / companion splash "
+                             "installed and registered: ") +
+              target);
+    emit splashInfoChanged();
 }
 
 void CompanionBridge::refreshSplashInfo()
