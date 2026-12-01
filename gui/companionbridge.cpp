@@ -952,6 +952,8 @@ QVariantMap CompanionBridge::splashPrefs() const
     prefs[QStringLiteral("indicator")] = QStringLiteral("bar");
     prefs[QStringLiteral("logoSize")] = 0;
     prefs[QStringLiteral("duxLogoSize")] = 0;
+    prefs[QStringLiteral("indicatorColor")] = QString();
+    prefs[QStringLiteral("spinnerStyle")] = QStringLiteral("arc");
     prefs[QStringLiteral("showVersion")] = QStringLiteral("false");
     prefs[QStringLiteral("splashAvailable")] = !companionSplashPath().isEmpty();
 
@@ -999,6 +1001,15 @@ QVariantMap CompanionBridge::splashPrefs() const
     const int duxLogoSize = stored.value(QStringLiteral("duxLogoSize")).toInt(&duxLogoSizeOk);
     if (duxLogoSizeOk && (duxLogoSize == 0 || (duxLogoSize >= 8 && duxLogoSize <= 256))) {
         prefs[QStringLiteral("duxLogoSize")] = duxLogoSize;
+    }
+    const QString indicatorColor = stored.value(QStringLiteral("indicatorColor")).toString();
+    if (indicatorColor.isEmpty() || hexColor.match(indicatorColor).hasMatch()) {
+        prefs[QStringLiteral("indicatorColor")] = indicatorColor;
+    }
+    const QString spinnerStyle = stored.value(QStringLiteral("spinnerStyle")).toString();
+    if (spinnerStyle == QStringLiteral("arc") || spinnerStyle == QStringLiteral("dots") ||
+        spinnerStyle == QStringLiteral("pulse")) {
+        prefs[QStringLiteral("spinnerStyle")] = spinnerStyle;
     }
     const QString showVersion = stored.value(QStringLiteral("showVersion")).toString();
     if (showVersion == QStringLiteral("true") || showVersion == QStringLiteral("false")) {
@@ -1057,6 +1068,12 @@ bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
         bool ok = false;
         const int size = v.toInt(&ok);
         valid = ok && (size == 0 || (size >= 8 && size <= 256));
+    } else if (key == QStringLiteral("indicatorColor")) {
+        static const QRegularExpression hexColor(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+        valid = v.isEmpty() || hexColor.match(v).hasMatch();
+    } else if (key == QStringLiteral("spinnerStyle")) {
+        valid = v == QStringLiteral("arc") || v == QStringLiteral("dots") ||
+                v == QStringLiteral("pulse");
     } else if (key == QStringLiteral("showVersion")) {
         valid = v == QStringLiteral("true") || v == QStringLiteral("false");
     } else if (key == QStringLiteral("title")) {
@@ -1139,7 +1156,8 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
         values[QStringLiteral("message")] = prefs.value(QStringLiteral("message")).toString();
         values[QStringLiteral("layout")] = prefs.value(QStringLiteral("layout")).toString();
         for (const char *key : {"logo", "font", "bgColor", "textColor", "indicator",
-                                "logoSize", "duxLogoSize", "showVersion"}) {
+                                "logoSize", "duxLogoSize", "indicatorColor", "spinnerStyle",
+                                "showVersion"}) {
             values[QLatin1String(key)] = prefs.value(QLatin1String(key)).toString();
         }
         const int duration = prefs.value(QStringLiteral("duration")).toInt();
@@ -1150,7 +1168,7 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
         for (const char *key : {"enabled", "theme", "layout", "accent", "title",
                                 "message", "duration", "logo", "font", "bgColor",
                                 "textColor", "indicator", "logoSize", "duxLogoSize",
-                                "showVersion"}) {
+                                "indicatorColor", "spinnerStyle", "showVersion"}) {
             const QVariant ov = overrides.value(QLatin1String(key));
             if (ov.isValid()) {
                 values[QLatin1String(key)] = ov.toString();

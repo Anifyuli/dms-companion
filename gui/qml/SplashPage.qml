@@ -32,10 +32,28 @@ Item {
             bgColor: String(p.bgColor || ""),
             textColor: String(p.textColor || ""),
             indicator: String(p.indicator || "bar"),
+            indicatorColor: String(p.indicatorColor || ""),
+            spinnerStyle: String(p.spinnerStyle || "arc"),
             logoSize: Number(p.logoSize) || 0,
             duxLogoSize: Number(p.duxLogoSize) || 0,
             showVersion: p.showVersion === true || p.showVersion === "true"
         };
+    }
+
+    function useDetectedSplash() {
+        const info = page.info || {};
+        const hex = function(v) {
+            const m = /#[0-9a-fA-F]{6}/.exec(String(v || ""));
+            return m ? m[0] : "";
+        };
+        page.draft.layout = "brand";
+        page.draft.title = String(info.brand || page.draft.title || "");
+        page.draft.bgColor = hex(info.background) || page.draft.bgColor;
+        page.draft.textColor = hex(info.textColor) || page.draft.textColor;
+        page.draft.font = String(info.fontFamily || page.draft.font || "");
+        page.draft.logo = String(info.logo || page.draft.logo || "");
+        page.draft.indicatorColor = hex(info.spinnerActive) || page.draft.indicatorColor;
+        page.draft.showVersion = true;
     }
 
     function applyDraft() {
@@ -52,6 +70,8 @@ Item {
         companion.setSplashPref("bgColor", String(d.bgColor || ""));
         companion.setSplashPref("textColor", String(d.textColor || ""));
         companion.setSplashPref("indicator", String(d.indicator || "bar"));
+        companion.setSplashPref("indicatorColor", String(d.indicatorColor || ""));
+        companion.setSplashPref("spinnerStyle", String(d.spinnerStyle || "arc"));
         companion.setSplashPref("logoSize", String(d.logoSize || 0));
         companion.setSplashPref("duxLogoSize", String(d.duxLogoSize || 0));
         companion.setSplashPref("showVersion", d.showVersion ? "true" : "false");
@@ -314,6 +334,43 @@ Item {
 
             SettingRow {
                 style: page.style
+                title: page.tr.t("splashIndicatorColor")
+                glyphName: "palette"
+
+                DuxField {
+                    id: indicatorColorField
+                    Layout.preferredWidth: 200
+                    style: page.style
+                    text: page.draft.indicatorColor || ""
+                    onEditingFinished: page.draft.indicatorColor = text
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("splashSpinnerStyle")
+                glyphName: "status"
+
+                DuxCombo {
+                    id: spinnerStyleCombo
+                    Layout.preferredWidth: 200
+                    style: page.style
+                    model: [page.tr.t("spinnerArc"), page.tr.t("spinnerDots"),
+                            page.tr.t("spinnerPulse")]
+                    property var values: ["arc", "dots", "pulse"]
+                    Component.onCompleted: {
+                        const v = String(page.draft.spinnerStyle || "arc")
+                        spinnerStyleCombo.currentIndex =
+                            v === "dots" ? 1 : v === "pulse" ? 2 : 0
+                    }
+                    onActivated: function(index) {
+                        page.draft.spinnerStyle = spinnerStyleCombo.values[index]
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
                 title: page.tr.t("splashLogoSize")
                 subtitle: page.tr.t("logoSizeAuto")
                 glyphName: "splash"
@@ -409,6 +466,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashBrand")
+                    glyphName: "status"
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.info.brand || "-"
@@ -420,6 +478,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashActiveLogo")
+                    glyphName: "splash"
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.info.logo || "-"
@@ -433,6 +492,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashFooterLogo")
+                    glyphName: "splash"
                     last: true
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
@@ -452,6 +512,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashBackground")
+                    glyphName: "palette"
                     RowLayout {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 8
@@ -474,6 +535,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashActiveText")
+                    glyphName: "palette"
                     RowLayout {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 8
@@ -496,6 +558,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashActiveFont")
+                    glyphName: "status"
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.info.fontFamily || "-"
@@ -533,6 +596,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashTimeout")
+                    glyphName: "status"
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: (page.info.timeoutMs || "-") + " ms"
@@ -544,6 +608,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashExitOnReady")
+                    glyphName: "check"
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.boolText(page.info.exitOnReady)
@@ -555,6 +620,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashVersionCmd")
+                    glyphName: "version"
                     last: true
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
@@ -578,6 +644,14 @@ Item {
                 font.pixelSize: 12
                 color: page.style ? page.style.onSurfaceVariant : "#777777"
                 wrapMode: Text.Wrap
+            }
+
+            DuxButton {
+                style: page.style
+                text: page.tr.t("useDetectedSplash")
+                visible: page.info.available
+                enabled: !companion.busy
+                onClicked: page.useDetectedSplash()
             }
 
             DuxButton {

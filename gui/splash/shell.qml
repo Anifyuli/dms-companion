@@ -35,6 +35,8 @@ ShellRoot {
         indicator: "bar",
         logoSize: 0,
         duxLogoSize: 0,
+        indicatorColor: "",
+        spinnerStyle: "arc",
         showVersion: "false",
         enabled: true
     })
@@ -111,6 +113,65 @@ ShellRoot {
         return root.prefs.showVersion === true || root.prefs.showVersion === "true";
     }
 
+    function indicatorColor() {
+        const c = root.prefs.indicatorColor || "";
+        return /^#[0-9a-fA-F]{6}$/.test(c) ? c : root.pal.bar;
+    }
+
+    function paintSpinner(ctx, size) {
+        ctx.reset();
+        const cx = size / 2;
+        const cy = size / 2;
+        const radius = cx - 5;
+        const style = root.prefs.spinnerStyle || "arc";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        if (style === "dots") {
+            ctx.fillStyle = root.pal.track;
+            for (let i = 0; i < 12; ++i) {
+                const a = i * Math.PI / 6 - Math.PI / 2;
+                ctx.beginPath();
+                ctx.arc(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = root.indicatorColor();
+            const head = Math.floor(root.angle / 30) % 12;
+            for (let k = 0; k < 4; ++k) {
+                const i = (head + k) % 12;
+                const a = i * Math.PI / 6 - Math.PI / 2;
+                ctx.globalAlpha = 1 - k * 0.28;
+                ctx.beginPath();
+                ctx.arc(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, 2.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            return;
+        }
+        if (style === "pulse") {
+            const pulse = (Math.sin(root.angle * Math.PI / 180) + 1) / 2;
+            ctx.globalAlpha = 0.35 + 0.5 * pulse;
+            ctx.strokeStyle = root.indicatorColor();
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius - 2 - 2 * pulse, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 0.18;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            return;
+        }
+        ctx.strokeStyle = root.pal.track;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = root.indicatorColor();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, root.angle * Math.PI / 180,
+            (root.angle + 235) * Math.PI / 180);
+        ctx.stroke();
+    }
+
     readonly property var pal: root.palette()
 
     function applyPrefs(text) {
@@ -128,6 +189,8 @@ ShellRoot {
             indicator: root.prefs.indicator,
             logoSize: root.prefs.logoSize,
             duxLogoSize: root.prefs.duxLogoSize,
+            indicatorColor: root.prefs.indicatorColor,
+            spinnerStyle: root.prefs.spinnerStyle,
             showVersion: root.prefs.showVersion,
             enabled: root.prefs.enabled
         };
@@ -235,6 +298,7 @@ ShellRoot {
         visible: root.prefs.layout === "brand"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: -24
         spacing: 12
 
         Image {
@@ -256,24 +320,7 @@ ShellRoot {
             visible: root.prefs.layout === "brand"
 
             onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                const cx = width / 2;
-                const cy = height / 2;
-                const radius = cx - 5;
-
-                ctx.lineWidth = 4;
-                ctx.lineCap = "round";
-                ctx.strokeStyle = root.pal.track;
-                ctx.beginPath();
-                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-                ctx.stroke();
-
-                ctx.strokeStyle = root.pal.bar;
-                ctx.beginPath();
-                ctx.arc(cx, cy, radius, root.angle * Math.PI / 180,
-                    (root.angle + 235) * Math.PI / 180);
-                ctx.stroke();
+                root.paintSpinner(getContext("2d"), width);
             }
         }
     }
@@ -354,7 +401,7 @@ ShellRoot {
             width: Math.min(220, splash.width / 2)
             height: 4
             radius: 2
-            color: root.pal.bar
+            color: root.indicatorColor()
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: -46
@@ -381,22 +428,7 @@ ShellRoot {
                      root.prefs.indicator === "spinner"
 
             onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                const cx = width / 2;
-                const cy = height / 2;
-                const radius = cx - 5;
-                ctx.lineWidth = 4;
-                ctx.lineCap = "round";
-                ctx.strokeStyle = root.pal.track;
-                ctx.beginPath();
-                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.strokeStyle = root.pal.bar;
-                ctx.beginPath();
-                ctx.arc(cx, cy, radius, root.angle * Math.PI / 180,
-                    (root.angle + 235) * Math.PI / 180);
-                ctx.stroke();
+                root.paintSpinner(getContext("2d"), width);
             }
         }
 
@@ -405,7 +437,7 @@ ShellRoot {
             visible: root.prefs.layout === "bottom"
             width: splash.width
             height: 3
-            color: root.pal.bar
+            color: root.indicatorColor()
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -413,7 +445,7 @@ ShellRoot {
             Rectangle {
                 height: parent.height
                 width: parent.width * root.progress
-                color: root.pal.bar
+                color: root.indicatorColor()
             }
         }
 
