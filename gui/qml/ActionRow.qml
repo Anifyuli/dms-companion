@@ -162,13 +162,13 @@ Item {
             }
 
             DuxButton {
-                visible: action.daemonUnit.length > 0 && !action.powerSwitch
+                visible: action.daemonUnit.length > 0
                 style: action.style
                 quiet: true
-                text: action.isActive() ? action.tr.t("stop") : action.tr.t("start")
+                text: action.serviceActive() ? action.tr.t("stop") : action.tr.t("start")
                 enabled: !companion.busy
                 onClicked: companion.runSystemctl([
-                    action.isActive() ? "disable" : "enable", "--now", action.daemonUnit
+                    action.serviceActive() ? "disable" : "enable", "--now", action.daemonUnit
                 ])
             }
         }
