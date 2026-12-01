@@ -8,9 +8,10 @@ Popup {
     property var style
     property var tr
 
-    anchors.centerIn: parent
+    x: (parent.width - width) / 2
+    y: (parent.height - height) / 2
     width: 460
-    height: Math.min(creditsColumn.implicitHeight + 48, 560)
+    height: 540
     padding: 0
     modal: true
     focus: true
@@ -24,7 +25,6 @@ Popup {
     }
 
     ColumnLayout {
-        id: creditsColumn
         anchors.fill: parent
         anchors.margins: 24
         spacing: dialog.style ? dialog.style.spacingM : 12

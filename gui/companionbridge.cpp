@@ -273,7 +273,7 @@ bool runDmsJson(const QStringList &args, QJsonObject *result, QString *error)
 } // namespace
 
 CompanionBridge::CompanionBridge(QObject *parent)
-    : QObject(parent), m_theme(defaultTheme())
+    : QObject(parent), m_theme(loadThemeCache())
 {
     connect(&m_command, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
             &CompanionBridge::onCommandFinished);
@@ -787,6 +787,7 @@ void CompanionBridge::parseTheme(const QString &output)
     }
     if (next != m_theme) {
         m_theme = next;
+        writeIni(themeCachePath(), next);
         emit themeChanged();
     }
 }
@@ -894,6 +895,25 @@ QString CompanionBridge::splashConfigPath() const
         }
     }
     return QString();
+}
+
+QString CompanionBridge::themeCachePath() const
+{
+    return configDir(QStringLiteral("dms-companion-gui")) +
+           QStringLiteral("/theme.conf");
+}
+
+QVariantMap CompanionBridge::loadThemeCache() const
+{
+    const QVariantMap cached = readIni(themeCachePath());
+    if (cached.isEmpty()) {
+        return defaultTheme();
+    }
+    QVariantMap theme = defaultTheme();
+    for (auto it = cached.constBegin(); it != cached.constEnd(); ++it) {
+        theme[it.key()] = it.value();
+    }
+    return theme;
 }
 
 QString CompanionBridge::splashPrefsPath() const
