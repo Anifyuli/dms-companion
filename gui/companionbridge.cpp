@@ -396,20 +396,22 @@ void CompanionBridge::ensureSplashSetup()
 {
     // First-run bootstrap: users without a Quickshell splash config get the
     // packaged companion splash (driven by prefs.conf) at the conventional
-    // path, plus a user unit that registers it with the DMS session.
+    // path. The dms-splash user unit is created when missing and always
+    // re-enabled so the splash actually runs at the next login.
     const QString target = configDir(QStringLiteral("quickshell")) +
                            QStringLiteral("/dms-splash/shell.qml");
-    if (QFileInfo(target).isFile()) {
-        return;
-    }
-    const QString source = companionSplashPath();
-    if (source.isEmpty()) {
-        return;
-    }
-    QDir().mkpath(QFileInfo(target).absolutePath());
-    if (!QFile::copy(source, target)) {
-        appendLog(QStringLiteral("gagal menyalin splash / splash copy failed: ") + target);
-        return;
+    if (!QFileInfo(target).isFile()) {
+        const QString source = companionSplashPath();
+        if (source.isEmpty()) {
+            return;
+        }
+        QDir().mkpath(QFileInfo(target).absolutePath());
+        if (!QFile::copy(source, target)) {
+            appendLog(QStringLiteral("gagal menyalin splash / splash copy failed: ") + target);
+            return;
+        }
+        appendLog(QStringLiteral("splash companion dipasang / companion splash installed: ") +
+                  target);
     }
 
     const QString unitDirPath = configDir(QStringLiteral("systemd/user"));
@@ -442,9 +444,6 @@ void CompanionBridge::ensureSplashSetup()
     QProcess::execute(QStringLiteral("systemctl"),
                       {QStringLiteral("--user"), QStringLiteral("enable"),
                        QStringLiteral("dms-splash.service")});
-    appendLog(QStringLiteral("splash companion dipasang & didaftarkan / companion splash "
-                             "installed and registered: ") +
-              target);
     emit splashInfoChanged();
 }
 
