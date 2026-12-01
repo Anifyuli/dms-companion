@@ -8,6 +8,7 @@ on:
 jobs:
   copr:
     runs-on: ubuntu-latest
+    environment: env
     container: quay.io/fedora/fedora:latest
 
     steps:
