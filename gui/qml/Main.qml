@@ -195,9 +195,77 @@ ApplicationWindow {
         }
     }
 
+    property string toastText: ""
+    property bool toastOk: true
+    property bool toastVisible: false
+
+    function showToast(ok, text) {
+        toastOk = ok
+        toastText = text
+        toastVisible = true
+        toastTimer.restart()
+    }
+
+    Timer {
+        id: toastTimer
+        interval: 2600
+        onTriggered: win.toastVisible = false
+    }
+
+    Rectangle {
+        visible: win.toastVisible
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 28
+        width: toastRow.implicitWidth + 36
+        height: 42
+        radius: 21
+        color: win.style ? win.style.controlNestedColor : "#2b292f"
+        border.color: win.style ? win.style.alpha(win.style.outline, 0.6) : "#49454f"
+        border.width: 1
+        z: 100
+
+        Behavior on opacity {
+            NumberAnimation { duration: 160 }
+        }
+        opacity: visible ? 1.0 : 0.0
+
+        Row {
+            id: toastRow
+            anchors.centerIn: parent
+            spacing: 10
+
+            DuxIcon {
+                width: 16
+                height: 16
+                anchors.verticalCenter: parent.verticalCenter
+                style: win.style
+                name: win.toastOk ? "check" : "close"
+                color: win.toastOk
+                       ? (win.style ? win.style.primary : "#8ab4f8")
+                       : (win.style ? win.style.onSurfaceVariant : "#cac4cf")
+                size: 16
+            }
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: win.toastText
+                font.family: win.style ? win.style.fontFamily : ""
+                font.pixelSize: 13
+                color: win.style ? win.style.onSurface : "#e6e0e9"
+                elide: Text.ElideRight
+                width: Math.min(implicitWidth, 460)
+            }
+        }
+    }
+
     Connections {
         target: companion
-        onCommandFinished: companion.refresh()
+        function onCommandFinished(label, success, output) {
+            companion.refresh()
+            var prefix = success ? win.tr.t("done") : win.tr.t("failed")
+            win.showToast(success, prefix + " — " + label)
+        }
     }
 
     // Live values (e.g. Bluetooth power toggled from the desktop widget)
