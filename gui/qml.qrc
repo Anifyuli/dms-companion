@@ -28,7 +28,6 @@
         <file alias="LibreOfficePage.qml">qml/LibreOfficePage.qml</file>
         <file alias="StatusPage.qml">qml/StatusPage.qml</file>
         <file alias="StatusStateRow.qml">qml/StatusStateRow.qml</file>
-        <file alias="CreditsDialog.qml">qml/CreditsDialog.qml</file>
         <file alias="Main.qml">qml/Main.qml</file>
     </qresource>
     <qresource prefix="/assets">

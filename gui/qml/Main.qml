@@ -103,13 +103,6 @@ ApplicationWindow {
                         spacing: headerArea.inset
                         z: 1
 
-                        DuxWindowButton {
-                            style: win.style
-                            glyphName: "status"
-                            Accessible.name: win.tr.t("creditsTitle")
-                            onClicked: creditsDialog.open()
-                        }
-
                         DuxCombo {
                             visible: headerArea.width > 420
                             id: languageCombo
