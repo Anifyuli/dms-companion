@@ -1,0 +1,16 @@
+# SRPM generator for Copr SCM builds (method: make_srpm).
+# Copr runs: make -f .copr/Makefile srpm outdir=<dir> spec=<path>
+# inside a mock chroot with network access and root privileges.
+
+VERSION := $(shell grep -oP '^Version:\s+\K\S+' packaging/dms-companion.spec)
+
+srpm:
+	dnf -y install rpm-build
+	tar --exclude=.git --exclude=__pycache__ --exclude='*.pyc' \
+	    -czf /tmp/dms-companion-$(VERSION).tar.gz \
+	    --transform 's,^\.,dms-companion-$(VERSION),' .
+	mkdir -p rpmbuild/SOURCES rpmbuild/SPECS
+	cp /tmp/dms-companion-$(VERSION).tar.gz rpmbuild/SOURCES/
+	cp $(spec) rpmbuild/SPECS/dms-companion.spec
+	rpmbuild -D"_topdir $(CURDIR)/rpmbuild" -D"_srcrpmdir $(outdir)" \
+	    -bs rpmbuild/SPECS/dms-companion.spec
