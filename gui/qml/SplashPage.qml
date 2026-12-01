@@ -633,18 +633,21 @@ Item {
 
         }
 
+        Label {
+            Layout.fillWidth: true
+            visible: page.info.available || page.companionSplashAvailable
+            text: page.tr.t("splashPreviewHint")
+            font.pixelSize: 12
+            color: page.style ? page.style.onSurfaceVariant : "#777777"
+            wrapMode: Text.Wrap
+        }
+
         RowLayout {
             Layout.fillWidth: true
             visible: page.info.available || page.companionSplashAvailable
             spacing: page.style ? page.style.spacingM : 12
 
-            Label {
-                Layout.fillWidth: true
-                text: page.tr.t("splashPreviewHint")
-                font.pixelSize: 12
-                color: page.style ? page.style.onSurfaceVariant : "#777777"
-                wrapMode: Text.Wrap
-            }
+            Item { Layout.fillWidth: true }
 
             DuxButton {
                 style: page.style
