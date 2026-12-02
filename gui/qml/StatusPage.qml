@@ -10,6 +10,8 @@ Item {
 
     readonly property var status: companion.status
 
+    Component.onCompleted: companion.refreshDaemonLog()
+
     function stateValue(key, suffix) {
         return String(page.status[key + "." + suffix] || "")
     }
@@ -324,6 +326,75 @@ Item {
                         text: page.tr.t("clear")
                         enabled: !companion.busy && companion.log.length > 0
                         onClicked: companion.clearLog()
+                    }
+                }
+            }
+        }
+
+        SectionLabel {
+            Layout.fillWidth: true
+            style: page.style
+            text: page.tr.t("daemonLog")
+        }
+
+        SettingsGroup {
+            Layout.fillWidth: true
+            style: page.style
+
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: 220
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: page.style ? page.style.radiusS : 8
+                    color: page.style ? page.style.controlNestedColor : "#1e1e24"
+                }
+
+                Flickable {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    contentWidth: width
+                    contentHeight: daemonLogText.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    Text {
+                        id: daemonLogText
+                        width: parent.width
+                        text: companion.daemonLog.length > 0
+                              ? companion.daemonLog : "—"
+                        font.family: page.style ? page.style.monoFontFamily : "monospace"
+                        font.pixelSize: 11
+                        color: page.style ? page.style.onSurfaceVariant : "#9a958f"
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("daemonLog")
+                last: true
+
+                Row {
+                    spacing: page.style ? page.style.spacingM : 8
+
+                    DuxButton {
+                        style: page.style
+                        variant: "outlined"
+                        glyphName: "sync_alt"
+                        text: page.tr.t("refresh")
+                        onClicked: companion.refreshDaemonLog()
+                    }
+
+                    DuxButton {
+                        style: page.style
+                        variant: "outlined"
+                        glyphName: "content_copy"
+                        text: page.tr.t("copy")
+                        enabled: companion.daemonLog.length > 0
+                        onClicked: companion.copyDaemonLog()
                     }
                 }
             }

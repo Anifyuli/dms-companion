@@ -302,6 +302,8 @@ CompanionBridge::CompanionBridge(QObject *parent)
             &CompanionBridge::onStatusFinished);
     connect(&m_previewProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
             &CompanionBridge::onPreviewFinished);
+    connect(&m_daemonLogProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            &CompanionBridge::onDaemonLogFinished);
     connect(&m_previewProcess, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (m_shuttingDown) {
             return;
@@ -325,7 +327,8 @@ CompanionBridge::CompanionBridge(QObject *parent)
 CompanionBridge::~CompanionBridge()
 {
     m_shuttingDown = true;
-    QProcess *processes[] = {&m_command, &m_statusProcess, &m_previewProcess};
+    QProcess *processes[] = {&m_command, &m_statusProcess, &m_previewProcess,
+                             &m_daemonLogProcess};
     for (QProcess *process : processes) {
         if (process->state() != QProcess::NotRunning) {
             process->kill();
@@ -2074,6 +2077,49 @@ void CompanionBridge::copyLog()
 {
     if (!m_log.isEmpty() && QGuiApplication::clipboard()) {
         QGuiApplication::clipboard()->setText(m_log);
+    }
+}
+
+void CompanionBridge::refreshDaemonLog()
+{
+    if (m_daemonLogProcess.state() != QProcess::NotRunning) {
+        return;
+    }
+    static const QStringList units = {
+        QStringLiteral("dms-companion-icons.service"),
+        QStringLiteral("dms-companion-papirus-icons.service"),
+        QStringLiteral("dms-companion-libreoffice-icons.service"),
+        QStringLiteral("dms-companion-kitty.service"),
+        QStringLiteral("dms-companion-kvantum.service"),
+        QStringLiteral("dms-companion-bluetooth.service"),
+        QStringLiteral("dms-splash.service"),
+    };
+    QStringList args{QStringLiteral("--user"), QStringLiteral("--no-pager"),
+                     QStringLiteral("-o"), QStringLiteral("short-iso"),
+                     QStringLiteral("-n"), QStringLiteral("300")};
+    for (const QString &unit : units) {
+        args << QStringLiteral("-u") << unit;
+    }
+    m_daemonLogProcess.start(QStringLiteral("journalctl"), args);
+}
+
+void CompanionBridge::onDaemonLogFinished(int, QProcess::ExitStatus)
+{
+    if (m_shuttingDown) {
+        return;
+    }
+    QString text = QString::fromUtf8(m_daemonLogProcess.readAllStandardOutput()).trimmed();
+    if (text.size() > kLogLimit) {
+        text = text.right(kLogLimit);
+    }
+    m_daemonLog = text;
+    emit daemonLogChanged();
+}
+
+void CompanionBridge::copyDaemonLog()
+{
+    if (!m_daemonLog.isEmpty() && QGuiApplication::clipboard()) {
+        QGuiApplication::clipboard()->setText(m_daemonLog);
     }
 }
 

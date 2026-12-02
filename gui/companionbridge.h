@@ -22,6 +22,7 @@ class CompanionBridge : public QObject
     Q_PROPERTY(QVariantMap panelPrefs READ panelPrefs NOTIFY prefsChanged)
     Q_PROPERTY(QString libreOfficeFamily READ libreOfficeFamily NOTIFY prefsChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(QString daemonLog READ daemonLog NOTIFY daemonLogChanged)
 
 public:
     explicit CompanionBridge(QObject *parent = nullptr);
@@ -37,6 +38,8 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void clearLog();
     Q_INVOKABLE void copyLog();
+    Q_INVOKABLE void refreshDaemonLog();
+    Q_INVOKABLE void copyDaemonLog();
     Q_INVOKABLE void reportSave(const QString &label, bool ok);
 
     QVariantMap splashInfo() const;
@@ -61,6 +64,7 @@ public:
     Q_INVOKABLE bool setPanelTarget(const QString &selector, const QString &value);
 
     QString libreOfficeFamily() const;
+    QString daemonLog() const { return m_daemonLog; }
     QString language() const { return m_language; }
     void setLanguage(const QString &language);
     Q_INVOKABLE bool setLibreOfficeFamily(const QString &family);
@@ -72,6 +76,7 @@ public:
 
 signals:
     void logChanged();
+    void daemonLogChanged();
     void languageChanged();
     void busyChanged();
     void statusChanged();
@@ -86,6 +91,7 @@ private slots:
     void onCommandFinished(int exitCode, QProcess::ExitStatus exitStatus);
     void onCommandError(QProcess::ProcessError error);
     void onStatusFinished(int exitCode, QProcess::ExitStatus exitStatus);
+    void onDaemonLogFinished(int exitCode, QProcess::ExitStatus exitStatus);
     void onPreviewFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
 private:
@@ -121,8 +127,10 @@ private:
     QProcess m_command;
     QProcess m_statusProcess;
     QProcess m_previewProcess;
+    QProcess m_daemonLogProcess;
     QTemporaryDir *m_previewDir = nullptr;
     QString m_log;
+    QString m_daemonLog;
     QString m_language;
     QString m_commandLabel;
     QVariantMap m_status;
