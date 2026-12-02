@@ -254,6 +254,39 @@ static void test_libreoffice_palette(void)
     CHECK(light.color[DMS_LO_WINDOW_COLOR] == 66051);
 }
 
+static void test_papirus_shades(void)
+{
+    static const char *const dark_scheme =
+        "[Colors:Selection]\n"
+        "BackgroundNormal=125,174,163\n"
+        "BackgroundAlternate=53,90,88\n"
+        "ForegroundNormal=27,27,27\n";
+    static const char *const light_scheme =
+        "[Colors:Selection]\n"
+        "BackgroundNormal=69,112,122\n"
+        "BackgroundAlternate=79,127,141\n"
+        "ForegroundNormal=242,229,188\n";
+    DmsPalette palette = {0};
+    unsigned int body = 0;
+    unsigned int edge = 0;
+    unsigned int glyph = 0;
+
+    dms_palette_from_text(dark_scheme, DMS_MODE_DARK, &palette);
+    dms_papirus_shades(&palette, &body, &edge, &glyph);
+    CHECK(body == 0x7daea3);
+    CHECK(edge == 0x355a58);
+    CHECK(glyph == 0x1b1b1b);
+
+    dms_palette_from_text(light_scheme, DMS_MODE_LIGHT, &palette);
+    dms_papirus_shades(&palette, &body, &edge, &glyph);
+    CHECK(body == 0x4f7f8d);
+    CHECK(edge == 0x45707a);
+    CHECK(glyph == 0xf2e5bc);
+
+    dms_papirus_shades(NULL, &body, &edge, &glyph);
+    CHECK(body == 0x4f7f8d);
+}
+
 static void test_libreoffice_xcu_patch(void)
 {
     const char *base =
@@ -585,6 +618,7 @@ int main(void)
     test_libreoffice_style();
     test_libreoffice_config_family();
     test_libreoffice_palette();
+    test_papirus_shades();
     test_libreoffice_xcu_patch();
     test_libreoffice_xcu_appearance_patch();
     test_libreoffice_profile_current();

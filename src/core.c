@@ -821,6 +821,36 @@ unsigned int dms_palette_fingerprint(const DmsPalette *palette)
     return hash;
 }
 
+static unsigned int dms_luma(unsigned int rgb)
+{
+    unsigned int red = (rgb >> 16) & 0xffu;
+    unsigned int green = (rgb >> 8) & 0xffu;
+    unsigned int blue = rgb & 0xffu;
+
+    return 299u * red + 587u * green + 114u * blue;
+}
+
+void dms_papirus_shades(const DmsPalette *palette, unsigned int *body,
+                        unsigned int *edge, unsigned int *glyph)
+{
+    unsigned int primary;
+    unsigned int container;
+
+    if (!palette || !body || !edge || !glyph) {
+        return;
+    }
+    primary = palette->color[DMS_LO_ACCENT_COLOR];
+    container = palette->color[DMS_LO_ACTIVE_BORDER_COLOR];
+    if (dms_luma(primary) >= dms_luma(container)) {
+        *body = primary;
+        *edge = container;
+    } else {
+        *body = container;
+        *edge = primary;
+    }
+    *glyph = palette->color[DMS_LO_ACTIVE_TEXT_COLOR];
+}
+
 static const char *const libreoffice_color_names[DMS_LO_COLOR_COUNT] = {
     "WindowColor", "WindowTextColor", "BaseColor", "ButtonColor",
     "ButtonTextColor", "AccentColor", "DisabledColor", "DisabledTextColor",

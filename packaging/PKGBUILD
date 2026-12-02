@@ -1,7 +1,7 @@
 pkgname=('dms-companion' 'dms-companion-gui' 'dms-companion-gui-splash')
 pkgver=0.1.0
 pkgrel=59
-pkgdesc='C CLI and user daemons for DMS, LibreOffice, Kitty, Kvantum and Bluetooth sync'
+pkgdesc='C CLI and user daemons for DMS, Flatpak, LibreOffice, Kitty, Kvantum, Papirus and Bluetooth sync'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Anifyuli/dms-companion'
 license=('MIT')
@@ -35,7 +35,7 @@ check() {
 }
 
 package_dms-companion() {
-  pkgdesc='C CLI and user daemons for DMS, LibreOffice, Kitty, Kvantum and Bluetooth sync'
+  pkgdesc='C CLI and user daemons for DMS, Flatpak, LibreOffice, Kitty, Kvantum, Papirus and Bluetooth sync'
   depends=('glib2' 'jq' 'coreutils' 'polkit')
 
   cd "dms-companion-$pkgver"

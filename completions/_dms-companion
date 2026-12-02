@@ -12,6 +12,7 @@ _dms_companion() {
             commands=(
                 'workspace:Cycle Niri workspaces with wrap-around'
                 'flatpak-icons:Apply or watch Flatpak icon themes'
+                'papirus-icons:Apply or watch Papirus folder icon themes'
                 'libreoffice-icons:Apply, list, or watch LibreOffice icons and theme'
                 'bluetooth:Apply, toggle, watch, or fix Bluetooth power'
                 'kitty:Apply or watch Kitty config reloads'
@@ -28,6 +29,11 @@ _dms_companion() {
                     ;;
                 flatpak-icons)
                     _values 'action' 'apply[Apply icon theme now]' 'daemon[Watch DMS mode]'
+                    ;;
+                papirus-icons)
+                    _values 'action' \
+                        'apply[Rebuild Papirus folder themes now]' \
+                        'daemon[Watch DMS palette and rebuild Papirus themes]'
                     ;;
                 libreoffice-icons)
                     _values 'action' \

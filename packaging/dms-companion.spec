@@ -8,7 +8,7 @@
 Name:           dms-companion
 Version:        0.1.0
 Release:        59%{?dist}
-Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty and Kvantum
+Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty, Kvantum and Papirus
 
 License:        MIT
 URL:            https://github.com/Anifyuli/dms-companion
@@ -61,11 +61,12 @@ starts on matching machines and never renders elsewhere.
 %description
 A small C program that adds the missing glue around DMS on Niri:
 wrap-around workspace cycling, Flatpak icon theme sync on light/dark
-switches, LibreOffice icon and appearance sync with a selectable family, Kitty
-color reloads when DMS rewrites its theme files, Kvantum theme switching that
-follows the DMS light/dark mode, and Bluetooth power state persistence. Ships as
-one CLI plus five systemd user daemons and one system unit that restores
-Bluetooth power before the greeter starts.
+switches, Papirus folder icon recoloring from the DMS palette, LibreOffice icon
+and appearance sync with a selectable family, Kitty color reloads when DMS
+rewrites its theme files, Kvantum theme switching that follows the DMS
+light/dark mode, and Bluetooth power state persistence. Ships as one CLI plus
+six systemd user daemons and one system unit that restores Bluetooth power
+before the greeter starts.
 
 %prep
 %autosetup -n %{name}-%{version}
@@ -90,18 +91,18 @@ Bluetooth power before the greeter starts.
 %endif
 
 %post
-%systemd_user_post dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service
+%systemd_user_post dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service
 %systemd_post dms-companion-bluetooth-early.service
 if [ $1 -ge 2 ] && [ -x %{_bindir}/systemctl ]; then
     %{_bindir}/systemctl preset dms-companion-bluetooth-early.service >/dev/null 2>&1 || :
 fi
 
 %preun
-%systemd_user_preun dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service
+%systemd_user_preun dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service
 %systemd_preun dms-companion-bluetooth-early.service
 
 %postun
-%systemd_user_postun_with_restart dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service
+%systemd_user_postun_with_restart dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service
 %systemd_postun dms-companion-bluetooth-early.service
 
 %if %{with gui}
@@ -123,6 +124,7 @@ fi
 %{_userunitdir}/dms-companion-bluetooth.service
 %{_userunitdir}/dms-companion-kitty.service
 %{_userunitdir}/dms-companion-kvantum.service
+%{_userunitdir}/dms-companion-papirus-icons.service
 %{_unitdir}/dms-companion-bluetooth-early.service
 %{_presetdir}/50-dms-companion.preset
 %{_mandir}/man1/dms-companion.1*

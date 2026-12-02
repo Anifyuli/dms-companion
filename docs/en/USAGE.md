@@ -1,10 +1,11 @@
 # Usage guide (English)
 
 `dms-companion` is a single C executable used alongside DMS on a Niri session.
-It handles seven small jobs that DMS or Niri do not cover by themselves:
-workspace wrap-around, Flatpak icon-theme mirroring, configurable LibreOffice
-icon and theme sync, Kitty color reloads, Kvantum theme switching, Bluetooth
-power-state persistence, and headless panel autohide configuration.
+It handles eight small jobs that DMS or Niri do not cover by themselves:
+workspace wrap-around, Flatpak icon-theme mirroring, Papirus folder-icon
+recoloring from the DMS palette, configurable LibreOffice icon and theme sync,
+Kitty color reloads, Kvantum theme switching, Bluetooth power-state persistence,
+and headless panel autohide configuration.
 An optional Qt/QML Material GUI acts only as a control plane over the CLI.
 
 For the project overview, packaging commands, and safety notes, see the
@@ -35,6 +36,8 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Focus previous workspace with wrap-around | `dms-companion workspace prev` |
 | Force icon-theme sync now | `dms-companion flatpak-icons apply` |
 | Run the Flatpak icon watcher in the foreground | `dms-companion flatpak-icons daemon` |
+| Rebuild Papirus folder themes from the DMS palette now | `dms-companion papirus-icons apply` |
+| Run the Papirus palette watcher | `dms-companion papirus-icons daemon` |
 | List installed LibreOffice icon styles | `dms-companion libreoffice-icons list` |
 | Apply configured LibreOffice icons and theme now | `dms-companion libreoffice-icons apply` |
 | Run the LibreOffice icon and theme watcher | `dms-companion libreoffice-icons daemon` |
@@ -52,8 +55,9 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 ## Shell completion
 
 Installed packages include completion for Bash, Zsh, and Fish. It covers the
-top-level subcommands and their actions, including `libreoffice-icons list`,
-`kitty daemon`, `kvantum daemon`, `bluetooth root-fix`, and `panel status`.
+top-level subcommands and their actions, including `papirus-icons apply`,
+`libreoffice-icons list`, `kitty daemon`, `kvantum daemon`,
+`bluetooth root-fix`, and `panel status`.
 
 | Shell | Installed path |
 | --- | --- |
@@ -104,6 +108,7 @@ Enable the user units after installation:
 ```sh
 $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
+$ systemctl --user enable --now dms-companion-papirus-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-kitty.service
 $ systemctl --user enable --now dms-companion-kvantum.service
@@ -114,20 +119,23 @@ Check status and logs:
 
 ```sh
 $ systemctl --user status dms-companion-icons.service
+$ systemctl --user status dms-companion-papirus-icons.service
 $ systemctl --user status dms-companion-libreoffice-icons.service
 $ systemctl --user status dms-companion-kitty.service
 $ systemctl --user status dms-companion-kvantum.service
 $ systemctl --user status dms-companion-bluetooth.service
 $ journalctl --user -u dms-companion-icons.service -f
+$ journalctl --user -u dms-companion-papirus-icons.service -f
 $ journalctl --user -u dms-companion-libreoffice-icons.service -f
 $ journalctl --user -u dms-companion-kitty.service -f
 $ journalctl --user -u dms-companion-kvantum.service -f
 $ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
-`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`,
-`dms-companion-kitty.service`, and `dms-companion-kvantum.service` restart
-always. `dms-companion-bluetooth.service` restarts only on failure. All five are
+`dms-companion-icons.service`, `dms-companion-papirus-icons.service`,
+`dms-companion-libreoffice-icons.service`, `dms-companion-kitty.service`, and
+`dms-companion-kvantum.service` restart always.
+`dms-companion-bluetooth.service` restarts only on failure. All six are
 `WantedBy=default.target`.
 
 ## How icon synchronization works
@@ -145,6 +153,37 @@ mode already applied and skips `"System Default"`.
 
 New Flatpak apps do not inherit the cached result. Run
 `dms-companion flatpak-icons apply` after installing one.
+
+## How Papirus folder icon recoloring works
+
+1. The generator reads the active palette from
+   `~/.local/share/color-schemes/DankMatugenDark.colors` and
+   `DankMatugenLight.colors`, falling back to `DankMatugen.colors`.
+2. It maps the selection background and alternate colors to the folder body and
+   edge. The lighter color becomes the body; the darker color becomes the edge.
+   The selection foreground becomes the glyph.
+3. For every folder or `user-*` icon with a teal Papirus source, it replaces the
+   three teal shades with the mapped palette colors and writes the SVG into
+   `Papirus-Dark-Gruvbox` and `Papirus-Light-Gruvbox` under
+   `~/.local/share/icons`.
+4. The `index.theme` file inherits the matching upstream Papirus theme, so
+   application icons keep their original colors.
+5. The generated theme names and palette fingerprints are cached in
+   `$XDG_STATE_HOME/dms-papirus-icons`.
+
+`papirus-icons apply` always regenerates both themes and clears the KDE icon
+cache. `papirus-icons daemon` checks both palette files every second, rebuilds
+when a fingerprint changes, retries missing targets every 30 seconds, and
+forces a Flatpak icon sync after a successful rebuild.
+
+The default suffix is `-Gruvbox`, so `iconThemeDark` and `iconThemeLight` in DMS
+should point to `Papirus-Dark-Gruvbox` and `Papirus-Light-Gruvbox`. Override
+`DMS_PAPIRUS_SOURCE_ROOT`, `DMS_PAPIRUS_ICON_ROOT` (or
+`PAPIRUS_GRUVBOX_ICON_ROOT`), and `DMS_PAPIRUS_SUFFIX` when another source or
+output tree is needed.
+
+Only folders are recolored. Papirus application icons, devices, and mimetypes
+stay as installed; for those, use the upstream theme or a dedicated icon pack.
 
 ## How LibreOffice icon and theme synchronization works
 
@@ -392,6 +431,7 @@ Only run it if the adapter is blocked again after reboot.
 | `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` | Splash choices edited by the GUI |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Selected Kvantum theme |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Last applied `mode:theme` |
+| `$XDG_STATE_HOME/dms-papirus-icons` | Generated Papirus theme names and palette fingerprints |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` | Last applied `mode:style:theme-v5:<palette fingerprint>` |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Icon/theme change waiting for LibreOffice exit |
 | `$XDG_STATE_HOME/bluetooth/power` | Last adapter power value |
@@ -411,6 +451,10 @@ No config files are rewritten by installation or removal.
 | Workspace cycling does nothing | `niri msg --json focused-output`, `niri msg --json workspaces`, and `jq` availability |
 | Flatpak icons never change | DMS theme value not `"System Default"`; `flatpak list --app` output; daemon logs |
 | Icons change on host but not in one app | That app was installed after the last sync; run `flatpak-icons apply` |
+| Papirus folders keep their old colors | `dms-companion-papirus-icons.service` enabled; `~/.local/share/icons/Papirus-Dark-Gruvbox/index.theme` and the matching light theme exist; `dms-companion papirus-icons apply` completes without errors |
+| Papirus folder colors do not match DMS | DMS `iconThemeDark`/`iconThemeLight` point to the generated `-Gruvbox` names; the palette files `DankMatugenDark.colors` and `DankMatugenLight.colors` exist; check `$XDG_STATE_HOME/dms-papirus-icons` |
+| Only some Papirus icons are recolored | Expected: only folder and `user-*` icons with teal sources are rewritten; app and device icons keep upstream colors |
+| Papirus source themes are not found | Install `papirus-icon-theme`, or point `DMS_PAPIRUS_SOURCE_ROOT` at the directory containing `Papirus-Dark` and `Papirus-Light` |
 | LibreOffice icons or theme never change | `soffice` is installed; the icon theme for the selected family is installed; `dms-companion-libreoffice-icons.service` is enabled; check `registrymodifications.xcu` for `SymbolStyle`, `ApplicationAppearance`, and `CurrentColorScheme` |
 | LibreOffice stays light in dark mode | Check `ApplicationAppearance=2` and `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |
 | LibreOffice colors do not follow the scheme | Check `~/.local/share/color-schemes/DankMatugen.colors` and the palette fingerprint in `$XDG_STATE_HOME/dms-libreoffice-icons`; close and reopen LibreOffice |

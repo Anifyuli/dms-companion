@@ -94,6 +94,7 @@ test-cli: $(BIN)
 	./tests/test_bluetooth_reinit.sh ./$(BIN)
 	./tests/test_kitty_cli.sh ./$(BIN)
 	./tests/test_kvantum_cli.sh ./$(BIN)
+	./tests/test_papirus_cli.sh ./$(BIN)
 	./tests/test_panel_cli.sh ./$(BIN)
 	./tests/test_completions.sh
 
@@ -111,6 +112,8 @@ install: $(BIN)
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-kitty.service
 	install -Dm644 systemd/dms-companion-kvantum.service \
 		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-kvantum.service
+	install -Dm644 systemd/dms-companion-papirus-icons.service \
+		$(DESTDIR)$(PREFIX)/lib/systemd/user/dms-companion-papirus-icons.service
 	install -Dm644 systemd/dms-companion-bluetooth-early.service \
 		$(DESTDIR)$(PREFIX)/lib/systemd/system/dms-companion-bluetooth-early.service
 	install -Dm644 systemd/system-preset/50-dms-companion.preset \
