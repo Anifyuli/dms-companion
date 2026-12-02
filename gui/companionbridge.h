@@ -21,6 +21,7 @@ class CompanionBridge : public QObject
     Q_PROPERTY(QVariantMap niriBinds READ niriBinds NOTIFY prefsChanged)
     Q_PROPERTY(QVariantMap panelPrefs READ panelPrefs NOTIFY prefsChanged)
     Q_PROPERTY(QString libreOfficeFamily READ libreOfficeFamily NOTIFY prefsChanged)
+    Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
 
 public:
     explicit CompanionBridge(QObject *parent = nullptr);
@@ -35,6 +36,7 @@ public:
     Q_INVOKABLE void runSystemctl(const QStringList &args);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void clearLog();
+    Q_INVOKABLE void copyLog();
 
     QVariantMap splashInfo() const;
     Q_INVOKABLE void refreshSplashInfo();
@@ -58,6 +60,8 @@ public:
     Q_INVOKABLE bool setPanelTarget(const QString &selector, const QString &value);
 
     QString libreOfficeFamily() const;
+    QString language() const { return m_language; }
+    void setLanguage(const QString &language);
     Q_INVOKABLE bool setLibreOfficeFamily(const QString &family);
     Q_INVOKABLE QStringList libreOfficeStyles() const;
 
@@ -67,6 +71,7 @@ public:
 
 signals:
     void logChanged();
+    void languageChanged();
     void busyChanged();
     void statusChanged();
     void themeChanged();
@@ -85,11 +90,14 @@ private:
     // Declared before QProcess members so it stays alive while they are destroyed.
     bool m_shuttingDown = false;
 
+    QString systemLanguage() const;
+    QString lt(const char *key) const;
     void appendLog(const QString &line);
     void ensureSplashSetup();
     void syncSplashPrefsFromDetected();
     void setBusy(bool busy);
     void parseStatus(const QString &output);
+    void syncLauncherIcon(const QString &accent);
     void parseTheme(const QString &output);
     void cleanupPreview();
     void startCommand(const QString &program, const QStringList &args, const QString &label);
@@ -113,6 +121,7 @@ private:
     QProcess m_previewProcess;
     QTemporaryDir *m_previewDir = nullptr;
     QString m_log;
+    QString m_language;
     QString m_commandLabel;
     QVariantMap m_status;
     QVariantMap m_theme;

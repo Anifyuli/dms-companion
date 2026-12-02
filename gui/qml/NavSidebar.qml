@@ -91,11 +91,13 @@ Item {
 
                 Image {
                     anchors.centerIn: parent
-                    width: 28
-                    height: 28
-                    source: "qrc:/assets/dms-companion-gui.png"
+                    width: 30
+                    height: 30
+                    source: "qrc:/assets/dux.svg"
                     fillMode: Image.PreserveAspectFit
                     smooth: true
+                    sourceSize.width: 64
+                    sourceSize.height: 64
                 }
 
                 MouseArea {

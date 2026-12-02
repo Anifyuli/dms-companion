@@ -32,6 +32,8 @@
     </qresource>
     <qresource prefix="/assets">
         <file alias="dms-companion-gui.png">assets/dms-companion-gui-256.png</file>
+        <file alias="dms-companion-gui.svg">assets/dms-companion-gui.svg</file>
+        <file alias="dux.svg">assets/dux.svg</file>
         <file alias="icons/overview.svg">assets/icons/overview.svg</file>
         <file alias="icons/actions.svg">assets/icons/actions.svg</file>
         <file alias="icons/splash.svg">assets/icons/splash.svg</file>

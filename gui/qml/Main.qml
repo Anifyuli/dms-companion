@@ -301,4 +301,10 @@ ApplicationWindow {
     onCurrentPageChanged: companion.refresh()
 
     Component.onCompleted: companion.refresh()
+
+    Binding {
+        target: companion
+        property: "language"
+        value: win.tr.language
+    }
 }

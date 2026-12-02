@@ -229,11 +229,23 @@ Item {
                 title: page.tr.t("log")
                 last: true
 
-                DuxButton {
-                    style: page.style
-                    text: page.tr.t("clear")
-                    enabled: !companion.busy && companion.log.length > 0
-                    onClicked: companion.clearLog()
+                Row {
+                    spacing: page.style ? page.style.spacingM : 8
+
+                    DuxButton {
+                        style: page.style
+                        variant: "outlined"
+                        text: page.tr.t("copy")
+                        enabled: companion.log.length > 0
+                        onClicked: companion.copyLog()
+                    }
+
+                    DuxButton {
+                        style: page.style
+                        text: page.tr.t("clear")
+                        enabled: !companion.busy && companion.log.length > 0
+                        onClicked: companion.clearLog()
+                    }
                 }
             }
         }
