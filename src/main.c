@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -112,6 +113,11 @@ static void buffer_append(Buffer *buf, const char *src, size_t len)
 static void buffer_puts(Buffer *buf, const char *text)
 {
     buffer_append(buf, text, strlen(text));
+}
+
+static void buffer_putc(Buffer *buf, char ch)
+{
+    buffer_append(buf, &ch, 1);
 }
 
 static void buffer_free(Buffer *buf)
@@ -752,7 +758,7 @@ static const char *papirus_suffix(void)
 {
     const char *value = getenv("DMS_PAPIRUS_SUFFIX");
 
-    return value && *value ? value : "-Gruvbox";
+    return value && *value ? value : "-DMS";
 }
 
 static char *papirus_source_root(void)
@@ -784,6 +790,15 @@ static char *papirus_theme_name(DmsMode mode)
     return buffer_take(&name);
 }
 
+static char *papirus_base_name(void)
+{
+    Buffer name = {0};
+
+    buffer_puts(&name, "Papirus");
+    buffer_puts(&name, papirus_suffix());
+    return buffer_take(&name);
+}
+
 static char *papirus_state_key(void)
 {
     DmsPalette dark;
@@ -799,6 +814,7 @@ static char *papirus_state_key(void)
     light_name = papirus_theme_name(DMS_MODE_LIGHT);
     snprintf(fingerprints, sizeof(fingerprints), "%08x|%08x",
              dms_palette_fingerprint(&dark), dms_palette_fingerprint(&light));
+    buffer_puts(&key, "v2|");
     buffer_puts(&key, dark_name);
     buffer_puts(&key, "|");
     buffer_puts(&key, light_name);
@@ -843,85 +859,44 @@ static char *papirus_index_content(const char *parent, const char *name)
     return buffer_take(&text);
 }
 
-static bool papirus_folder_icon(const char *name)
-{
-    size_t len = strlen(name);
+static bool papirus_folder_icon(const char *name);
+static char *papirus_teal_name(const char *base);
 
-    if (len < 5 || strcmp(name + len - 4, ".svg") != 0) {
-        return false;
+static bool papirus_places_escaped(const char *target_dir, int size)
+{
+    char relative[64];
+    char *size_dir;
+    char *places;
+    struct stat st;
+    bool escaped = false;
+
+    snprintf(relative, sizeof(relative), "%dx%d", size, size);
+    size_dir = path_join(target_dir, relative);
+    if (lstat(size_dir, &st) == 0 && S_ISLNK(st.st_mode)) {
+        escaped = true;
+    } else {
+        places = path_join(size_dir, "places");
+        if (lstat(places, &st) == 0 && S_ISLNK(st.st_mode)) {
+            escaped = true;
+        }
+        free(places);
     }
-    return strcmp(name, "folder.svg") == 0 ||
-           strncmp(name, "folder-", 7) == 0 ||
-           strncmp(name, "user-", 5) == 0;
+    free(size_dir);
+    return escaped;
 }
 
-static char *papirus_teal_name(const char *base)
+static int papirus_generate_folders(const char *source_places,
+                                    const char *target_dir,
+                                    const char *hex_body, const char *hex_edge,
+                                    const char *hex_glyph)
 {
-    const char *blue = strstr(base, "blue");
-    Buffer name = {0};
-
-    if (!blue) {
-        return NULL;
-    }
-    buffer_append(&name, base, (size_t)(blue - base));
-    buffer_puts(&name, "teal");
-    buffer_puts(&name, blue + 4);
-    return buffer_take(&name);
-}
-
-static int papirus_generate_theme(DmsMode mode, const char *source_root,
-                                  const char *target_root, bool *wrote)
-{
-    DmsPalette palette;
-    unsigned int body;
-    unsigned int edge;
-    unsigned int glyph;
-    char hex_body[8];
-    char hex_edge[8];
-    char hex_glyph[8];
-    const char *parent = mode == DMS_MODE_LIGHT ? "Papirus-Light" : "Papirus-Dark";
-    char *name = papirus_theme_name(mode);
-    char *source_dir = path_join(source_root, parent);
-    char *source_places = path_join(source_dir, "48x48/places");
-    char *target_dir = path_join(target_root, name);
-    char *index = papirus_index_content(parent, name);
-    char *index_path = path_join(target_dir, "index.theme");
-    DIR *dir;
+    DIR *dir = opendir(source_places);
     struct dirent *entry;
     int status = 0;
 
-    *wrote = false;
-    dir = opendir(source_places);
     if (!dir) {
-        status = 0;
-        goto done;
+        return 0;
     }
-    papirus_load_palette(mode, &palette);
-    dms_papirus_shades(&palette, &body, &edge, &glyph);
-    papirus_hex(body, hex_body);
-    papirus_hex(edge, hex_edge);
-    papirus_hex(glyph, hex_glyph);
-
-    for (size_t i = 0; i < PAPIRUS_SIZE_COUNT; i++) {
-        char relative[32];
-        char *places;
-
-        snprintf(relative, sizeof(relative), "%dx%d/places", papirus_sizes[i],
-                 papirus_sizes[i]);
-        places = path_join(target_dir, relative);
-        mkdir_p(places);
-        free(places);
-    }
-    {
-        char *apps = path_join(target_dir, "48x48/apps");
-        mkdir_p(apps);
-        free(apps);
-    }
-    if (!write_text_atomic(index_path, index)) {
-        fprintf(stderr, "dms-companion: cannot write %s\n", index_path);
-        status = -1;
-    }
-
     while ((entry = readdir(dir)) != NULL) {
         char resolved[PATH_MAX];
         const char *base;
@@ -980,6 +955,9 @@ static int papirus_generate_theme(DmsMode mode, const char *source_root,
             char *places;
             char *target_path;
 
+            if (papirus_places_escaped(target_dir, papirus_sizes[i])) {
+                continue;
+            }
             snprintf(relative, sizeof(relative), "%dx%d/places",
                      papirus_sizes[i], papirus_sizes[i]);
             places = path_join(target_dir, relative);
@@ -994,6 +972,682 @@ static int papirus_generate_theme(DmsMode mode, const char *source_root,
         free(svg);
     }
     closedir(dir);
+    return status;
+}
+
+static bool papirus_folder_icon(const char *name)
+{
+    size_t len = strlen(name);
+
+    if (len < 5 || strcmp(name + len - 4, ".svg") != 0) {
+        return false;
+    }
+    return strcmp(name, "folder.svg") == 0 ||
+           strncmp(name, "folder-", 7) == 0 ||
+           strncmp(name, "user-", 5) == 0;
+}
+
+static char *papirus_teal_name(const char *base)
+{
+    const char *blue = strstr(base, "blue");
+    Buffer name = {0};
+
+    if (!blue) {
+        return NULL;
+    }
+    buffer_append(&name, base, (size_t)(blue - base));
+    buffer_puts(&name, "teal");
+    buffer_puts(&name, blue + 4);
+    return buffer_take(&name);
+}
+
+static double papirus_rgb_hue(unsigned int rgb, double *sat, double *lum)
+{
+    double r = ((rgb >> 16) & 0xffu) / 255.0;
+    double g = ((rgb >> 8) & 0xffu) / 255.0;
+    double b = (rgb & 0xffu) / 255.0;
+    double max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    double min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    double h = 0.0;
+    double l = (max + min) / 2.0;
+    double s = 0.0;
+
+    if (max != min) {
+        double d = max - min;
+        s = l > 0.5 ? d / (2.0 - max - min) : d / (max + min);
+        if (max == r) {
+            h = (g - b) / d + (g < b ? 6.0 : 0.0);
+        } else if (max == g) {
+            h = (b - r) / d + 2.0;
+        } else {
+            h = (r - g) / d + 4.0;
+        }
+        h *= 60.0;
+    }
+    if (sat) {
+        *sat = s;
+    }
+    if (lum) {
+        *lum = l;
+    }
+    return h;
+}
+
+static unsigned int papirus_hsl_rgb(double h, double s, double l)
+{
+    double c = (1.0 - fabs(2.0 * l - 1.0)) * s;
+    double x = c * (1.0 - fabs(fmod(h / 60.0, 2.0) - 1.0));
+    double m = l - c / 2.0;
+    double r = 0.0;
+    double g = 0.0;
+    double b = 0.0;
+
+    if (h < 60.0) {
+        r = c; g = x;
+    } else if (h < 120.0) {
+        r = x; g = c;
+    } else if (h < 180.0) {
+        g = c; b = x;
+    } else if (h < 240.0) {
+        g = x; b = c;
+    } else if (h < 300.0) {
+        r = x; b = c;
+    } else {
+        r = c; b = x;
+    }
+    return ((unsigned int)((r + m) * 255.0 + 0.5) << 16) |
+           ((unsigned int)((g + m) * 255.0 + 0.5) << 8) |
+           (unsigned int)((b + m) * 255.0 + 0.5);
+}
+
+#define PAPIRUS_RECOLOR_MAX 512
+
+typedef struct {
+    char from[12];
+    char to[12];
+} PapirusRecolor;
+
+static size_t papirus_hex_len(const char *hash)
+{
+    size_t i = 1;
+
+    while (isxdigit((unsigned char)hash[i])) {
+        i++;
+    }
+    return i - 1;
+}
+
+static const char *papirus_recolor_lookup(PapirusRecolor *map, size_t count,
+                                          const char *hex, char out[12],
+                                          double delta, bool *added)
+{
+    size_t i;
+
+    *added = false;
+    for (i = 0; i < count; i++) {
+        if (strcmp(map[i].from, hex) == 0) {
+            memcpy(out, map[i].to, 12);
+            return out;
+        }
+    }
+    if (count >= PAPIRUS_RECOLOR_MAX) {
+        return hex;
+    }
+    {
+        unsigned int rgb = 0;
+        unsigned int alpha = 0;
+        size_t digits = strlen(hex) - 1;
+        char *end = NULL;
+        double h;
+        double s;
+        double l;
+        unsigned int shifted;
+
+        if (digits == 6 || digits == 8) {
+            rgb = (unsigned int)strtoul(hex + 1, &end, 16);
+        } else if (digits == 3) {
+            unsigned int v = (unsigned int)strtoul(hex + 1, &end, 16);
+            if (end && !*end && v <= 0xfffu) {
+                rgb = ((v >> 8) & 0xfu) * 0x1100u |
+                      ((v >> 4) & 0xfu) * 0x1100u |
+                      (v & 0xfu) * 0x1100u;
+            }
+        }
+        if (!end || *end || !rgb) {
+            return hex;
+        }
+        if (digits == 8) {
+            alpha = rgb & 0xffu;
+            rgb >>= 8;
+        }
+        h = papirus_rgb_hue(rgb, &s, &l);
+        if (s >= 0.08) {
+            h += delta;
+            while (h < 0.0) {
+                h += 360.0;
+            }
+            while (h >= 360.0) {
+                h -= 360.0;
+            }
+            shifted = papirus_hsl_rgb(h, s, l);
+        } else {
+            shifted = rgb;
+        }
+        if (digits == 8) {
+            snprintf(out, 12, "#%06x%02x", shifted, alpha);
+        } else {
+            snprintf(out, 12, "#%06x", shifted);
+        }
+        snprintf(map[count].from, sizeof(map[count].from), "%s", hex);
+        memcpy(map[count].to, out, 12);
+        *added = true;
+        return out;
+    }
+}
+
+static char *papirus_recolor_svg(const char *text, unsigned int accent)
+{
+    static const unsigned int signature = 0x16a085;
+    double src_hue = papirus_rgb_hue(signature, NULL, NULL);
+    double dst_hue = papirus_rgb_hue(accent, NULL, NULL);
+    double delta = dst_hue - src_hue;
+    PapirusRecolor map[PAPIRUS_RECOLOR_MAX];
+    size_t map_count = 0;
+    Buffer out = {0};
+    const char *cursor = text;
+    const char *hash;
+
+    while ((hash = strchr(cursor, '#')) != NULL) {
+        size_t digits = papirus_hex_len(hash);
+        size_t hex_len = digits + 1;
+        char hex[12];
+        char mapped[12];
+        const char *repl;
+        bool added = false;
+
+        buffer_append(&out, cursor, (size_t)(hash - cursor));
+        if (digits != 3 && digits != 6 && digits != 8) {
+            buffer_putc(&out, '#');
+            cursor = hash + 1;
+            continue;
+        }
+        if (hex_len >= sizeof(hex)) {
+            buffer_putc(&out, '#');
+            cursor = hash + 1;
+            continue;
+        }
+        memcpy(hex, hash, hex_len);
+        hex[hex_len] = '\0';
+        repl = papirus_recolor_lookup(map, map_count, hex, mapped, delta,
+                                      &added);
+        buffer_puts(&out, repl);
+        if (added) {
+            map_count++;
+        }
+        cursor = hash + hex_len;
+    }
+    buffer_puts(&out, cursor);
+    return buffer_take(&out);
+}
+
+static bool papirus_skip_icon(const char *rel)
+{
+    const char *base = strrchr(rel, '/');
+
+    base = base ? base + 1 : rel;
+    if (!strstr(rel, "/places/")) {
+        return false;
+    }
+    return strncmp(base, "folder", 6) == 0 || strncmp(base, "user-", 5) == 0;
+}
+
+typedef struct {
+    const char *src_theme;
+    const char *dst_theme;
+    const char *base_src;
+    const char *base_dst;
+    unsigned int accent;
+    bool expand_dirs;
+    bool materialize_places;
+    bool deep;
+} PapirusCtx;
+
+static bool papirus_within(const char *root, const char *path)
+{
+    size_t len = strlen(root);
+
+    return strncmp(path, root, len) == 0 && path[len] == '/';
+}
+
+static char *papirus_normalize(const char *path)
+{
+    Buffer out = {0};
+    const char *p = path;
+
+    buffer_putc(&out, '/');
+    while (*p) {
+        const char *start;
+        size_t len;
+
+        while (*p == '/') {
+            p++;
+        }
+        start = p;
+        while (*p && *p != '/') {
+            p++;
+        }
+        len = (size_t)(p - start);
+        if (!len) {
+            break;
+        }
+        if (len == 1 && start[0] == '.') {
+            continue;
+        }
+        if (len == 2 && start[0] == '.' && start[1] == '.') {
+            if (out.data && out.len > 1) {
+                char *slash = strrchr(out.data, '/');
+                out.len = slash ? (size_t)(slash - out.data) : 1;
+                if (!out.len) {
+                    out.len = 1;
+                }
+                out.data[out.len] = '\0';
+            }
+            continue;
+        }
+        if (out.len > 1) {
+            buffer_putc(&out, '/');
+        }
+        buffer_append(&out, start, len);
+    }
+    return buffer_take(&out);
+}
+
+static int papirus_split(const char *path, const char **parts,
+                         size_t *lens, int max)
+{
+    int n = 0;
+    const char *p = path;
+
+    while (*p == '/') {
+        p++;
+    }
+    while (*p && n < max) {
+        parts[n] = p;
+        lens[n] = strcspn(p, "/");
+        p += lens[n];
+        while (*p == '/') {
+            p++;
+        }
+        n++;
+    }
+    return n;
+}
+
+static char *papirus_relative(const char *from_dir, const char *to_abs)
+{
+    const char *fp[64];
+    const char *tp[64];
+    size_t fl[64];
+    size_t tl[64];
+    int nf = papirus_split(from_dir, fp, fl, 64);
+    int nt = papirus_split(to_abs, tp, tl, 64);
+    int common = 0;
+    Buffer out = {0};
+
+    while (common < nf && common < nt && fl[common] == tl[common] &&
+           memcmp(fp[common], tp[common], fl[common]) == 0) {
+        common++;
+    }
+    for (int i = common; i < nf; i++) {
+        buffer_puts(&out, "../");
+    }
+    for (int i = common; i < nt; i++) {
+        if (out.len && out.data[out.len - 1] != '/') {
+            buffer_putc(&out, '/');
+        }
+        buffer_append(&out, tp[i], tl[i]);
+    }
+    if (!out.len) {
+        buffer_puts(&out, ".");
+    }
+    return buffer_take(&out);
+}
+
+static int papirus_recolor_tree(const char *source, const char *target,
+                                const char *rel, const PapirusCtx *ctx);
+
+static int papirus_expand_link(const char *resolved, const char *dst_dir,
+                               const char *rel, const PapirusCtx *ctx)
+{
+    DIR *dir = opendir(resolved);
+    struct dirent *entry;
+    const char *inside = resolved + strlen(ctx->base_src);
+    char *base_inside_dst;
+    int status = 0;
+
+    if (*inside == '/') {
+        inside++;
+    }
+    base_inside_dst = path_join(ctx->base_dst, inside);
+    mkdir_p(dst_dir);
+    if (!dir) {
+        free(base_inside_dst);
+        return 0;
+    }
+    while ((entry = readdir(dir)) != NULL) {
+        char *entry_src;
+        char *entry_dst;
+        char *entry_base_dst;
+        char *linktext;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+            strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        entry_dst = path_join(dst_dir, entry->d_name);
+        if (ctx->materialize_places && strcmp(entry->d_name, "places") == 0) {
+            char child_rel[PATH_MAX];
+            PapirusCtx sub = *ctx;
+
+            snprintf(child_rel, sizeof(child_rel), "%s/places", rel);
+            sub.deep = true;
+            entry_src = path_join(resolved, entry->d_name);
+            status |= papirus_recolor_tree(entry_src, entry_dst, child_rel,
+                                           &sub);
+            free(entry_src);
+        } else {
+            entry_base_dst = path_join(base_inside_dst, entry->d_name);
+            linktext = papirus_relative(dst_dir, entry_base_dst);
+            unlink(entry_dst);
+            if (symlink(linktext, entry_dst) != 0) {
+                fprintf(stderr, "dms-companion: cannot link %s: %s\n",
+                        entry_dst, strerror(errno));
+                status = -1;
+            }
+            free(linktext);
+            free(entry_base_dst);
+        }
+        free(entry_dst);
+    }
+    closedir(dir);
+    free(base_inside_dst);
+    return status;
+}
+
+static int papirus_copy_link(const char *src_link, const char *dst_link,
+                             const char *src_parent, const char *dst_parent,
+                             const char *rel, const PapirusCtx *ctx)
+{
+    char raw[PATH_MAX];
+    ssize_t len = readlink(src_link, raw, sizeof(raw) - 1);
+    const char *use = raw;
+    char *resolved = NULL;
+    char *rel_link = NULL;
+    int status = 0;
+    struct stat st;
+
+    if (len <= 0) {
+        return 0;
+    }
+    raw[len] = '\0';
+    if (raw[0] == '/') {
+        resolved = papirus_normalize(raw);
+    } else {
+        Buffer joined = {0};
+
+        buffer_puts(&joined, src_parent);
+        buffer_putc(&joined, '/');
+        buffer_puts(&joined, raw);
+        resolved = papirus_normalize(joined.data ? joined.data : "/");
+        buffer_free(&joined);
+    }
+    if (papirus_within(ctx->base_src, resolved) &&
+        !papirus_within(ctx->src_theme, resolved) &&
+        stat(resolved, &st) == 0) {
+        if (S_ISDIR(st.st_mode)) {
+            const char *base_name = strrchr(resolved, '/');
+
+            base_name = base_name ? base_name + 1 : resolved;
+            if (ctx->materialize_places && strcmp(base_name, "places") == 0) {
+                PapirusCtx sub = *ctx;
+
+                sub.deep = true;
+                status = papirus_recolor_tree(resolved, dst_link, rel, &sub);
+                free(resolved);
+                return status;
+            }
+            if (ctx->expand_dirs) {
+                status = papirus_expand_link(resolved, dst_link, rel, ctx);
+                free(resolved);
+                return status;
+            }
+        }
+        {
+            const char *inside = resolved + strlen(ctx->base_src);
+            char *new_abs;
+
+            if (*inside == '/') {
+                inside++;
+            }
+            new_abs = path_join(ctx->base_dst, inside);
+            rel_link = papirus_relative(dst_parent, new_abs);
+            free(new_abs);
+            use = rel_link;
+        }
+    }
+    mkdir_p(dst_parent);
+    unlink(dst_link);
+    if (symlink(use, dst_link) != 0) {
+        fprintf(stderr, "dms-companion: cannot link %s: %s\n", dst_link,
+                strerror(errno));
+        status = -1;
+    }
+    free(resolved);
+    free(rel_link);
+    return status;
+}
+
+static int papirus_recolor_tree(const char *source, const char *target,
+                                const char *rel, const PapirusCtx *ctx)
+{
+    DIR *dir = opendir(source);
+    struct dirent *entry;
+    int status = 0;
+
+    if (!dir) {
+        return 0;
+    }
+    mkdir_p(target);
+    while ((entry = readdir(dir)) != NULL) {
+        char child_rel[PATH_MAX];
+        char *child_source;
+        char *child_target;
+        struct stat st;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+            strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (rel[0]) {
+            snprintf(child_rel, sizeof(child_rel), "%s/%s", rel, entry->d_name);
+        } else {
+            snprintf(child_rel, sizeof(child_rel), "%s", entry->d_name);
+        }
+        child_source = path_join(source, entry->d_name);
+        if ((ctx->deep ? stat : lstat)(child_source, &st) != 0) {
+            free(child_source);
+            continue;
+        }
+        child_target = path_join(target, entry->d_name);
+        if (S_ISDIR(st.st_mode)) {
+            status |= papirus_recolor_tree(child_source, child_target,
+                                           child_rel, ctx);
+        } else if (!ctx->deep && S_ISLNK(st.st_mode)) {
+            if (!papirus_skip_icon(child_rel)) {
+                status |= papirus_copy_link(child_source, child_target,
+                                            source, target, child_rel, ctx);
+            }
+        } else if (S_ISREG(st.st_mode) &&
+                   !papirus_skip_icon(child_rel)) {
+            size_t len = strlen(entry->d_name);
+            if (len > 4 && strcmp(entry->d_name + len - 4, ".svg") == 0) {
+                char *text = read_state(child_source);
+                char *svg = papirus_recolor_svg(*text ? text : "",
+                                                ctx->accent);
+
+                if (strcmp(svg, text) != 0 &&
+                    !write_text_atomic(child_target, svg)) {
+                    fprintf(stderr, "dms-companion: cannot write %s\n",
+                            child_target);
+                    status = -1;
+                }
+                free(svg);
+                free(text);
+            }
+        }
+        free(child_target);
+        free(child_source);
+    }
+    closedir(dir);
+    return status;
+}
+
+static char *papirus_index_from_source(const char *source_index,
+                                       const char *parent, const char *name)
+{
+    char *text = read_state(source_index);
+    Buffer out = {0};
+    char *cursor = text;
+    bool name_done = false;
+    bool inherits_done = false;
+
+    if (!*text) {
+        free(text);
+        return NULL;
+    }
+    while (*cursor) {
+        char *eol = strchr(cursor, '\n');
+        size_t len = eol ? (size_t)(eol - cursor) : strlen(cursor);
+        char line[512];
+
+        if (len >= sizeof(line)) {
+            len = sizeof(line) - 1;
+        }
+        memcpy(line, cursor, len);
+        line[len] = '\0';
+        if (!name_done && strncmp(line, "Name=", 5) == 0) {
+            buffer_puts(&out, "Name=");
+            buffer_puts(&out, name);
+            buffer_putc(&out, '\n');
+            name_done = true;
+        } else if (!inherits_done && strncmp(line, "Inherits=", 9) == 0) {
+            buffer_puts(&out, "Inherits=");
+            buffer_puts(&out, parent);
+            buffer_putc(&out, ',');
+            buffer_puts(&out, line + 9);
+            if (eol) {
+                buffer_putc(&out, '\n');
+            }
+            inherits_done = true;
+        } else {
+            buffer_append(&out, cursor, len);
+            if (eol) {
+                buffer_putc(&out, '\n');
+            }
+        }
+        if (!eol) {
+            break;
+        }
+        cursor = eol + 1;
+    }
+    free(text);
+    if (!name_done || !inherits_done) {
+        buffer_free(&out);
+        return NULL;
+    }
+    return buffer_take(&out);
+}
+
+static int papirus_generate_theme(DmsMode mode, const char *source_root,
+                                  const char *target_root, bool *wrote)
+{
+    DmsPalette palette;
+    unsigned int body;
+    unsigned int edge;
+    unsigned int glyph;
+    char hex_body[8];
+    char hex_edge[8];
+    char hex_glyph[8];
+    const char *parent = mode == DMS_MODE_LIGHT ? "Papirus-Light" : "Papirus-Dark";
+    char *name = papirus_theme_name(mode);
+    char *source_dir = path_join(source_root, parent);
+    char *source_places = path_join(source_dir, "48x48/places");
+    char *target_dir = path_join(target_root, name);
+    char *source_index;
+    char *index = NULL;
+    char *index_path = path_join(target_dir, "index.theme");
+    DIR *dir;
+    int status = 0;
+
+    *wrote = false;
+    dir = opendir(source_places);
+    if (!dir) {
+        status = 0;
+        goto done;
+    }
+    papirus_load_palette(mode, &palette);
+    dms_papirus_shades(&palette, &body, &edge, &glyph);
+    papirus_hex(body, hex_body);
+    papirus_hex(edge, hex_edge);
+    papirus_hex(glyph, hex_glyph);
+
+    source_index = path_join(source_dir, "index.theme");
+    index = papirus_index_from_source(source_index, parent, name);
+    free(source_index);
+    if (!index) {
+        index = papirus_index_content(parent, name);
+    }
+
+    if (!write_text_atomic(index_path, index)) {
+        fprintf(stderr, "dms-companion: cannot write %s\n", index_path);
+        status = -1;
+    }
+
+    {
+        unsigned int accent = palette.color[DMS_LO_ACCENT_COLOR];
+        double sat = 0.0;
+        double lum = 0.0;
+        PapirusCtx ctx;
+        char *base_src = path_join(source_root, "Papirus");
+        char *base_name = papirus_base_name();
+        char *base_dst = path_join(target_root, base_name);
+
+        papirus_rgb_hue(accent, &sat, &lum);
+        if (sat < 0.05) {
+            accent = palette.color[DMS_LO_ACTIVE_COLOR];
+        }
+        ctx.src_theme = source_dir;
+        ctx.dst_theme = target_dir;
+        ctx.base_src = base_src;
+        ctx.base_dst = base_dst;
+        ctx.accent = accent;
+        ctx.expand_dirs = mode == DMS_MODE_LIGHT;
+        ctx.materialize_places = mode == DMS_MODE_LIGHT;
+        ctx.deep = false;
+        if (papirus_recolor_tree(source_dir, target_dir, "", &ctx) != 0) {
+            status = -1;
+        }
+        free(base_src);
+        free(base_name);
+        free(base_dst);
+    }
+
+    closedir(dir);
+    dir = NULL;
+    if (papirus_generate_folders(source_places, target_dir, hex_body, hex_edge,
+                                 hex_glyph) != 0) {
+        status = -1;
+    }
 
     {
         char *kitty_source = path_join(source_dir, "48x48/apps/kitty.svg");
@@ -1051,6 +1705,78 @@ static void papirus_clear_caches(void)
     unlink(kde_path);
 }
 
+static int papirus_generate_base_theme(const char *source_root,
+                                       const char *target_root,
+                                       unsigned int accent)
+{
+    char *base_src = path_join(source_root, "Papirus");
+    char *base_name = papirus_base_name();
+    char *base_dst = path_join(target_root, base_name);
+    char *index_src = path_join(base_src, "index.theme");
+    char *index;
+    char *index_path;
+    PapirusCtx ctx;
+    int status = 0;
+    struct stat st;
+
+    if (stat(base_src, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        free(base_src);
+        free(base_name);
+        free(base_dst);
+        free(index_src);
+        return 0;
+    }
+    index = papirus_index_from_source(index_src, "Papirus", base_name);
+    free(index_src);
+    if (!index) {
+        index = papirus_index_content("Papirus", base_name);
+    }
+    index_path = path_join(base_dst, "index.theme");
+    mkdir_p(base_dst);
+    if (!write_text_atomic(index_path, index)) {
+        fprintf(stderr, "dms-companion: cannot write %s\n", index_path);
+        status = -1;
+    }
+    ctx.src_theme = base_src;
+    ctx.dst_theme = base_dst;
+    ctx.base_src = base_src;
+    ctx.base_dst = base_dst;
+    ctx.accent = accent;
+    ctx.expand_dirs = false;
+    ctx.materialize_places = false;
+    ctx.deep = false;
+    if (papirus_recolor_tree(base_src, base_dst, "", &ctx) != 0) {
+        status = -1;
+    }
+    {
+        DmsPalette palette;
+        unsigned int body;
+        unsigned int edge;
+        unsigned int glyph;
+        char hex_body[8];
+        char hex_edge[8];
+        char hex_glyph[8];
+        char *places = path_join(base_src, "48x48/places");
+
+        papirus_load_palette(DMS_MODE_DARK, &palette);
+        dms_papirus_shades(&palette, &body, &edge, &glyph);
+        papirus_hex(body, hex_body);
+        papirus_hex(edge, hex_edge);
+        papirus_hex(glyph, hex_glyph);
+        if (papirus_generate_folders(places, base_dst, hex_body, hex_edge,
+                                     hex_glyph) != 0) {
+            status = -1;
+        }
+        free(places);
+    }
+    free(base_src);
+    free(base_name);
+    free(base_dst);
+    free(index);
+    free(index_path);
+    return status;
+}
+
 static int papirus_generate_all(void)
 {
     DmsMode modes[] = {DMS_MODE_DARK, DMS_MODE_LIGHT};
@@ -1058,6 +1784,23 @@ static int papirus_generate_all(void)
     char *target_root = papirus_target_root();
     bool any = false;
     int status = 0;
+
+    {
+        DmsPalette dark;
+        unsigned int accent;
+        double sat = 0.0;
+        double lum = 0.0;
+
+        papirus_load_palette(DMS_MODE_DARK, &dark);
+        accent = dark.color[DMS_LO_ACCENT_COLOR];
+        papirus_rgb_hue(accent, &sat, &lum);
+        if (sat < 0.05) {
+            accent = dark.color[DMS_LO_ACTIVE_COLOR];
+        }
+        if (papirus_generate_base_theme(source_root, target_root, accent) != 0) {
+            status = 1;
+        }
+    }
 
     for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
         bool wrote = false;
@@ -1092,7 +1835,26 @@ static bool papirus_targets_ready(void)
 {
     DmsMode modes[] = {DMS_MODE_DARK, DMS_MODE_LIGHT};
     char *root = papirus_target_root();
+    char *src_root = papirus_source_root();
+    char *base_src = path_join(src_root, "Papirus");
+    struct stat st;
+    bool base_needed = stat(base_src, &st) == 0 && S_ISDIR(st.st_mode);
     bool ready = true;
+
+    if (base_needed) {
+        char *base_name = papirus_base_name();
+        char *base_dir = path_join(root, base_name);
+        char *base_index = path_join(base_dir, "index.theme");
+
+        if (access(base_index, F_OK) != 0) {
+            ready = false;
+        }
+        free(base_name);
+        free(base_dir);
+        free(base_index);
+    }
+    free(base_src);
+    free(src_root);
 
     for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
         char *name = papirus_theme_name(modes[i]);
@@ -1150,8 +1912,24 @@ static int papirus_apply(bool force, bool *updated)
 static void papirus_ensure_themes(DmsMode mode, const char *theme)
 {
     char *expected = papirus_theme_name(mode);
+    char legacy[64];
     bool matches = strcmp(theme, expected) == 0;
 
+    if (!matches) {
+        snprintf(legacy, sizeof(legacy), "%s-Gruvbox",
+                 mode == DMS_MODE_LIGHT ? "Papirus-Light" : "Papirus-Dark");
+        if (strcmp(theme, legacy) == 0) {
+            const char *key = mode == DMS_MODE_LIGHT ? "iconThemeLight"
+                                                   : "iconThemeDark";
+            const char *argv[] = {"dms", "ipc", "call", "settings", "set",
+                                  key, expected, NULL};
+
+            if (run_command(argv, NULL, NULL, NULL) == 0) {
+                printf("DMS %s -> %s\n", key, expected);
+                matches = true;
+            }
+        }
+    }
     free(expected);
     if (matches) {
         papirus_apply(false, NULL);

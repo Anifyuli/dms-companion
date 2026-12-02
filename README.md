@@ -2,7 +2,7 @@
 
 `dms-companion` is a small C program that fills the gaps around a Niri + DMS
 desktop: wrap-around workspace cycling, Flatpak icon-theme synchronization on
-light/dark switches, Papirus folder-icon recoloring from the DMS palette,
+light/dark switches, Papirus icon recoloring from the DMS palette,
 configurable LibreOffice icon and theme sync, Kitty color reloads when DMS
 rewrites its theme files, Kvantum theme switching on light/dark changes,
 Bluetooth adapter power-state persistence, and headless panel autohide
@@ -29,8 +29,8 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 - Niri has no native wrap-around for `focus-workspace-down/up`.
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
   from DMS never reach them.
-- Papirus folder icons ship in fixed colors, so they do not follow the DMS
-  palette without regenerating the folder SVGs.
+- Papirus icons ship in fixed colors, so they do not follow the DMS
+  palette without regenerating the icon SVGs.
 - LibreOffice's `Automatic` icon mode uses hardcoded light/dark pairs and does
   not switch the selected icon family and its dark variant. Its appearance
   detection can also stay light when DMS is dark.
@@ -50,8 +50,8 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 | Cycle workspaces on the focused output, with wrap-around | `dms-companion workspace next\|prev` | no |
 | Apply one icon theme inside every installed Flatpak app | `dms-companion flatpak-icons apply` | no |
 | Mirror DMS light/dark icon themes into Flatpak apps | `dms-companion flatpak-icons daemon` | `dms-companion-icons.service` |
-| Recolor Papirus folder icons from the current DMS palette | `dms-companion papirus-icons apply` | no |
-| Keep Papirus folder icons in sync with DMS palette changes | `dms-companion papirus-icons daemon` | `dms-companion-papirus-icons.service` |
+| Recolor Papirus icons from the current DMS palette | `dms-companion papirus-icons apply` | no |
+| Keep Papirus icons in sync with DMS palette changes | `dms-companion papirus-icons daemon` | `dms-companion-papirus-icons.service` |
 | Apply the selected icon family and DMS appearance in native LibreOffice | `dms-companion libreoffice-icons apply` | no |
 | Mirror DMS light/dark mode into LibreOffice icons and theme | `dms-companion libreoffice-icons daemon` | `dms-companion-libreoffice-icons.service` |
 | Reload Kitty config so DMS colors reach the terminal | `dms-companion kitty apply` | no |
@@ -210,28 +210,34 @@ cached, so repeated signals do not loop.
 
 ### `papirus-icons apply`
 
-Rebuild the Papirus folder themes from the active DMS palette. The command reads
+Rebuild the Papirus themes from the active DMS palette. The command reads
 `~/.local/share/color-schemes/DankMatugenDark.colors` and
 `DankMatugenLight.colors`, falling back to `DankMatugen.colors`, then writes
-`Papirus-Dark-Gruvbox` and `Papirus-Light-Gruvbox` under
-`~/.local/share/icons`.
+`Papirus-Dark-DMS`, `Papirus-Light-DMS`, and the shared base `Papirus-DMS`
+under `~/.local/share/icons`.
 
-Only folder and `user-*` icons that have a matching teal Papirus source are
-recolored; application icons keep their original brand colors. The selection
-background and alternate colors become the folder body and edge, sorted by
-luminance so the body stays lighter. The selection foreground becomes the glyph.
-`apply` always regenerates the themes and clears the KDE icon cache.
+Every SVG icon is hue-rotated toward the DMS accent color while preserving
+saturation and lightness, so applications, devices, mimetypes, and places all
+follow the palette. Folder and `user-*` icons keep their dedicated treatment:
+the selection background and alternate colors become the folder body and edge,
+sorted by luminance so the body stays lighter, and the selection foreground
+becomes the glyph. Neutral colors are left untouched. Papirus directory
+symlinks are preserved; links that escape into the base `Papirus` theme are
+rewritten to the generated `Papirus-DMS` base (the light theme materializes
+its `places` dirs so light folder shades stay correct). `apply` always
+regenerates the themes and clears the KDE icon cache.
 
 ### `papirus-icons daemon`
 
 Apply the palette once, then check both palette files every second. A palette
-change regenerates both themes and triggers a forced Flatpak icon sync so
-Flatpak apps see the new folders immediately. Missing target themes are retried
+change regenerates all themes and triggers a forced Flatpak icon sync so
+Flatpak apps see the new icons immediately. Missing target themes are retried
 every 30 seconds. The cache key in `$XDG_STATE_HOME/dms-papirus-icons` includes
 both theme names and palette fingerprints.
 
-The default suffix is `-Gruvbox`, so DMS settings for `Papirus-Dark-Gruvbox`
-and `Papirus-Light-Gruvbox` keep working. Override `DMS_PAPIRUS_SOURCE_ROOT`,
+The default suffix is `-DMS`. When the DMS `iconThemeDark`/`iconThemeLight`
+setting still points to the legacy `-Gruvbox` names, the daemon updates it to
+the generated names automatically. Override `DMS_PAPIRUS_SOURCE_ROOT`,
 `DMS_PAPIRUS_ICON_ROOT` (or the legacy `PAPIRUS_GRUVBOX_ICON_ROOT`), and
 `DMS_PAPIRUS_SUFFIX` to point the generator at another source or output tree.
 After changing the suffix, update `iconThemeDark` and `iconThemeLight` in DMS to
@@ -528,7 +534,7 @@ Replace the absolute paths in Niri binds and drop-in units:
 | `niri-cycle-workspace.sh` | `dms-companion workspace next\|prev` |
 | `papirus-flatpak.sh` | `dms-companion flatpak-icons apply` |
 | `dms-flatpak-icons.sh` | `dms-companion flatpak-icons daemon` |
-| Papirus Gruvbox generator script | `dms-companion papirus-icons daemon` |
+| Papirus icon palette sync daemon | `dms-companion papirus-icons daemon` |
 | `sync-kvantum-mode.sh` + `dms-kvantum-mode.path` | `dms-companion kvantum daemon` |
 | `bluetooth-state.sh` | `dms-companion bluetooth daemon` |
 | `bluetooth-toggle.sh` | `dms-companion bluetooth toggle` |

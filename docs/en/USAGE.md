@@ -154,36 +154,35 @@ mode already applied and skips `"System Default"`.
 New Flatpak apps do not inherit the cached result. Run
 `dms-companion flatpak-icons apply` after installing one.
 
-## How Papirus folder icon recoloring works
+## How Papirus icon recoloring works
 
 1. The generator reads the active palette from
    `~/.local/share/color-schemes/DankMatugenDark.colors` and
    `DankMatugenLight.colors`, falling back to `DankMatugen.colors`.
-2. It maps the selection background and alternate colors to the folder body and
-   edge. The lighter color becomes the body; the darker color becomes the edge.
-   The selection foreground becomes the glyph.
-3. For every folder or `user-*` icon with a teal Papirus source, it replaces the
-   three teal shades with the mapped palette colors and writes the SVG into
-   `Papirus-Dark-Gruvbox` and `Papirus-Light-Gruvbox` under
-   `~/.local/share/icons`.
-4. The `index.theme` file inherits the matching upstream Papirus theme, so
-   application icons keep their original colors.
+2. Every SVG icon is hue-rotated toward the DMS accent color while preserving
+   saturation and lightness, so applications, devices, mimetypes, and places
+   all follow the palette. Neutral colors are left untouched.
+3. Folder and `user-*` icons get a dedicated treatment: the selection
+   background and alternate colors become the folder body and edge (lighter
+   color becomes the body), and the selection foreground becomes the glyph.
+4. Themes are written as `Papirus-Dark-DMS`, `Papirus-Light-DMS`, and a shared
+   base `Papirus-DMS` under `~/.local/share/icons`. Papirus directory symlinks
+   are preserved; links escaping into the base `Papirus` theme are rewritten
+   to `Papirus-DMS` (the light theme materializes its `places` dirs so light
+   folder shades stay correct).
 5. The generated theme names and palette fingerprints are cached in
    `$XDG_STATE_HOME/dms-papirus-icons`.
 
-`papirus-icons apply` always regenerates both themes and clears the KDE icon
+`papirus-icons apply` always regenerates all themes and clears the KDE icon
 cache. `papirus-icons daemon` checks both palette files every second, rebuilds
 when a fingerprint changes, retries missing targets every 30 seconds, and
 forces a Flatpak icon sync after a successful rebuild.
 
-The default suffix is `-Gruvbox`, so `iconThemeDark` and `iconThemeLight` in DMS
-should point to `Papirus-Dark-Gruvbox` and `Papirus-Light-Gruvbox`. Override
-`DMS_PAPIRUS_SOURCE_ROOT`, `DMS_PAPIRUS_ICON_ROOT` (or
-`PAPIRUS_GRUVBOX_ICON_ROOT`), and `DMS_PAPIRUS_SUFFIX` when another source or
-output tree is needed.
-
-Only folders are recolored. Papirus application icons, devices, and mimetypes
-stay as installed; for those, use the upstream theme or a dedicated icon pack.
+The default suffix is `-DMS`. If `iconThemeDark`/`iconThemeLight` in DMS still
+points to the legacy ``-DMS` names, the daemon updates the setting to the
+generated names automatically. Override `DMS_PAPIRUS_SOURCE_ROOT`,
+`DMS_PAPIRUS_ICON_ROOT` (or `PAPIRUS_GRUVBOX_ICON_ROOT`), and
+`DMS_PAPIRUS_SUFFIX` when another source or output tree is needed.
 
 ## How LibreOffice icon and theme synchronization works
 
@@ -478,9 +477,9 @@ No config files are rewritten by installation or removal.
 | Workspace cycling does nothing | `niri msg --json focused-output`, `niri msg --json workspaces`, and `jq` availability |
 | Flatpak icons never change | DMS theme value not `"System Default"`; `flatpak list --app` output; daemon logs |
 | Icons change on host but not in one app | That app was installed after the last sync; run `flatpak-icons apply` |
-| Papirus folders keep their old colors | `dms-companion-papirus-icons.service` enabled; `~/.local/share/icons/Papirus-Dark-Gruvbox/index.theme` and the matching light theme exist; `dms-companion papirus-icons apply` completes without errors |
-| Papirus folder colors do not match DMS | DMS `iconThemeDark`/`iconThemeLight` point to the generated `-Gruvbox` names; the palette files `DankMatugenDark.colors` and `DankMatugenLight.colors` exist; check `$XDG_STATE_HOME/dms-papirus-icons` |
-| Only some Papirus icons are recolored | Expected: only folder and `user-*` icons with teal sources are rewritten; app and device icons keep upstream colors |
+| Papirus folders keep their old colors | `dms-companion-papirus-icons.service` enabled; `~/.local/share/icons/Papirus-Dark-DMS/index.theme` and the matching light theme exist; `dms-companion papirus-icons apply` completes without errors |
+| Papirus folder colors do not match DMS | DMS `iconThemeDark`/`iconThemeLight` point to the generated `-DMS` names; the palette files `DankMatugenDark.colors` and `DankMatugenLight.colors` exist; check `$XDG_STATE_HOME/dms-papirus-icons` |
+| Papirus icons look unchanged after a palette switch | `dms-companion-papirus-icons.service` enabled; `dms-companion papirus-icons apply` completes; check `$XDG_STATE_HOME/dms-papirus-icons` fingerprint vs palette files |
 | Papirus source themes are not found | Install `papirus-icon-theme`, or point `DMS_PAPIRUS_SOURCE_ROOT` at the directory containing `Papirus-Dark` and `Papirus-Light` |
 | LibreOffice icons or theme never change | `soffice` is installed; the icon theme for the selected family is installed; `dms-companion-libreoffice-icons.service` is enabled; check `registrymodifications.xcu` for `SymbolStyle`, `ApplicationAppearance`, and `CurrentColorScheme` |
 | LibreOffice stays light in dark mode | Check `ApplicationAppearance=2` and `COLOR_SCHEME_LIBREOFFICE_DARK`; close and reopen LibreOffice after the switch |

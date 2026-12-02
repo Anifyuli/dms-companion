@@ -6,8 +6,8 @@
 %{!?dms_splash_host:%global dms_splash_host !*}
 
 Name:           dms-companion
-Version:        0.1.0
-Release:        73%{?dist}
+Version:        0.1.1
+Release:        1%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty, Kvantum and Papirus
 
 License:        MIT

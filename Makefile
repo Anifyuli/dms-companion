@@ -3,7 +3,7 @@ CXX ?= c++
 CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Wpedantic
 CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -Wpedantic
 PREFIX ?= /usr
-VERSION ?= 0.1.0
+VERSION ?= 0.1.1
 
 BUILD := build
 BIN := $(BUILD)/dms-companion
@@ -76,7 +76,7 @@ test-gui: $(GUI_BIN)
 
 $(BIN): src/main.c src/core.c src/core.h
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -Isrc -o $@ src/main.c src/core.c
+	$(CC) $(CFLAGS) -Isrc -o $@ src/main.c src/core.c -lm
 
 $(BUILD)/test_core: tests/test_core.c src/core.c src/core.h
 	@mkdir -p $(BUILD)

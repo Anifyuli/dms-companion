@@ -158,37 +158,35 @@ sudah diterapkan diabaikan. Nilai `"System Default"` dilewati.
 Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
 `dms-companion flatpak-icons apply` setelah menginstal aplikasi baru.
 
-## Cara kerja pewarnaan ulang ikon folder Papirus
+## Cara kerja pewarnaan ulang ikon Papirus
 
 1. Generator membaca palet aktif dari
    `~/.local/share/color-schemes/DankMatugenDark.colors` dan
    `DankMatugenLight.colors`, dengan fallback ke `DankMatugen.colors`.
-2. Warna background dan alternate dari bagian selection dipetakan ke badan dan
-   tepi folder. Warna yang lebih terang menjadi badan; warna yang lebih gelap
-   menjadi tepi. Foreground selection menjadi warna glyph.
-3. Untuk setiap ikon folder atau `user-*` yang memiliki sumber teal Papirus,
-   tiga warna teal diganti dengan warna palet hasil pemetaan lalu SVG ditulis ke
-   `Papirus-Dark-Gruvbox` dan `Papirus-Light-Gruvbox` di
-   `~/.local/share/icons`.
-4. File `index.theme` mewarisi tema Papirus upstream yang sesuai, sehingga ikon
-   aplikasi tetap memakai warna aslinya.
+2. Setiap ikon SVG dirotasi hue-nya ke warna aksen DMS dengan saturasi dan
+   lightness dipertahankan, sehingga ikon aplikasi, perangkat, mimetype, dan
+   places semuanya mengikuti palet. Warna netral tidak diubah.
+3. Ikon folder dan `user-*` mendapat perlakuan khusus: warna background dan
+   alternate dari selection menjadi badan dan tepi folder (warna lebih terang
+   menjadi badan), dan foreground selection menjadi warna glyph.
+4. Tema ditulis sebagai `Papirus-Dark-DMS`, `Papirus-Light-DMS`, dan base
+   bersama `Papirus-DMS` di `~/.local/share/icons`. Symlink direktori Papirus
+   dipertahankan; tautan yang mengarah ke tema `Papirus` dasar ditulis ulang ke
+   `Papirus-DMS` (tema light mewujudkan direktori `places`-nya agar warna
+   folder light tetap benar).
 5. Nama tema hasil dan sidik jari palet disimpan di
    `$XDG_STATE_HOME/dms-papirus-icons`.
 
-`papirus-icons apply` selalu membangun ulang kedua tema dan membersihkan cache
+`papirus-icons apply` selalu membangun ulang semua tema dan membersihkan cache
 ikon KDE. `papirus-icons daemon` memeriksa kedua file palet setiap detik,
 membangun ulang saat sidik jari berubah, mengulang target yang belum ada setiap
 30 detik, dan memaksa sinkron ikon Flatpak setelah pembangunan berhasil.
 
-Sufiks bawaan adalah `-Gruvbox`, jadi `iconThemeDark` dan `iconThemeLight` di
-DMS harus menunjuk ke `Papirus-Dark-Gruvbox` dan `Papirus-Light-Gruvbox`.
-Sesuaikan `DMS_PAPIRUS_SOURCE_ROOT`, `DMS_PAPIRUS_ICON_ROOT` (atau
-`PAPIRUS_GRUVBOX_ICON_ROOT`), dan `DMS_PAPIRUS_SUFFIX` bila memakai sumber atau
-direktori output lain.
-
-Hanya folder yang diwarnai ulang. Ikon aplikasi, perangkat, dan mimetype
-Papirus tetap seperti aslinya; untuk itu gunakan tema upstream atau paket ikon
-khusus.
+Sufiks bawaan adalah `-DMS`. Bila `iconThemeDark`/`iconThemeLight` di DMS masih
+menunjuk nama lawas `-Gruvbox`, daemon memperbarui pengaturan ke nama hasil
+generator secara otomatis. Sesuaikan `DMS_PAPIRUS_SOURCE_ROOT`,
+`DMS_PAPIRUS_ICON_ROOT` (atau `PAPIRUS_GRUVBOX_ICON_ROOT`), dan
+`DMS_PAPIRUS_SUFFIX` bila memakai sumber atau direktori output lain.
 
 ## Cara kerja sinkron ikon dan tema LibreOffice
 
@@ -488,9 +486,9 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Workspace tidak berpindah | `niri msg --json focused-output`, `niri msg --json workspaces`, dan ketersediaan `jq` |
 | Ikon Flatpak tidak berubah | Theme DMS bukan `"System Default"`; hasil `flatpak list --app`; log daemon |
 | Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
-| Folder Papirus tetap memakai warna lama | `dms-companion-papirus-icons.service` aktif; `~/.local/share/icons/Papirus-Dark-Gruvbox/index.theme` dan tema light pasangannya ada; `dms-companion papirus-icons apply` selesai tanpa error |
-| Warna folder Papirus tidak cocok dengan DMS | `iconThemeDark`/`iconThemeLight` DMS menunjuk ke nama `-Gruvbox` hasil generator; file palet `DankMatugenDark.colors` dan `DankMatugenLight.colors` ada; cek `$XDG_STATE_HOME/dms-papirus-icons` |
-| Hanya sebagian ikon Papirus berubah warna | Memang demikian: hanya ikon folder dan `user-*` yang punya sumber teal yang ditulis ulang; ikon aplikasi dan perangkat tetap warna upstream |
+| Folder Papirus tetap memakai warna lama | `dms-companion-papirus-icons.service` aktif; `~/.local/share/icons/Papirus-Dark-DMS/index.theme` dan tema light pasangannya ada; `dms-companion papirus-icons apply` selesai tanpa error |
+| Warna folder Papirus tidak cocok dengan DMS | `iconThemeDark`/`iconThemeLight` DMS menunjuk ke nama `-DMS` hasil generator; file palet `DankMatugenDark.colors` dan `DankMatugenLight.colors` ada; cek `$XDG_STATE_HOME/dms-papirus-icons` |
+| Ikon Papirus tampak tidak berubah setelah ganti palet | `dms-companion-papirus-icons.service` aktif; `dms-companion papirus-icons apply` selesai; cek sidik jari di `$XDG_STATE_HOME/dms-papirus-icons` terhadap file palet |
 | Tema sumber Papirus tidak ditemukan | Pasang `papirus-icon-theme`, atau arahkan `DMS_PAPIRUS_SOURCE_ROOT` ke direktori yang berisi `Papirus-Dark` dan `Papirus-Light` |
 | Ikon atau tema LibreOffice tidak pernah berubah | `soffice` terpasang; paket tema ikon untuk family terpilih terpasang; `dms-companion-libreoffice-icons.service` aktif; cek `SymbolStyle`, `ApplicationAppearance`, dan `CurrentColorScheme` di `registrymodifications.xcu` |
 | LibreOffice tetap terang saat mode gelap | Cek `ApplicationAppearance=2` dan `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |

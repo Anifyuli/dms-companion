@@ -46,11 +46,11 @@ grep -q 'papirus-icons daemon' "$tmp/help"
 
 HOME="$home" XDG_STATE_HOME="$state" DMS_PAPIRUS_SOURCE_ROOT="$source_root" \
     "$bin" papirus-icons apply >"$tmp/out"
-grep -q 'Papirus-Dark-Gruvbox' "$tmp/out"
-grep -q 'Papirus-Light-Gruvbox' "$tmp/out"
+grep -q 'Papirus-Dark-DMS' "$tmp/out"
+grep -q 'Papirus-Light-DMS' "$tmp/out"
 
-dark="$home/.local/share/icons/Papirus-Dark-Gruvbox"
-light="$home/.local/share/icons/Papirus-Light-Gruvbox"
+dark="$home/.local/share/icons/Papirus-Dark-DMS"
+light="$home/.local/share/icons/Papirus-Light-DMS"
 dark_places="$dark/48x48/places"
 
 [ -f "$dark_places/folder.svg" ]
