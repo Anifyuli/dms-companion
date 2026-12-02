@@ -299,9 +299,16 @@ The Splash page edits companion-owned values in
 `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` and shows the active Quickshell
 shell as the source without rewriting it. If the shell or its user unit is
 missing, the GUI bootstraps
-them from packaged defaults and enables the unit. Saving or resetting splash
-values does not rewrite an existing shell. The `+`/`−` stepper on the Niri binds
-page changes the Niri workspace cooldown in `binds.kdl`.
+them from packaged defaults and enables the unit (re-enabling it on every GUI
+start). Whenever the detected shell file changes, the GUI copies its visual
+values — colors, font, logo, title, layout, version flag — into `prefs.conf`,
+guarded by a `detectedStamp` mtime marker so later GUI edits are not overwritten.
+That keeps the companion splash identical to the detected splash. Splash prefs
+support four layouts (`center`, `top`, `bottom`, `brand`), three spinner styles
+(`arc`, `dots`, `pulse`), an indicator color shared by spinner and progress bar,
+logo plus footer logo sizes, and a version footer flag. Saving or resetting
+splash values does not rewrite an existing shell. The `+`/`−` stepper on the
+Niri binds page changes the Niri workspace cooldown in `binds.kdl`.
 
 ## How panel autohide works
 
@@ -339,13 +346,31 @@ commands, or override fullscreen from userspace.
 
 The optional `dms-companion-gui` binary is a Qt 6 / QML application with a
 Dux-style sidebar, live DMS theme tokens, and Indonesian, English, Spanish,
-Japanese, and Chinese labels. It is separate from the headless CLI: it reads the
-active Quickshell splash config, saves splash choices in its own prefs file,
-previews with real Quickshell, edits DMS keybinds, validates Niri binds, and
-calls `dms-companion` or `systemctl`. Command completion raises a toast, and
-related status rows open the status page. It never writes `kvantum.kvconfig` or
-companion state files. The launcher is named `Companion` only, and the frameless
-window uses DMS-style maximize/restore and close buttons.
+Japanese, and Chinese labels. It is separate from the headless CLI and provides
+seven pages:
+
+- **Overview** — DMS mode and version, LibreOffice family, Bluetooth power, and
+  a quick action to preview the splash;
+- **Actions** — service start/stop/reload controls plus the Bluetooth power
+  toggle;
+- **Splash** — the splash editor described above;
+- **Panel** — autohide mode, reveal delay, and target;
+- **Shortcuts** — the four DMS Niri keybinds;
+- **Inputs** — Niri workspace binds and cooldown;
+- **LibreOffice** — icon family and daemon toggle;
+- **Status** — live service states, installed-component versions (Quickshell,
+  Niri, Kitty, Kvantum, BlueZ, Flatpak, LibreOffice), and a persistent command
+  log at `$XDG_STATE_HOME/dms-companion-gui/commands.log` with copy and clear
+  buttons.
+
+Form pages stage edits as drafts and only write on **Save**; every save and
+validation reports a toast in the GUI language. The resolved DMS theme is cached
+in `$XDG_CONFIG_HOME/dms-companion-gui/theme.conf` so the window opens with the
+correct palette instead of a dark flash, and the launcher icon is tinted to the
+active DMS accent under `~/.local/share/icons/hicolor/`. It never writes
+`kvantum.kvconfig` or companion state files. The launcher is named `Companion`
+only, and the frameless window uses DMS-style maximize/restore and close
+buttons; the sidebar's DMS settings button uses the official Dux mark.
 
 The four GUI shortcuts are DMS Niri keybinds written through
 `dms keybinds set niri`: `spawn dms-companion-gui`,
@@ -429,6 +454,8 @@ Only run it if the adapter is blocked again after reboot.
 | `~/.config/niri/dms/binds.kdl` | DMS keybinds edited by the GUI |
 | `~/.config/quickshell/dms-splash/shell.qml` | Active splash shell; only created by the GUI when missing |
 | `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` | Splash choices edited by the GUI |
+| `$XDG_CONFIG_HOME/dms-companion-gui/theme.conf` | Cached DMS theme palette for instant GUI startup |
+| `$XDG_STATE_HOME/dms-companion-gui/commands.log` | Persistent GUI command log |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Selected Kvantum theme |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Last applied `mode:theme` |
 | `$XDG_STATE_HOME/dms-papirus-icons` | Generated Papirus theme names and palette fingerprints |

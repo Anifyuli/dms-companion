@@ -302,11 +302,19 @@ jika sudah berjalan.
 
 Halaman Splash menyunting nilai milik companion di
 `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` dan menampilkan shell Quickshell
-aktif sebagai sumber. Jika shell atau unit user-nya belum ada, GUI menyalinnya
+aktif sebagai sumber tanpa menulis ulang. Jika shell atau unit user-nya belum
+ada, GUI menyalinnya
 dari bawaan paket, membuat `~/.config/systemd/user/dms-splash.service`, lalu
-mengaktifkannya. Menyimpan atau mereset nilai splash tidak menulis ulang shell
-yang sudah ada. Stepper `+`/`−` di halaman keybind Niri mengubah cooldown
-workspace Niri di `binds.kdl`.
+mengaktifkannya (diaktifkan ulang setiap GUI dibuka). Setiap kali file shell
+terdeteksi berubah, GUI menyalin nilai visualnya — warna, font, logo, judul,
+layout, flag versi — ke `prefs.conf`, dijaga penanda mtime `detectedStamp`
+agar suntingan GUI berikutnya tidak tertimpa. Dengan begitu splash companion
+identik dengan splash terdeteksi. Preferensi splash mendukung empat layout
+(`center`, `top`, `bottom`, `brand`), tiga gaya spinner (`arc`, `dots`,
+`pulse`), warna indikator bersama untuk spinner dan progress bar, ukuran logo
+utama dan footer, serta flag footer versi. Menyimpan atau mereset nilai splash
+tidak menulis ulang shell yang sudah ada. Stepper `+`/`−` di halaman keybind
+Niri mengubah cooldown workspace Niri di `binds.kdl`.
 
 ## Cara kerja autohide panel
 
@@ -344,14 +352,32 @@ tidak menimpa status fullscreen dari userspace.
 
 Binary `dms-companion-gui` opsional adalah aplikasi Qt 6 / QML dengan sidebar
 bergaya Dux, token tema DMS langsung, dan label Bahasa Indonesia, Inggris,
-Spanyol, Jepang, serta Mandarin. Binary ini terpisah dari CLI headless: GUI
-membaca shell Quickshell aktif, menyimpan pilihan splash di file preferensinya
-sendiri, mempratinjaunya dengan Quickshell asli, menyunting keybind DMS,
-memvalidasi bind Niri, dan memanggil `dms-companion` atau `systemctl`. Setiap
-perintah selesai memunculkan toast, dan baris status terkait membuka halaman
-status. GUI tidak pernah menulis `kvantum.kvconfig` atau file state companion.
-Peluncur hanya bernama `Companion`, dan jendela tanpa dekorasi memakai tombol
-maksimize/pulihkan dan tutup bergaya DMS.
+Spanyol, Jepang, serta Mandarin. Binary ini terpisah dari CLI headless dan
+menyediakan tujuh halaman:
+
+- **Overview** — mode dan versi DMS, family LibreOffice, daya Bluetooth, dan
+  aksi cepat untuk pratinjau splash;
+- **Actions** — kontrol start/stop/reload service plus toggle daya Bluetooth;
+- **Splash** — editor splash seperti dijelaskan di atas;
+- **Panel** — mode autohide, jeda reveal, dan target;
+- **Shortcuts** — empat keybind Niri DMS;
+- **Inputs** — bind workspace Niri dan cooldown;
+- **LibreOffice** — family ikon dan toggle daemon;
+- **Status** — status service langsung, versi komponen terpasang (Quickshell,
+  Niri, Kitty, Kvantum, BlueZ, Flatpak, LibreOffice), dan log perintah
+  persisten di `$XDG_STATE_HOME/dms-companion-gui/commands.log` dengan tombol
+  salin dan bersihkan.
+
+Halaman formulir menampung suntingan sebagai draft dan hanya menulis saat
+**Simpan**; setiap simpan dan validasi memunculkan toast dalam bahasa GUI.
+Tema DMS yang sudah di-resolve di-cache di
+`$XDG_CONFIG_HOME/dms-companion-gui/theme.conf` agar jendela langsung tampil
+dengan palet benar tanpa kedipan gelap, dan ikon peluncur di-tint ke warna
+aksen DMS aktif di `~/.local/share/icons/hicolor/`. GUI tidak pernah menulis
+`kvantum.kvconfig` atau file state companion. Peluncur hanya bernama
+`Companion`, jendela tanpa dekorasi memakai tombol maksimalkan/pulihkan dan
+tutup bergaya DMS, dan tombol pengaturan DMS di sidebar memakai logo Dux
+resmi.
 
 Empat pintasan GUI adalah keybind DMS Niri yang ditulis lewat
 `dms keybinds set niri`: `spawn dms-companion-gui`,
@@ -438,6 +464,8 @@ resume. Jalankan hanya jika adapter kembali terblokir setelah reboot.
 | `~/.config/niri/dms/binds.kdl` | Keybind DMS yang disunting GUI |
 | `~/.config/quickshell/dms-splash/shell.qml` | Shell splash aktif; hanya dibuat GUI jika belum ada |
 | `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` | Pilihan splash yang disunting GUI |
+| `$XDG_CONFIG_HOME/dms-companion-gui/theme.conf` | Cache palet tema DMS untuk startup GUI instan |
+| `$XDG_STATE_HOME/dms-companion-gui/commands.log` | Log perintah GUI yang persisten |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Tema Kvantum yang dipilih |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Pasangan `mode:theme` terakhir |
 | `$XDG_STATE_HOME/dms-papirus-icons` | Nama tema Papirus hasil dan sidik jari palet |
