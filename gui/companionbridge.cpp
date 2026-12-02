@@ -85,6 +85,23 @@ for u in bluetooth.service dms-battery-threshold.service \
   printf 'unit.%s.active=%s\n' "$key" "$s"
   printf 'unit.%s.enabled=%s\n' "$key" "$e"
 done
+comp() {
+  k=$1; shift
+  if command -v "$1" >/dev/null 2>&1; then
+    out=$(timeout 4 "$@" --version 2>/dev/null | head -n 1 | tr -d '\r')
+    [ -n "$out" ] || out=installed
+    printf 'component.%s=%s\n' "$k" "$out"
+  else
+    printf 'component.%s=\n' "$k"
+  fi
+}
+comp quickshell quickshell
+comp niri niri
+comp libreoffice soffice
+comp kitty kitty
+comp kvantum kvantummanager
+comp bluez bluetoothctl
+comp flatpak flatpak
 )SH";
 
 // Reads live DMS settings/theme through IPC and jq. No config file is written.

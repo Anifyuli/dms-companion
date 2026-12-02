@@ -783,6 +783,17 @@ static int compare_strings(const void *left, const void *right)
     return strcmp(*a, *b);
 }
 
+static void free_string_list(char **list, size_t count)
+{
+    if (!list) {
+        return;
+    }
+    for (size_t i = 0; i < count; i++) {
+        free(list[i]);
+    }
+    free(list);
+}
+
 static char **libreoffice_styles(size_t *count)
 {
     static const char *prefix = "images_";
@@ -961,7 +972,12 @@ static bool write_libreoffice_style(DmsMode mode, const char *style,
         free(path);
         return false;
     }
-    write_state(path, patched);
+    if (!write_state(path, patched)) {
+        fputs("dms-companion: cannot write LibreOffice configuration\n", stderr);
+        free(patched);
+        free(path);
+        return false;
+    }
     printf("DMS mode=%s -> LibreOffice icon style=%s, theme=%s\n",
            dms_mode_name(mode), style, dms_mode_name(mode));
     free(patched);
@@ -1011,20 +1027,20 @@ static bool sync_libreoffice_icons(bool force, bool wait)
                                          (const char *const *)available,
                                          available_count);
     if (!style) {
-        free(available);
+        free_string_list(available, available_count);
         free(family);
         return false;
     }
     if (!*style) {
         free(style);
-        free(available);
+        free_string_list(available, available_count);
         free(family);
         return false;
     }
     if (!libreoffice_installed()) {
         puts("LibreOffice not installed; skipped");
         free(style);
-        free(available);
+        free_string_list(available, available_count);
         free(family);
         return false;
     }
@@ -1061,10 +1077,7 @@ done:
     free(cache_path);
     free(pending_path);
     free(style);
-    for (size_t i = 0; i < available_count; i++) {
-        free(available[i]);
-    }
-    free(available);
+    free_string_list(available, available_count);
     free(family);
     return ok;
 }

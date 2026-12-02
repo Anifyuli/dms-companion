@@ -48,6 +48,11 @@ Item {
         return family ? syncText() + " · " + family : syncText();
     }
 
+    function componentText(key) {
+        const value = String(companion.status["component." + key] || "");
+        return value || page.tr.t("notInstalled");
+    }
+
     SettingsPane {
         anchors.fill: parent
         style: page.style
@@ -117,6 +122,41 @@ Item {
                 ValueLabel {
                     style: page.style
                     rawText: page.loThemeText()
+                }
+            }
+        }
+
+        SectionLabel {
+            Layout.fillWidth: true
+            style: page.style
+            text: page.tr.t("components")
+        }
+
+        SettingsGroup {
+            Layout.fillWidth: true
+            style: page.style
+
+            Repeater {
+                model: [
+                    { key: "quickshell", glyph: "splash" },
+                    { key: "niri", glyph: "binds" },
+                    { key: "libreoffice", glyph: "libreoffice" },
+                    { key: "kitty", glyph: "kitty" },
+                    { key: "kvantum", glyph: "kvantum" },
+                    { key: "bluez", glyph: "bluetooth" },
+                    { key: "flatpak", glyph: "flatpak" }
+                ]
+
+                SettingRow {
+                    required property var modelData
+                    style: page.style
+                    title: modelData.key === "libreoffice" ? "LibreOffice" : modelData.key
+                    glyphName: modelData.glyph
+                    last: index === 6
+                    ValueLabel {
+                        style: page.style
+                        rawText: page.componentText(modelData.key)
+                    }
                 }
             }
         }
