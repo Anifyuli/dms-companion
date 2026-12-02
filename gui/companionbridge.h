@@ -37,6 +37,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void clearLog();
     Q_INVOKABLE void copyLog();
+    Q_INVOKABLE void reportSave(const QString &label, bool ok);
 
     QVariantMap splashInfo() const;
     Q_INVOKABLE void refreshSplashInfo();
@@ -79,6 +80,7 @@ signals:
     void splashInfoChanged();
     void commandFinished(const QString &label, bool success, const QString &output);
     void validationDone(bool ok);
+    void saveDone(const QString &label, bool ok);
 
 private slots:
     void onCommandFinished(int exitCode, QProcess::ExitStatus exitStatus);

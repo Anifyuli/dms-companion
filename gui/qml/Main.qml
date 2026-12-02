@@ -282,6 +282,10 @@ ApplicationWindow {
             var prefix = ok ? win.tr.t("done") : win.tr.t("failed")
             win.showToast(ok, prefix + " — " + win.tr.t("shortcutsTitle"))
         }
+        function onSaveDone(label, ok) {
+            var prefix = ok ? win.tr.t("done") : win.tr.t("failed")
+            win.showToast(ok, prefix + " — " + label)
+        }
     }
 
     // Live values (e.g. Bluetooth power toggled from the desktop widget)

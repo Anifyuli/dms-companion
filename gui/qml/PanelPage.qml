@@ -10,6 +10,7 @@ Item {
     property var panel: companion.panelPrefs
     property var selectors: ["index", "id", "name"]
     readonly property var modeValues: ["off", "fullscreen", "always"]
+    property int pendingIndex: -1
 
     function modeIndex(prefs) {
         if (prefs.fullscreen_only) {
@@ -22,11 +23,23 @@ Item {
         return modeIndex(page.panel)
     }
 
+    function refreshCombo() {
+        panelMode.currentIndex = page.pendingIndex >= 0
+                                  ? page.pendingIndex
+                                  : page.currentModeIndex()
+    }
+
     Connections {
         target: companion
         onCommandFinished: {
             if (label.startsWith("dms-companion panel")) {
-                panelMode.sync()
+                page.pendingIndex = -1
+                page.refreshCombo()
+            }
+        }
+        onPrefsChanged: {
+            if (page.pendingIndex < 0) {
+                page.refreshCombo()
             }
         }
     }
@@ -60,21 +73,13 @@ Item {
                         page.tr.t("panelModeFullscreen"),
                         page.tr.t("panelModeAlways")
                     ]
-                    currentIndex: page.currentModeIndex()
+                    currentIndex: page.pendingIndex >= 0
+                                 ? page.pendingIndex
+                                 : page.currentModeIndex()
                     enabled: !companion.busy
-
-                    property bool ready: false
-
-                    function sync() {
-                        currentIndex = modeIndex(companion.panelPrefs)
+                    onActivated: function(index) {
+                        page.pendingIndex = index
                     }
-
-                    onCurrentIndexChanged: {
-                        if (ready && !companion.busy) {
-                            companion.setPanelMode(page.modeValues[currentIndex])
-                        }
-                    }
-                    Component.onCompleted: ready = true
                 }
             }
 
@@ -127,6 +132,7 @@ Item {
             DuxButton {
                 style: page.style
                 variant: "tonal"
+                glyphName: "rule"
                 text: page.tr.t("validation")
                 enabled: !companion.busy
                 onClicked: companion.run(["panel", "status"])
@@ -135,6 +141,7 @@ Item {
             DuxButton {
                 style: page.style
                 variant: "tonal"
+                glyphName: "refresh"
                 text: page.tr.t("reloadPanel")
                 enabled: !companion.busy
                 onClicked: companion.run(["panel", "reload"])
@@ -147,8 +154,15 @@ Item {
                 text: page.tr.t("save")
                 enabled: !companion.busy
                 onClicked: {
-                    companion.setPanelDelay(Number(delayField.text))
-                    companion.setPanelTarget(panelSelector.currentText, panelValue.text)
+                    let ok = true
+                    if (page.pendingIndex >= 0) {
+                        ok = companion.setPanelMode(
+                                 page.modeValues[page.pendingIndex]) && ok
+                    }
+                    ok = companion.setPanelDelay(Number(delayField.text)) && ok
+                    ok = companion.setPanelTarget(panelSelector.currentText,
+                                                  panelValue.text) && ok
+                    companion.reportSave(page.tr.t("panelTitle"), ok)
                 }
             }
         }

@@ -58,6 +58,15 @@
         <file alias="icons/back.svg">assets/icons/back.svg</file>
         <file alias="icons/down.svg">assets/icons/down.svg</file>
         <file alias="icons/check.svg">assets/icons/check.svg</file>
+        <file alias="icons/content_copy.svg">assets/icons/content_copy.svg</file>
+        <file alias="icons/delete.svg">assets/icons/delete.svg</file>
+        <file alias="icons/power.svg">assets/icons/power.svg</file>
+        <file alias="icons/rule.svg">assets/icons/rule.svg</file>
+        <file alias="icons/download.svg">assets/icons/download.svg</file>
+        <file alias="icons/sync_alt.svg">assets/icons/sync_alt.svg</file>
+        <file alias="icons/image.svg">assets/icons/image.svg</file>
+        <file alias="icons/reset.svg">assets/icons/reset.svg</file>
+        <file alias="icons/add.svg">assets/icons/add.svg</file>
         <file alias="icons/maximize.svg">assets/icons/maximize.svg</file>
         <file alias="icons/restore.svg">assets/icons/restore.svg</file>
         <file alias="icons/close.svg">assets/icons/close.svg</file>

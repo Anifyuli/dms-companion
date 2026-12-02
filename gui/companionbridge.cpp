@@ -2077,6 +2077,11 @@ void CompanionBridge::copyLog()
     }
 }
 
+void CompanionBridge::reportSave(const QString &label, bool ok)
+{
+    emit saveDone(label, ok);
+}
+
 QString CompanionBridge::resolveBinary() const
 {
     const QByteArray env = qgetenv("DMS_COMPANION_BIN");

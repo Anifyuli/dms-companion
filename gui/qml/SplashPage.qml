@@ -79,23 +79,28 @@ Item {
 
     function applyDraft() {
         const d = page.draft || {};
-        companion.setSplashPref("enabled", d.enabled ? "true" : "false");
-        companion.setSplashPref("theme", String(d.theme || "dark"));
-        companion.setSplashPref("layout", String(d.layout || "center"));
-        companion.setSplashPref("accent", String(d.accent || "#8ab4f8"));
-        companion.setSplashPref("title", String(d.title || ""));
-        companion.setSplashPref("message", String(d.message || ""));
-        companion.setSplashPref("duration", String(d.duration || 1800));
-        companion.setSplashPref("logo", String(d.logo || ""));
-        companion.setSplashPref("font", String(d.font || ""));
-        companion.setSplashPref("bgColor", String(d.bgColor || ""));
-        companion.setSplashPref("textColor", String(d.textColor || ""));
-        companion.setSplashPref("indicator", String(d.indicator || "bar"));
-        companion.setSplashPref("indicatorColor", String(d.indicatorColor || ""));
-        companion.setSplashPref("spinnerStyle", String(d.spinnerStyle || "arc"));
-        companion.setSplashPref("logoSize", String(d.logoSize || 0));
-        companion.setSplashPref("duxLogoSize", String(d.duxLogoSize || 0));
-        companion.setSplashPref("showVersion", d.showVersion ? "true" : "false");
+        let ok = true;
+        const set = function(key, value) {
+            ok = companion.setSplashPref(key, value) && ok;
+        };
+        set("enabled", d.enabled ? "true" : "false");
+        set("theme", String(d.theme || "dark"));
+        set("layout", String(d.layout || "center"));
+        set("accent", String(d.accent || "#8ab4f8"));
+        set("title", String(d.title || ""));
+        set("message", String(d.message || ""));
+        set("duration", String(d.duration || 1800));
+        set("logo", String(d.logo || ""));
+        set("font", String(d.font || ""));
+        set("bgColor", String(d.bgColor || ""));
+        set("textColor", String(d.textColor || ""));
+        set("indicator", String(d.indicator || "bar"));
+        set("indicatorColor", String(d.indicatorColor || ""));
+        set("spinnerStyle", String(d.spinnerStyle || "arc"));
+        set("logoSize", String(d.logoSize || 0));
+        set("duxLogoSize", String(d.duxLogoSize || 0));
+        set("showVersion", d.showVersion ? "true" : "false");
+        companion.reportSave(page.tr.t("splashTitle"), ok);
     }
 
     Connections {
@@ -271,6 +276,7 @@ Item {
                     DuxButton {
                         style: page.style
                         variant: "outlined"
+                        glyphName: "image"
                         text: page.tr.t("logoDistro")
                         visible: (page.prefs.logoDistro || "") !== ""
                         enabled: !companion.busy
@@ -279,6 +285,7 @@ Item {
                     DuxButton {
                         style: page.style
                         variant: "outlined"
+                        glyphName: "image"
                         text: page.tr.t("logoDux")
                         visible: (page.prefs.logoDux || "") !== ""
                         enabled: !companion.busy
@@ -676,6 +683,7 @@ Item {
 
             DuxButton {
                 style: page.style
+                glyphName: "download"
                 text: page.tr.t("useDetectedSplash")
                 visible: page.info.available
                 enabled: !companion.busy
@@ -684,6 +692,7 @@ Item {
 
             DuxButton {
                 style: page.style
+                glyphName: "reset"
                 text: page.tr.t("resetSplash")
                 enabled: !companion.busy
                 onClicked: companion.resetSplashPrefs()
@@ -701,6 +710,7 @@ Item {
             DuxButton {
                 style: page.style
                 accent: true
+                glyphName: "check"
                 text: page.tr.t("saveSplash")
                 enabled: !companion.busy
                 onClicked: page.applyDraft()

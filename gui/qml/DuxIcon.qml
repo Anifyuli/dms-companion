@@ -57,6 +57,15 @@ Item {
         case "back":
         case "down":
         case "check":
+        case "content_copy":
+        case "delete":
+        case "power":
+        case "rule":
+        case "download":
+        case "sync_alt":
+        case "image":
+        case "reset":
+        case "add":
             return "qrc:/assets/icons/" + name + ".svg"
         default:
             return "qrc:/assets/icons/status.svg"

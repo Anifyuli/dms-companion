@@ -148,6 +148,7 @@ Item {
                 visible: action.command.length > 0 && !action.powerSwitch
                 style: action.style
                 variant: "filled"
+                glyphName: "check"
                 text: action.tr.t("apply")
                 enabled: !companion.busy
                 onClicked: companion.run(action.command)
@@ -156,6 +157,7 @@ Item {
             DuxButton {
                 visible: action.toggleCommand.length > 0 && !action.powerSwitch
                 style: action.style
+                glyphName: "bluetooth"
                 text: action.tr.t("btGui")
                 enabled: !companion.busy
                 onClicked: companion.run(action.toggleCommand)
@@ -165,6 +167,7 @@ Item {
                 visible: action.daemonUnit.length > 0
                 style: action.style
                 quiet: true
+                glyphName: "power"
                 text: action.serviceActive() ? action.tr.t("stop") : action.tr.t("start")
                 enabled: !companion.busy
                 onClicked: companion.runSystemctl([

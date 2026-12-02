@@ -39,6 +39,27 @@ Item {
         return "dms-companion-" + key + ".service"
     }
 
+    function shortVersion(key) {
+        let value = String(page.status["component." + key] || "")
+            .replace(/^[A-Za-z-]+:\s*/, "");
+        const name = page.properName(key)
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return value.replace(new RegExp("^" + name + "( Manager)?\\s*", "i"), "");
+    }
+
+    function properName(key) {
+        switch (key) {
+        case "quickshell": return "Quickshell"
+        case "niri": return "Niri"
+        case "libreoffice": return "LibreOffice"
+        case "kitty": return "Kitty"
+        case "kvantum": return "Kvantum"
+        case "bluez": return "BlueZ"
+        case "flatpak": return "Flatpak"
+        }
+        return key
+    }
+
     SettingsPane {
         anchors.fill: parent
         style: page.style
@@ -187,6 +208,62 @@ Item {
         SectionLabel {
             Layout.fillWidth: true
             style: page.style
+            text: page.tr.t("components")
+        }
+
+        SettingsGroup {
+            Layout.fillWidth: true
+            style: page.style
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: page.style ? page.style.spacingM : 8
+
+                Repeater {
+                    model: ["quickshell", "niri", "libreoffice", "kitty",
+                            "kvantum", "bluez", "flatpak"]
+
+                    Rectangle {
+                        id: chip
+                        required property string modelData
+                        readonly property bool installed:
+                            page.shortVersion(modelData).length > 0
+
+                        radius: height / 2
+                        height: 28
+                        width: chipLabel.width + 20
+                        color: page.style
+                               ? page.style.alpha(page.style.onSurface,
+                                                  installed ? 0.08 : 0.04)
+                               : "transparent"
+                        border.color: page.style ? page.style.dividerColor
+                                                 : "transparent"
+
+                        Text {
+                            id: chipLabel
+                            anchors.centerIn: parent
+                            text: page.properName(modelData) + "  " +
+                                  (chip.installed
+                                   ? page.shortVersion(modelData)
+                                   : page.tr.t("notInstalled"))
+                            font.family: page.style ? page.style.fontFamily : ""
+                            font.pixelSize: 12
+                            color: chip.installed
+                                   ? (page.style ? page.style.onSurface
+                                                 : "#e6e0e9")
+                                   : (page.style ? page.style.onSurfaceVariant
+                                                 : "#9a958f")
+                            elide: Text.ElideRight
+                            width: Math.min(implicitWidth, 220)
+                        }
+                    }
+                }
+            }
+        }
+
+        SectionLabel {
+            Layout.fillWidth: true
+            style: page.style
             text: page.tr.t("log")
         }
 
@@ -235,6 +312,7 @@ Item {
                     DuxButton {
                         style: page.style
                         variant: "outlined"
+                        glyphName: "content_copy"
                         text: page.tr.t("copy")
                         enabled: companion.log.length > 0
                         onClicked: companion.copyLog()
@@ -242,6 +320,7 @@ Item {
 
                     DuxButton {
                         style: page.style
+                        glyphName: "delete"
                         text: page.tr.t("clear")
                         enabled: !companion.busy && companion.log.length > 0
                         onClicked: companion.clearLog()

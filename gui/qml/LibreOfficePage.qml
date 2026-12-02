@@ -73,6 +73,7 @@ Item {
             DuxButton {
                 style: page.style
                 variant: "tonal"
+                glyphName: "sync_alt"
                 text: page.tr.t("apply")
                 enabled: !companion.busy
                 onClicked: companion.run(["libreoffice-icons", "apply"])
@@ -84,7 +85,8 @@ Item {
                 glyphName: "check"
                 text: page.tr.t("save")
                 enabled: !companion.busy
-                onClicked: companion.setLibreOfficeFamily(loFamily.editText)
+                onClicked: companion.reportSave(page.tr.t("loTitle"),
+                                                companion.setLibreOfficeFamily(loFamily.editText))
             }
         }
     }

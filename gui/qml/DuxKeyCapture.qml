@@ -166,6 +166,7 @@ Rectangle {
         visible: !capture.recording && capture.empty
         style: capture.style
         variant: "filled"
+        glyphName: "add"
         height: 30
         enabled: !companion.busy
         text: capture.tr ? "+\u00a0" + capture.tr.t("add") : "+ Add"

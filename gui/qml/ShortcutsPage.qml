@@ -9,6 +9,21 @@ Item {
     property var tr
     property var shortcuts: companion.guiShortcuts
     property var shortcutKeys: ["open", "refresh", "apply", "bluetooth"]
+    property var draft: ({})
+
+    function comboFor(key) {
+        return key in page.draft ? page.draft[key]
+                                 : String(page.shortcuts[key] || "")
+    }
+
+    function resetDraft() {
+        page.draft = ({})
+    }
+
+    Connections {
+        target: companion
+        onPrefsChanged: page.resetDraft()
+    }
 
     function glyphFor(key) {
         if (key === "open") return "overview"
@@ -51,10 +66,16 @@ Item {
                     DuxKeyCapture {
                         style: page.style
                         tr: page.tr
-                        combo: page.shortcuts[modelData] || ""
+                        combo: page.comboFor(modelData)
                         allowClear: true
-                        onCaptured: companion.setGuiShortcut(modelData, sequence)
-                        onCleared: companion.clearGuiShortcut(modelData)
+                        onCaptured: {
+                            page.draft[modelData] = sequence
+                            page.draft = page.draft
+                        }
+                        onCleared: {
+                            page.draft[modelData] = ""
+                            page.draft = page.draft
+                        }
                     }
                 }
             }
@@ -67,9 +88,34 @@ Item {
             DuxButton {
                 style: page.style
                 variant: "tonal"
+                glyphName: "rule"
                 text: page.tr.t("validation")
                 enabled: !companion.busy
                 onClicked: companion.validateShortcuts()
+            }
+
+            DuxButton {
+                style: page.style
+                accent: true
+                glyphName: "check"
+                text: page.tr.t("save")
+                enabled: !companion.busy && Object.keys(page.draft).length > 0
+                onClicked: {
+                    let ok = true
+                    for (const key in page.draft) {
+                        const value = String(page.draft[key] || "")
+                        const saved = String(page.shortcuts[key] || "")
+                        if (value === saved) {
+                            continue
+                        }
+                        if (value.length === 0) {
+                            ok = companion.clearGuiShortcut(key) && ok
+                        } else {
+                            ok = companion.setGuiShortcut(key, value) && ok
+                        }
+                    }
+                    companion.reportSave(page.tr.t("shortcutsTitle"), ok)
+                }
             }
         }
     }
