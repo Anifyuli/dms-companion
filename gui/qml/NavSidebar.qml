@@ -85,7 +85,8 @@ Item {
                 width: 36
                 height: 36
                 radius: 18
-                color: sidebar.style ? sidebar.style.groupCircle("appearance") : "#36343a"
+                color: sidebar.style ? sidebar.style.alpha(sidebar.style.onSurface, 0.06)
+                                     : "#36343a"
                 Accessible.role: Accessible.Button
                 Accessible.name: sidebar.tr.t("dmsSettings")
 
