@@ -9,11 +9,11 @@ Bluetooth adapter power-state persistence, and headless panel autohide
 configuration.
 
 It ships as one C executable, six optional systemd user daemons, and one systemd
-system oneshot. An optional separate Qt/QML Material binary,
-`dms-companion-gui`, is a control plane only: it reads the active Quickshell
-splash config, keeps splash choices in its own prefs file, previews with real
-Quickshell, edits DMS keybinds, and calls `dms-companion` or `systemctl`. The CLI,
-daemons, and state stay headless
+system oneshot. An optional separate Qt 6 / QML Material binary,
+`dms-companion-gui`, is a control plane only: it syncs splash choices 1:1 with
+the detected Quickshell splash, previews with real Quickshell, edits DMS keybinds
+and Niri binds, manages panel autohide, toggles services, and edits the
+LibreOffice icon family. The CLI, daemons, and state stay headless
 and have no Qt dependency. Existing state files are reused, so switching from
 the old scripts does not reset your theme or Bluetooth state.
 
@@ -63,7 +63,7 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
 | One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
 | Inspect/apply panel autohide and reveal delay | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target` | no |
-| Read/preview the active Quickshell splash and edit DMS keybinds in Material GUI | `dms-companion-gui` | no |
+| Control the desktop from a Material GUI: splash editor, actions, panel, keybinds, status | `dms-companion-gui` | no |
 
 ## Requirements
 
@@ -414,7 +414,30 @@ runs from the CLI or daemons.
 
 `dms-companion-gui` is a separate Qt 6 / QML Material application. It is not
 part of the default `make` target and the headless CLI package has no Qt
-dependency. The GUI:
+dependency. The GUI ships in five languages (Indonesian, English, Spanish,
+Japanese, Chinese) and provides:
+
+- an **Overview** page with DMS mode/version, LibreOffice family, Bluetooth
+  power, and a quick component checklist;
+- an **Actions** page that runs service start/stop/reload controls and the
+  Bluetooth power toggle through `systemctl --user` and `dms-companion`;
+- a **Splash** page that edits companion-owned prefs in
+  `~/.config/dms-companion-gui/prefs.conf`, previews with real Quickshell
+  without rewriting the shell source, and can copy values from the detected
+  splash;
+- a **Panel** page for autohide mode, reveal delay, and target selector;
+- **Shortcuts** and **Inputs** pages that edit DMS Niri keybinds
+  (`open`, `refresh`, `apply`, `bluetooth`) and workspace binds in
+  `~/.config/niri/dms/binds.kdl`, with a `.bak` copy and validation;
+- a **LibreOffice** page for the icon family plus the daemon service toggle;
+- a **Status** page with live service states, installed-component versions,
+  and a persistent command log (`~/.local/state/dms-companion-gui/commands.log`)
+  that can be copied for reports.
+
+Form pages stage edits as drafts and only write when **Save** is clicked; every
+save reports a success/failure toast, and validation results toast as well.
+
+The GUI:
 
 - reads the active Quickshell splash config at
   `~/.config/quickshell/dms-splash/shell.qml` (override with
@@ -422,26 +445,43 @@ dependency. The GUI:
   missing, edits companion-owned prefs in
   `~/.config/dms-companion-gui/prefs.conf`, and previews without rewriting the
   shell source;
+- syncs detected splash values (colors, font, logo, title, layout, version
+  flag) into `prefs.conf` whenever the detected shell file changes, so the
+  companion preview matches the running splash 1:1;
 - edits `open`, `refresh`, `apply`, and `bluetooth` shortcuts as DMS Niri
   keybinds through `dms keybinds set niri` (no GUI-only shortcut file);
 - uses frameless DMS-style window controls with maximize/restore and close;
 - edits Niri workspace binds in `~/.config/niri/dms/binds.kdl`, with a `.bak`
   copy and validation;
 - edits the LibreOffice icon family and runs headless `dms-companion` commands;
-- toggles panel autohide, reveal delay, and target through `dms-companion panel`.
+- toggles panel autohide, reveal delay, and target through `dms-companion panel`;
+- caches the resolved DMS theme in `~/.config/dms-companion-gui/theme.conf` so
+  the window opens with the correct palette instead of a dark flash, and tints
+  the launcher icon to the active DMS accent color under
+  `~/.local/share/icons/hicolor/`.
 
 The desktop launcher is named `Companion` only. Niri remains the source of truth
 for workspace binds. The GUI never writes
 `kvantum.kvconfig` or companion state files, and never replaces DMS's own
-hover/reveal renderer. The installed GUI package ships a gray, borderless
-launcher icon adapted from the Dux Shell mark; its upstream notice is installed
+hover/reveal renderer. The installed GUI package ships a borderless launcher
+icon adapted from the Dux Shell mark; at runtime the GUI writes accent-tinted
+user-level overrides under `~/.local/share/icons/hicolor/` so the launcher
+follows the active DMS primary color. The icon's upstream notice is installed
 as `ICON-NOTICE.md`. Dux Labs is not affiliated with this project.
 
 The splash is rendered by Quickshell, not by the GUI process. The GUI reads the
 actual Quickshell splash config and only writes the shell when it is missing;
 saved splash choices stay in `~/.config/dms-companion-gui/prefs.conf`. On first
 run it also creates and enables `~/.config/systemd/user/dms-splash.service` when
-that unit is absent. Preview copies the shell to a temporary directory, patches
+that unit is absent (and re-enables it on every start so the splash stays
+enabled). Whenever the detected shell file changes, the GUI copies its visual
+values into `prefs.conf` — guarded by a `detectedStamp` mtime marker so later
+GUI edits are not overwritten — which keeps the companion splash and the
+detected splash identical. Splash prefs support four layouts (`center`,
+`top`, `bottom`, `brand`), three spinner styles (`arc`, `dots`, `pulse`), an
+indicator color that tints both spinner and progress bar, title/message text,
+font, background/text colors, logo with separate main and footer sizes, and a
+version footer flag. Preview copies the shell to a temporary directory, patches
 only the copy with current prefs, shortens its fallback interval, disables its
 ready-exit, then runs `quickshell -p <temp>/shell.qml`. The optional
 `dms-companion-gui-splash` subpackage installs a generic `dms-splash.service`
@@ -527,7 +567,12 @@ Panel settings live at `$XDG_CONFIG_HOME/dms-companion/panel.conf`. GUI
 shortcuts are DMS keybinds in Niri's `~/.config/niri/dms/binds.kdl`; the GUI
 does not use a private shortcuts file. Splash choices live in
 `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf`; the Quickshell shell is read
-from the active config and is only created when missing.
+from the active config and is only created when missing. The resolved GUI
+theme cache lives at `$XDG_CONFIG_HOME/dms-companion-gui/theme.conf`, and the
+persistent GUI command log lives at
+`$XDG_STATE_HOME/dms-companion-gui/commands.log` (default
+`~/.local/state/dms-companion-gui/commands.log`). Launcher icon overrides
+tinted to the DMS accent are written under `~/.local/share/icons/hicolor/`.
 
 ## Packaging
 
@@ -538,7 +583,7 @@ $ make dist
 $ cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 $ cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 $ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-59.fc*.$(uname -m).rpm
+$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-68.fc*.$(uname -m).rpm
 ```
 
 The RPM spec enables the GUI and splash subpackages by default. Pass
