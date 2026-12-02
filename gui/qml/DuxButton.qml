@@ -95,17 +95,7 @@ Button {
     }
 
     function iconColor() {
-        if (!control.style) {
-            return "#777777"
-        }
-        if (!control.enabled) {
-            return control.style.disabledText
-        }
-        switch (control.effectiveVariant) {
-        case "filled": return control.style.primaryText
-        case "tonal": return control.style.onSecondaryContainer
-        default: return control.style.onSurfaceVariant
-        }
+        return control.labelColor()
     }
 
     function stateColor() {
