@@ -7,6 +7,19 @@ ApplicationWindow {
 
     readonly property bool smokeActive: typeof smokeMode !== "undefined" ? smokeMode : false
     visible: !smokeActive
+    // The window is shown as soon as QML loads, before the scene has
+    // presented its first themed frame — that produced a visible dark
+    // flash. Keep the window transparent for a couple of frames, then
+    // fade in so the first visible pixels are already themed.
+    opacity: smokeActive ? 1 : 0
+    Behavior on opacity {
+        NumberAnimation { duration: 120 }
+    }
+    Timer {
+        interval: 80
+        running: !win.smokeActive
+        onTriggered: win.opacity = 1
+    }
     width: 1100
     height: 940
     minimumWidth: 500
