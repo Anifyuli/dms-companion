@@ -3,7 +3,7 @@ CXX ?= c++
 CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Wpedantic
 CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -Wpedantic
 PREFIX ?= /usr
-VERSION ?= 0.1.3
+VERSION ?= 0.1.4
 
 BUILD := build
 BIN := $(BUILD)/dms-companion

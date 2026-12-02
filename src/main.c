@@ -814,7 +814,7 @@ static char *papirus_state_key(void)
     light_name = papirus_theme_name(DMS_MODE_LIGHT);
     snprintf(fingerprints, sizeof(fingerprints), "%08x|%08x",
              dms_palette_fingerprint(&dark), dms_palette_fingerprint(&light));
-    buffer_puts(&key, "v2|");
+    buffer_puts(&key, "v3|");
     buffer_puts(&key, dark_name);
     buffer_puts(&key, "|");
     buffer_puts(&key, light_name);
@@ -1033,33 +1033,6 @@ static double papirus_rgb_hue(unsigned int rgb, double *sat, double *lum)
     return h;
 }
 
-static unsigned int papirus_hsl_rgb(double h, double s, double l)
-{
-    double c = (1.0 - fabs(2.0 * l - 1.0)) * s;
-    double x = c * (1.0 - fabs(fmod(h / 60.0, 2.0) - 1.0));
-    double m = l - c / 2.0;
-    double r = 0.0;
-    double g = 0.0;
-    double b = 0.0;
-
-    if (h < 60.0) {
-        r = c; g = x;
-    } else if (h < 120.0) {
-        r = x; g = c;
-    } else if (h < 180.0) {
-        g = c; b = x;
-    } else if (h < 240.0) {
-        g = x; b = c;
-    } else if (h < 300.0) {
-        r = x; b = c;
-    } else {
-        r = c; b = x;
-    }
-    return ((unsigned int)((r + m) * 255.0 + 0.5) << 16) |
-           ((unsigned int)((g + m) * 255.0 + 0.5) << 8) |
-           (unsigned int)((b + m) * 255.0 + 0.5);
-}
-
 #define PAPIRUS_RECOLOR_MAX 512
 
 typedef struct {
@@ -1077,9 +1050,15 @@ static size_t papirus_hex_len(const char *hash)
     return i - 1;
 }
 
+/* Chromatic colors are blended toward the DMS accent so icons visibly
+ * follow the theme even when the accent hue is close to Papirus' own
+ * teal signature (a pure hue rotation would be a no-op there). Neutrals
+ * are left untouched. */
+#define PAPIRUS_ACCENT_BLEND 0.35
+
 static const char *papirus_recolor_lookup(PapirusRecolor *map, size_t count,
                                           const char *hex, char out[12],
-                                          double delta, bool *added)
+                                          unsigned int accent, bool *added)
 {
     size_t i;
 
@@ -1098,7 +1077,6 @@ static const char *papirus_recolor_lookup(PapirusRecolor *map, size_t count,
         unsigned int alpha = 0;
         size_t digits = strlen(hex) - 1;
         char *end = NULL;
-        double h;
         double s;
         double l;
         unsigned int shifted;
@@ -1120,16 +1098,22 @@ static const char *papirus_recolor_lookup(PapirusRecolor *map, size_t count,
             alpha = rgb & 0xffu;
             rgb >>= 8;
         }
-        h = papirus_rgb_hue(rgb, &s, &l);
+        papirus_rgb_hue(rgb, &s, &l);
         if (s >= 0.08) {
-            h += delta;
-            while (h < 0.0) {
-                h += 360.0;
-            }
-            while (h >= 360.0) {
-                h -= 360.0;
-            }
-            shifted = papirus_hsl_rgb(h, s, l);
+            double r = ((rgb >> 16) & 0xffu) / 255.0;
+            double g = ((rgb >> 8) & 0xffu) / 255.0;
+            double b = (rgb & 0xffu) / 255.0;
+            double ar = ((accent >> 16) & 0xffu) / 255.0;
+            double ag = ((accent >> 8) & 0xffu) / 255.0;
+            double ab = (accent & 0xffu) / 255.0;
+            double keep = 1.0 - PAPIRUS_ACCENT_BLEND;
+
+            r = r * keep + ar * PAPIRUS_ACCENT_BLEND;
+            g = g * keep + ag * PAPIRUS_ACCENT_BLEND;
+            b = b * keep + ab * PAPIRUS_ACCENT_BLEND;
+            shifted = ((unsigned int)(r * 255.0 + 0.5) << 16) |
+                      ((unsigned int)(g * 255.0 + 0.5) << 8) |
+                      (unsigned int)(b * 255.0 + 0.5);
         } else {
             shifted = rgb;
         }
@@ -1147,10 +1131,6 @@ static const char *papirus_recolor_lookup(PapirusRecolor *map, size_t count,
 
 static char *papirus_recolor_svg(const char *text, unsigned int accent)
 {
-    static const unsigned int signature = 0x16a085;
-    double src_hue = papirus_rgb_hue(signature, NULL, NULL);
-    double dst_hue = papirus_rgb_hue(accent, NULL, NULL);
-    double delta = dst_hue - src_hue;
     PapirusRecolor map[PAPIRUS_RECOLOR_MAX];
     size_t map_count = 0;
     Buffer out = {0};
@@ -1178,7 +1158,7 @@ static char *papirus_recolor_svg(const char *text, unsigned int accent)
         }
         memcpy(hex, hash, hex_len);
         hex[hex_len] = '\0';
-        repl = papirus_recolor_lookup(map, map_count, hex, mapped, delta,
+        repl = papirus_recolor_lookup(map, map_count, hex, mapped, accent,
                                       &added);
         buffer_puts(&out, repl);
         if (added) {
