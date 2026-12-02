@@ -1495,8 +1495,7 @@ static int papirus_recolor_tree(const char *source, const char *target,
                 char *svg = papirus_recolor_svg(*text ? text : "",
                                                 ctx->accent);
 
-                if (strcmp(svg, text) != 0 &&
-                    !write_text_atomic(child_target, svg)) {
+                if (!write_text_atomic(child_target, svg)) {
                     fprintf(stderr, "dms-companion: cannot write %s\n",
                             child_target);
                     status = -1;
