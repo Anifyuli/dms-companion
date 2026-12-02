@@ -14,7 +14,7 @@ fi
 grep -q 'DuxKeyCapture' "$root/gui/qml/InputsPage.qml"
 grep -q 'DuxKeyCapture' "$root/gui/qml/ShortcutsPage.qml"
 grep -q 'allowClear: true' "$root/gui/qml/ShortcutsPage.qml"
-grep -q 'onCleared: companion.clearGuiShortcut' "$root/gui/qml/ShortcutsPage.qml"
+grep -q 'companion.clearGuiShortcut(key)' "$root/gui/qml/ShortcutsPage.qml"
 grep -q 'bool CompanionBridge::clearGuiShortcut' "$root/gui/companionbridge.cpp"
 grep -q 'tr.t("add")' "$root/gui/qml/DuxKeyCapture.qml"
 grep -q 'tr.t("remove")' "$root/gui/qml/DuxKeyCapture.qml"
