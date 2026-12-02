@@ -47,6 +47,8 @@ Item {
         case "refresh":
         case "search":
         case "language":
+        case "schedule":
+        case "text_fields":
         case "clear":
         case "close":
         case "maximize":

@@ -49,6 +49,8 @@
         <file alias="icons/refresh.svg">assets/icons/refresh.svg</file>
         <file alias="icons/search.svg">assets/icons/search.svg</file>
         <file alias="icons/language.svg">assets/icons/language.svg</file>
+        <file alias="icons/schedule.svg">assets/icons/schedule.svg</file>
+        <file alias="icons/text_fields.svg">assets/icons/text_fields.svg</file>
         <file alias="icons/clear.svg">assets/icons/clear.svg</file>
         <file alias="icons/chevron.svg">assets/icons/chevron.svg</file>
         <file alias="icons/back.svg">assets/icons/back.svg</file>

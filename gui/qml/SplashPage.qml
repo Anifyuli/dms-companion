@@ -12,6 +12,27 @@ Item {
     property var draft: ({})
     readonly property bool companionSplashAvailable:
         companion.splashPrefs.splashAvailable === true
+    readonly property bool isBrand: String(draft.layout || "") === "brand"
+    readonly property bool isBottom: String(draft.layout || "") === "bottom"
+    property bool detectedApplied: false
+
+    function onLayoutChanged(index) {
+        const layout = ["center", "minimal", "bottom", "brand"][index] || "center"
+        page.draft.layout = layout
+        if (layout === "brand") {
+            // The brand layout always renders a spinner and a version strip.
+            page.draft.indicator = "spinner"
+            page.draft.showVersion = true
+        }
+    }
+
+    Component.onCompleted: {
+        page.resetDraft()
+        if (page.info && page.info.available && !page.detectedApplied) {
+            page.useDetectedSplash()
+            page.detectedApplied = true
+        }
+    }
 
     function boolText(value) {
         return value ? page.tr.t("on") : page.tr.t("off")
@@ -77,8 +98,6 @@ Item {
         companion.setSplashPref("showVersion", d.showVersion ? "true" : "false");
     }
 
-    Component.onCompleted: page.resetDraft()
-
     Connections {
         target: companion
         function onPrefsChanged() {
@@ -111,7 +130,7 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("splashEnabled")
-                glyphName: "splash"
+                glyphName: "check"
 
                 DuxSwitch {
                     checked: page.draft.enabled === true
@@ -182,7 +201,7 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("splashBrand")
-                glyphName: "status"
+                glyphName: "text_fields"
 
                 DuxField {
                     id: titleField
@@ -196,7 +215,8 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("splashSecondary")
-                glyphName: "status"
+                glyphName: "text_fields"
+                visible: !page.isBrand
 
                 DuxField {
                     id: messageField
@@ -210,7 +230,7 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("duration")
-                glyphName: "status"
+                glyphName: "schedule"
 
                 DuxNumberStepper {
                     style: page.style
@@ -270,7 +290,7 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("splashFont")
-                glyphName: "status"
+                glyphName: "text_fields"
 
                 DuxField {
                     id: fontField
@@ -312,7 +332,8 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("splashIndicator")
-                glyphName: "status"
+                glyphName: "refresh"
+                visible: !page.isBrand && !page.isBottom
 
                 DuxCombo {
                     id: splashIndicator
@@ -349,7 +370,10 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("splashSpinnerStyle")
-                glyphName: "status"
+                glyphName: "refresh"
+                visible: page.isBrand ||
+                         (!page.isBottom &&
+                          String(page.draft.indicator || "") === "spinner")
 
                 DuxCombo {
                     id: spinnerStyleCombo
@@ -393,6 +417,7 @@ Item {
                 title: page.tr.t("splashDuxLogoSize")
                 subtitle: page.tr.t("logoSizeAuto")
                 glyphName: "splash"
+                visible: page.isBrand
 
                 DuxNumberStepper {
                     style: page.style
@@ -535,7 +560,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashActiveText")
-                    glyphName: "palette"
+                    glyphName: "text_fields"
                     RowLayout {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 8
@@ -558,7 +583,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashActiveFont")
-                    glyphName: "status"
+                    glyphName: "text_fields"
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.info.fontFamily || "-"
@@ -571,7 +596,7 @@ Item {
                     style: page.style
                     title: page.tr.t("splashSpinner")
                     subtitle: [page.info.spinnerTrack, page.info.spinnerActive].filter(Boolean).join(" → ")
-                    glyphName: "status"
+                    glyphName: "refresh"
                     RowLayout {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 12
@@ -596,7 +621,7 @@ Item {
                 SettingRow {
                     style: page.style
                     title: page.tr.t("splashTimeout")
-                    glyphName: "status"
+                    glyphName: "schedule"
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: (page.info.timeoutMs || "-") + " ms"
