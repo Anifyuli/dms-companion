@@ -7,7 +7,7 @@
 
 Name:           dms-companion
 Version:        0.1.0
-Release:        58%{?dist}
+Release:        59%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty and Kvantum
 
 License:        MIT
@@ -150,6 +150,83 @@ fi
 %endif
 
 %changelog
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-59
+- Drop the application info dialog and its header info button
+- Refresh documentation, man page date, and package metadata for the current release
+- Build RPMs from Git via the Copr SCM webhook; no manual SRPM upload
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-58
+- Cache the GUI theme for instant startup colors and fix the credits dialog
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-57
+- Restore the status page, toasts, preview shortcut, and CI checks
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-56
+- Bootstrap splash configuration and its user unit on first run
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-55
+- Add configurable splash indicator color and spinner styles
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-54
+- Show a toast notification when a GUI command completes
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-53
+- Show a daemon start/stop button on the Bluetooth row
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-52
+- Enable GUI subpackages by default and drop the duplicate Qt declarative requirement
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-51
+- Drop the status page and add an info icon for credits
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-50
+- Remove status page debug readout
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-49
+- Use language codes instead of flag glyphs and fix status row layout
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-48
+- Migrate the control plane to Qt 6
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-47
+- Use explicit status rows, real flag SVGs, and the revised credits layout
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-46
+- Track all QML and flag assets for qrc rebuilds
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-45
+- Correct the DMS expansion to Dux Modular Shell
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-44
+- Add flag icons to the language picker and a credits description
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-43
+- Separate distro and Dux logo sizes
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-42
+- Add flag labels to the language dropdown
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-41
+- Show related units on the status page and credits author and stack
+
+* Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-40
+- Add i18n, status and credits pages, and a Bluetooth service pill
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-39
+- Add the splash draft-save flow, Bluetooth power switch, and more splash parameters
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-38
+- Reorganize the splash page, reset preferences, and detect logos
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-37
+- Add flexible splash branding and DMS-style window controls
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-36
+- Add splash layout variants
+
+* Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-35
+- Compact empty binds, live status, and editable splash preferences
+
 * Mon Nov 30 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-34
 - Derive LibreOffice palette colors from the active DMS color scheme
 - Bump LibreOffice theme cache key to include the palette fingerprint

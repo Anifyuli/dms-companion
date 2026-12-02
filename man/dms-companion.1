@@ -1,4 +1,4 @@
-.TH DMS-COMPANION 1 "2026-11-30" "dms-companion 0.1.0" "User Commands"
+.TH DMS-COMPANION 1 "2026-12-01" "dms-companion 0.1.0-59" "User Commands"
 .SH NAME
 dms-companion \- DMS companion utilities for Niri, Flatpak and Qt themes
 .SH SYNOPSIS
@@ -31,7 +31,7 @@ dms-companion \- DMS companion utilities for Niri, Flatpak and Qt themes
 .br
 .B dms-companion
 .B panel
-.I status|reload|enable|disable|delay|target
+.I status|reload|enable|disable|fullscreen|delay|target
 .SH DESCRIPTION
 .B dms-companion
 is a small C program that supplies missing glue around a Niri + DMS desktop.
@@ -123,8 +123,10 @@ When
 is running, all changes are queued until LibreOffice exits; this command waits
 up to 60 seconds for that exit. When
 .B soffice
-is not installed, it exits cleanly without changing state. Close and reopen
-LibreOffice after a switch so the new appearance is rendered.
+is not installed, it prints
+.BR "LibreOffice not installed; skipped" ,
+writes no state, and exits with status 1. Close and reopen LibreOffice after a
+switch so the new appearance is rendered.
 .TP
 .B libreoffice-icons daemon
 Apply the current icon style, appearance, and color scheme once, watch the
@@ -249,23 +251,26 @@ successfully without changes.
 Intended for the root system unit that runs before the greeter.
 .TP
 .B bluetooth toggle
-Read adapter power from BlueZ, or from the saved state when no adapter exists,
-flip it, unblock rfkill if needed, wait up to 15 seconds for
-.BR hci0 ,
-and save the new value. Root access through
+Read adapter power from the lowest-numbered
+.B hciN
+adapter, or from the saved state when no adapter exists, flip it, and save the
+verified value. Root access through
 .BR pkexec (1)
-is requested only for rfkill changes.
+is requested only for rfkill changes; after an unblock it waits up to 15 seconds
+for an adapter. With no adapter, powering off saves
+.B false
+and exits 0; powering on exits 1.
 .TP
 .B bluetooth daemon
-Wait for
-.BR hci0 ,
-replay the saved power state, then monitor BlueZ
+Wait for any
+.B hciN
+adapter, replay the saved power state, then monitor BlueZ
 .B Powered
 changes and persist them. This captures toggles made by DMS, Blueman, or
 .BR bluetoothctl (1).
-Suspend, resume, and adapter reinitialization are excluded: after the adapter
-reappears, the saved state is re-applied instead of recording synthetic BlueZ
-power changes.
+Synthetic changes are ignored for five seconds after daemon startup, suspend or
+resume signals, and adapter add/remove events; the saved state is re-applied
+instead of recording synthetic BlueZ power changes.
 .TP
 .B bluetooth root-fix
 One-time root setup: mask
@@ -348,8 +353,8 @@ systemctl --user enable --now dms-companion-bluetooth.service
 Optional LibreOffice icon family, for example
 .BR family=breeze .
 Defaults to
-.BR papirus
-when absent, empty, or unknown. When
+.B papirus
+when absent or empty; unknown values are used verbatim. When
 .B XDG_CONFIG_HOME
 is unset,
 .I ~/.config/dms-companion/libreoffice-icons.conf
@@ -358,12 +363,13 @@ is used.
 .I $XDG_CONFIG_HOME/dms-companion/panel.conf
 Panel autohide settings:
 .BR autohide ,
+.BR fullscreen_only ,
 .BR reveal_delay ,
 .B selector
 and
 .BR value .
 Defaults to
-.RB "autohide=true" ", " "reveal_delay=150" ", " "selector=index" " and " "value=0" .
+.RB "autohide=true" ", " "fullscreen_only=false" ", " "reveal_delay=150" ", " "selector=index" " and " "value=0" .
 .TP
 .I $XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig
 Selected Kvantum theme, written by
@@ -418,8 +424,8 @@ is used.
 Command completed. Daemon exit is also treated as clean termination.
 .TP
 .B 1
-A required external command failed, no saved state was found, no adapter
-appeared, or root authorization was denied.
+A required external command failed, no adapter appeared, or root authorization
+was denied.
 .TP
 .B 2
 Usage error.
@@ -492,6 +498,9 @@ Preset that enables the system unit on RPM installations.
 .TP
 .I /usr/lib/systemd/user/dms-companion-icons.service
 Icon synchronization user unit.
+.TP
+.I /usr/lib/systemd/user/dms-companion-libreoffice-icons.service
+LibreOffice icon and theme synchronization user unit.
 .TP
 .I /usr/lib/systemd/user/dms-companion-kitty.service
 Kitty color reload user unit.

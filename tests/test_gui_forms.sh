@@ -128,6 +128,13 @@ if grep -q 'Window.Normal' "$root/gui/qml/DuxWindowControls.qml"; then
     exit 1
 fi
 
+if grep -qi 'creditsdialog\|navabout\|hintcredits\|credits' \
+          "$root/gui/qml/Strings.qml" "$root/gui/qml/Main.qml" \
+          "$root/gui/qml.qrc"; then
+    echo 'removed application info dialog is still wired' >&2
+    exit 1
+fi
+
 grep -q 'DuxSwitch' "$root/gui/qml/LibreOfficePage.qml"
 grep -q 'dms-companion-libreoffice-icons.service' "$root/gui/qml/LibreOfficePage.qml"
 

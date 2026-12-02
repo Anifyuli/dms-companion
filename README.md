@@ -10,8 +10,9 @@ configuration.
 It ships as one C executable, five optional systemd user daemons, and one systemd
 system oneshot. An optional separate Qt/QML Material binary,
 `dms-companion-gui`, is a control plane only: it reads the active Quickshell
-splash config read-only, previews it with real Quickshell, edits DMS keybinds, and
-calls `dms-companion` or `systemctl`. The CLI, daemons, and state stay headless
+splash config, keeps splash choices in its own prefs file, previews with real
+Quickshell, edits DMS keybinds, and calls `dms-companion` or `systemctl`. The CLI,
+daemons, and state stay headless
 and have no Qt dependency. Existing state files are reused, so switching from
 the old scripts does not reset your theme or Bluetooth state.
 
@@ -56,7 +57,7 @@ DMS already drives most desktop settings, but seven behaviors needed glue:
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
 | One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
-| Inspect/apply panel autohide and reveal delay | `dms-companion panel status\|reload\|enable\|disable\|delay\|target` | no |
+| Inspect/apply panel autohide and reveal delay | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target` | no |
 | Read/preview the active Quickshell splash and edit DMS keybinds in Material GUI | `dms-companion-gui` | no |
 
 ## Requirements
@@ -167,7 +168,7 @@ dms-companion libreoffice-icons apply|list|daemon
 dms-companion kitty apply|daemon
 dms-companion kvantum apply|daemon
 dms-companion bluetooth apply-saved|toggle|daemon|root-fix
-dms-companion panel status|reload|enable|disable|delay|target
+dms-companion panel status|reload|enable|disable|fullscreen|delay|target
 ```
 
 ### `workspace next|prev`
@@ -249,8 +250,9 @@ daemon keeps waiting in the background.
 
 Native LibreOffice is supported; Flatpak LibreOffice is not. LibreOffice and the
 icon theme for the chosen family are optional: when `soffice` is not found, the
-command exits cleanly without changing state. Close and reopen LibreOffice after
-a switch so the new appearance is rendered.
+command prints `LibreOffice not installed; skipped`, writes no state, and exits
+with status 1. Close and reopen LibreOffice after a switch so the new appearance
+is rendered.
 
 ### `libreoffice-icons daemon`
 
@@ -332,16 +334,19 @@ for the root system unit and runs before the greeter, not after login.
 
 ### `bluetooth toggle`
 
-Reads current adapter power (or the saved state when `hci0` is absent), flips
-it, unblocks rfkill if needed, waits up to 15 seconds for the adapter, and
-writes the result to the state file. `pkexec` is used only for rfkill work.
+Reads current power from the lowest-numbered `hciN` adapter (or the saved state
+when no adapter exists), flips it, and writes the verified result. `pkexec` is
+used only for rfkill work; after an unblock it waits up to 15 seconds for an
+adapter. With no adapter, powering off saves `false` and exits 0; powering on
+exits 1.
 
 ### `bluetooth daemon`
 
-Waits for `hci0`, replays the saved state, then monitors BlueZ `Powered`
-changes made by DMS, Blueman, or `bluetoothctl` and records them. Suspend and
-resume events are excluded: when the adapter reappears after suspend, the
-saved state is re-applied instead of being replaced by BlueZ auto power-on.
+Waits for any `hciN` adapter, replays the saved state, then monitors BlueZ
+`Powered` changes made by DMS, Blueman, or `bluetoothctl` and records them.
+Synthetic changes are ignored for five seconds after daemon startup, suspend or
+resume signals, and adapter add/remove events; the saved state is re-applied
+instead of being replaced by BlueZ auto power-on.
 
 ### `bluetooth root-fix`
 
@@ -352,12 +357,12 @@ blocks. The early systemd unit still restores the saved power at boot, so
 auto-enabling the adapter is unnecessary and would override an off preference
 after resume. Run it once; it prompts through `pkexec`.
 
-### `panel status|reload|enable|disable|delay|target`
+### `panel status|reload|enable|disable|fullscreen|delay|target`
 
 Panel configuration lives in `$XDG_CONFIG_HOME/dms-companion/panel.conf`:
-`autohide`, `reveal_delay`, `selector`, and `value`. `status` prints those values
-plus the selected DMS bar status. `enable`, `disable`, `delay`, `target`, and
-`reload` save and apply changes.
+`autohide`, `fullscreen_only`, `reveal_delay`, `selector`, and `value`. `status`
+prints those values plus the selected DMS bar status. `enable`, `disable`,
+`fullscreen`, `delay`, `target`, and `reload` save and apply changes.
 
 When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS bar config is
 patched atomically with `jq` (a `.bak` copy is kept): `autoHide`,
@@ -374,7 +379,10 @@ dependency. The GUI:
 
 - reads the active Quickshell splash config at
   `~/.config/quickshell/dms-splash/shell.qml` (override with
-  `DMS_COMPANION_SPLASH_SHELL`) and previews it without writing the source;
+  `DMS_COMPANION_SPLASH_SHELL`), bootstraps it from packaged defaults when
+  missing, edits companion-owned prefs in
+  `~/.config/dms-companion-gui/prefs.conf`, and previews without rewriting the
+  shell source;
 - edits `open`, `refresh`, `apply`, and `bluetooth` shortcuts as DMS Niri
   keybinds through `dms keybinds set niri` (no GUI-only shortcut file);
 - uses frameless DMS-style window controls with maximize/restore and close;
@@ -386,13 +394,17 @@ dependency. The GUI:
 The desktop launcher is named `Companion` only. Niri remains the source of truth
 for workspace binds. The GUI never writes
 `kvantum.kvconfig` or companion state files, and never replaces DMS's own
-hover/reveal renderer. It ships an original icon inspired by the local desktop
-style; no Dux logo assets, rings, or branding are bundled.
+hover/reveal renderer. The installed GUI package ships a gray, borderless
+launcher icon adapted from the Dux Shell mark; its upstream notice is installed
+as `ICON-NOTICE.md`. Dux Labs is not affiliated with this project.
 
 The splash is rendered by Quickshell, not by the GUI process. The GUI reads the
-actual Quickshell splash config and never writes it. Preview copies that file to
-a temporary directory, shortens only the copy's fallback interval, disables the
-copy's ready-exit, then runs `quickshell -p <temp>/shell.qml`. The optional
+actual Quickshell splash config and only writes the shell when it is missing;
+saved splash choices stay in `~/.config/dms-companion-gui/prefs.conf`. On first
+run it also creates and enables `~/.config/systemd/user/dms-splash.service` when
+that unit is absent. Preview copies the shell to a temporary directory, patches
+only the copy with current prefs, shortens its fallback interval, disables its
+ready-exit, then runs `quickshell -p <temp>/shell.qml`. The optional
 `dms-companion-gui-splash` subpackage installs a generic `dms-splash.service`
 with the configured `ConditionHost`, `Before=dms.service`, and
 `WantedBy=graphical-session.target`. `DMS_SPLASH_HOST` accepts a hostname or
@@ -471,8 +483,9 @@ not create or delete it.
 
 Panel settings live at `$XDG_CONFIG_HOME/dms-companion/panel.conf`. GUI
 shortcuts are DMS keybinds in Niri's `~/.config/niri/dms/binds.kdl`; the GUI
-does not use a private shortcuts file. Splash values are read from the active
-Quickshell config, not from a GUI preference file.
+does not use a private shortcuts file. Splash choices live in
+`$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf`; the Quickshell shell is read
+from the active config and is only created when missing.
 
 ## Packaging
 
@@ -483,14 +496,15 @@ $ make dist
 $ cp dms-companion-0.1.0.tar.gz ~/rpmbuild/SOURCES/
 $ cp packaging/dms-companion.spec ~/rpmbuild/SPECS/
 $ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
-$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-34.fc*.$(uname -m).rpm
+$ sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/dms-companion-0.1.0-59.fc*.$(uname -m).rpm
 ```
 
-Default build stays CLI-only. Add `--with gui` to build the GUI and splash
-subpackages:
+The RPM spec enables the GUI and splash subpackages by default. Pass
+`--without gui` for a CLI-only build:
 
 ```sh
-$ rpmbuild -ba --with gui ~/rpmbuild/SPECS/dms-companion.spec
+$ rpmbuild -ba ~/rpmbuild/SPECS/dms-companion.spec
+$ rpmbuild -ba --without gui ~/rpmbuild/SPECS/dms-companion.spec
 ```
 
 DMS and Quickshell package names differ across repos. The spec defaults to

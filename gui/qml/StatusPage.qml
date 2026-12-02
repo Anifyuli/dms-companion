@@ -227,7 +227,6 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("log")
-                glyphName: "clear"
                 last: true
 
                 DuxButton {

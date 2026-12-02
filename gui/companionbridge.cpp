@@ -251,7 +251,7 @@ bool runDmsJson(const QStringList &args, QJsonObject *result, QString *error)
         process.kill();
         process.waitForFinished(1000);
         if (error) {
-            *error = QStringLiteral("dms keybinds timed out / keybinds timeout");
+            *error = QStringLiteral("dms keybinds timeout");
         }
         return false;
     }
@@ -287,7 +287,7 @@ CompanionBridge::CompanionBridge(QObject *parent)
             return;
         }
         if (error == QProcess::FailedToStart) {
-            appendLog(QStringLiteral("QuickShell tidak ditemukan / not found"));
+            appendLog(QStringLiteral("QuickShell not found"));
             cleanupPreview();
         }
     });
@@ -297,6 +297,7 @@ CompanionBridge::CompanionBridge(QObject *parent)
                     emit prefsChanged();
                 }
             });
+    loadCommandLog();
     ensureSplashSetup();
 }
 
@@ -407,10 +408,10 @@ void CompanionBridge::ensureSplashSetup()
         }
         QDir().mkpath(QFileInfo(target).absolutePath());
         if (!QFile::copy(source, target)) {
-            appendLog(QStringLiteral("gagal menyalin splash / splash copy failed: ") + target);
+            appendLog(QStringLiteral("splash copy failed: ") + target);
             return;
         }
-        appendLog(QStringLiteral("splash companion dipasang / companion splash installed: ") +
+        appendLog(QStringLiteral("companion splash installed: ") +
                   target);
     }
 
@@ -589,7 +590,7 @@ bool CompanionBridge::setPanelMode(const QString &mode)
 bool CompanionBridge::setPanelDelay(int delay)
 {
     if (delay < 0 || delay > 5000) {
-        appendLog(QStringLiteral("delay panel tidak valid / invalid panel delay"));
+        appendLog(QStringLiteral("invalid panel delay"));
         return false;
     }
     run(QStringList() << QStringLiteral("panel") << QStringLiteral("delay")
@@ -602,12 +603,12 @@ bool CompanionBridge::setPanelTarget(const QString &selector, const QString &val
     static const QStringList allowed = {QStringLiteral("id"), QStringLiteral("name"),
                                         QStringLiteral("index")};
     if (!allowed.contains(selector) || value.isEmpty() || value.size() > 127) {
-        appendLog(QStringLiteral("target panel tidak valid / invalid panel target"));
+        appendLog(QStringLiteral("invalid panel target"));
         return false;
     }
     for (const QChar &c : value) {
         if (!c.isLetterOrNumber() && c != '_' && c != '.' && c != '-') {
-            appendLog(QStringLiteral("nilai bar tidak valid / invalid bar value"));
+            appendLog(QStringLiteral("invalid bar value"));
             return false;
         }
     }
@@ -638,7 +639,7 @@ bool CompanionBridge::openDmsSettingsWith(const QString &tab)
 {
     const QString binary = QStandardPaths::findExecutable(QStringLiteral("dms"));
     if (binary.isEmpty()) {
-        appendLog(QStringLiteral("dms tidak ditemukan / dms not found"));
+        appendLog(QStringLiteral("dms not found"));
         return false;
     }
     QStringList args;
@@ -650,20 +651,44 @@ bool CompanionBridge::openDmsSettingsWith(const QString &tab)
     }
     const int exitCode = QProcess::execute(binary, args);
     const bool success = exitCode == 0;
-    appendLog(success ? QStringLiteral("membuka pengaturan DMS / opened DMS settings")
-                      : QStringLiteral("gagal membuka pengaturan DMS / DMS settings failed (exit %1)")
+    appendLog(success ? QStringLiteral("opened DMS settings")
+                      : QStringLiteral("DMS settings failed (exit %1)")
                              .arg(exitCode));
     return success;
 }
 
 void CompanionBridge::appendLog(const QString &line)
 {
-    m_log += QStringLiteral("[%1] %2\n")
-                 .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")), line);
+    const QString entry = QStringLiteral("[%1] %2\n")
+                              .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")),
+                                   line);
+    m_log += entry;
     if (m_log.size() > kLogLimit) {
         m_log = m_log.right(kLogLimit);
     }
+    const QString path = commandLogPath();
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    if (file.open(QIODevice::Append | QIODevice::Text)) {
+        file.write(entry.toUtf8());
+    }
     emit logChanged();
+}
+
+void CompanionBridge::loadCommandLog()
+{
+    QFile file(commandLogPath());
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return;
+    }
+    QString history = QString::fromUtf8(file.readAll());
+    if (history.size() > kLogLimit) {
+        history = history.right(kLogLimit);
+    }
+    if (!history.isEmpty()) {
+        m_log = history;
+        emit logChanged();
+    }
 }
 
 void CompanionBridge::setBusy(bool busy)
@@ -679,7 +704,7 @@ void CompanionBridge::startCommand(const QString &program, const QStringList &ar
                                    const QString &label)
 {
     if (m_command.state() != QProcess::NotRunning) {
-        appendLog(QStringLiteral("perintah masih berjalan / command still running: ") + label);
+        appendLog(QStringLiteral("command still running: ") + label);
         return;
     }
     m_commandLabel = label;
@@ -692,7 +717,7 @@ void CompanionBridge::run(const QStringList &args)
 {
     const QString binary = resolveBinary();
     if (binary.isEmpty()) {
-        appendLog(QStringLiteral("dms-companion tidak ditemukan / not found"));
+        appendLog(QStringLiteral("dms-companion not found"));
         return;
     }
     startCommand(binary, args, QStringLiteral("dms-companion ") + args.join(' '));
@@ -722,8 +747,8 @@ void CompanionBridge::onCommandFinished(int exitCode, QProcess::ExitStatus exitS
     if (!errors.isEmpty()) {
         appendLog(QStringLiteral("error: ") + errors);
     }
-    appendLog(success ? QStringLiteral("selesai / done")
-                      : QStringLiteral("gagal / failed (exit %1)").arg(exitCode));
+    appendLog(success ? QStringLiteral("done")
+                      : QStringLiteral("failed (exit %1)").arg(exitCode));
     setBusy(false);
     emit commandFinished(m_commandLabel, success, output);
 }
@@ -734,7 +759,7 @@ void CompanionBridge::onCommandError(QProcess::ProcessError error)
         return;
     }
     if (error == QProcess::FailedToStart) {
-        appendLog(QStringLiteral("gagal menjalankan / failed to start: ") + m_commandLabel);
+        appendLog(QStringLiteral("failed to start: ") + m_commandLabel);
         setBusy(false);
         emit commandFinished(m_commandLabel, false, QString());
     }
@@ -895,6 +920,14 @@ QString CompanionBridge::splashConfigPath() const
         }
     }
     return QString();
+}
+
+QString CompanionBridge::commandLogPath() const
+{
+    const QByteArray xdg = qgetenv("XDG_STATE_HOME");
+    const QString base = !xdg.isEmpty() ? QString::fromLocal8Bit(xdg)
+                                        : QDir::homePath() + QStringLiteral("/.local/state");
+    return base + QStringLiteral("/dms-companion-gui/commands.log");
 }
 
 QString CompanionBridge::themeCachePath() const
@@ -1162,7 +1195,7 @@ bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
         valid = ok && duration >= 200 && duration <= 15000;
     }
     if (!valid) {
-        appendLog(QStringLiteral("preferensi splash tidak valid / invalid splash pref: ") +
+        appendLog(QStringLiteral("invalid splash pref: ") +
                   key + QStringLiteral("=") + v);
         return false;
     }
@@ -1170,10 +1203,10 @@ bool CompanionBridge::setSplashPref(const QString &key, const QString &value)
     QVariantMap values = readIni(splashPrefsPath());
     values[key] = v;
     if (!writeIni(splashPrefsPath(), values)) {
-        appendLog(QStringLiteral("gagal menyimpan preferensi splash / splash prefs save failed"));
+        appendLog(QStringLiteral("splash prefs save failed"));
         return false;
     }
-    appendLog(QStringLiteral("preferensi splash disimpan / splash pref saved: ") + key +
+    appendLog(QStringLiteral("splash pref saved: ") + key +
               QStringLiteral("=") + v);
     emit prefsChanged();
     return true;
@@ -1183,17 +1216,17 @@ void CompanionBridge::resetSplashPrefs()
 {
     const QString path = splashPrefsPath();
     if (QFileInfo(path).exists() && !QFile::remove(path)) {
-        appendLog(QStringLiteral("gagal mereset preferensi splash / splash prefs reset failed"));
+        appendLog(QStringLiteral("splash prefs reset failed"));
         return;
     }
-    appendLog(QStringLiteral("preferensi splash direset ke default / splash prefs reset to defaults"));
+    appendLog(QStringLiteral("splash prefs reset to defaults"));
     emit prefsChanged();
 }
 
 void CompanionBridge::previewSplash(const QVariantMap &overrides)
 {
     if (m_previewProcess.state() != QProcess::NotRunning) {
-        appendLog(QStringLiteral("pratinjau masih berjalan / preview already running"));
+        appendLog(QStringLiteral("preview already running"));
         return;
     }
 
@@ -1203,14 +1236,14 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
     const QString activeSplash = splashConfigPath();
     QString source = !activeSplash.isEmpty() ? activeSplash : companionSplash;
     if (source.isEmpty()) {
-        appendLog(QStringLiteral("konfigurasi splash tidak ditemukan / splash config not found"));
+        appendLog(QStringLiteral("splash config not found"));
         return;
     }
 
     m_previewDir = new QTemporaryDir(QDir::tempPath() +
                                      QStringLiteral("/dms-companion-splash-XXXXXX"));
     if (!m_previewDir->isValid()) {
-        appendLog(QStringLiteral("gagal membuat pratinjau / preview dir failed"));
+        appendLog(QStringLiteral("preview dir failed"));
         delete m_previewDir;
         m_previewDir = nullptr;
         return;
@@ -1263,7 +1296,7 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
         }
         const QString previewPrefs = m_previewDir->filePath(QStringLiteral("prefs.conf"));
         if (!writeIni(previewPrefs, values)) {
-            appendLog(QStringLiteral("gagal menulis pratinjau / preview write failed"));
+            appendLog(QStringLiteral("preview write failed"));
             cleanupPreview();
             return;
         }
@@ -1273,7 +1306,7 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
     } else {
         QFile sourceFile(source);
         if (!sourceFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            appendLog(QStringLiteral("gagal membaca splash / cannot read splash: ") + source);
+            appendLog(QStringLiteral("cannot read splash: ") + source);
             cleanupPreview();
             return;
         }
@@ -1294,7 +1327,7 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
             m_previewDir->filePath(QStringLiteral("shell.qml"));
         QFile previewFile(previewShell);
         if (!previewFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            appendLog(QStringLiteral("gagal menulis pratinjau / preview write failed"));
+            appendLog(QStringLiteral("preview write failed"));
             cleanupPreview();
             return;
         }
@@ -1304,7 +1337,7 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
     }
 
     m_previewProcess.setProcessEnvironment(env);
-    appendLog(QStringLiteral("pratinjau splash asli / native splash preview: ") + label);
+    appendLog(QStringLiteral("native splash preview: ") + label);
     setBusy(true);
     m_previewProcess.start(QStringLiteral("quickshell"), args);
 }
@@ -1322,8 +1355,8 @@ void CompanionBridge::onPreviewFinished(int exitCode, QProcess::ExitStatus exitS
         return;
     }
     const bool success = exitStatus == QProcess::NormalExit && exitCode == 0;
-    appendLog(success ? QStringLiteral("pratinjau selesai / preview done")
-                      : QStringLiteral("pratinjau gagal / preview failed (exit %1)").arg(exitCode));
+    appendLog(success ? QStringLiteral("preview done")
+                      : QStringLiteral("preview failed (exit %1)").arg(exitCode));
     cleanupPreview();
 }
 
@@ -1344,7 +1377,7 @@ bool CompanionBridge::setGuiShortcut(const QString &name, const QString &sequenc
     static const QRegularExpression comboPattern(
         QStringLiteral("^[A-Za-z][A-Za-z0-9_]*(\\+[A-Za-z0-9_]+)+$"));
     if (!comboPattern.match(key).hasMatch()) {
-        appendLog(QStringLiteral("shortcut DMS tidak valid / invalid DMS shortcut: ") + key);
+        appendLog(QStringLiteral("invalid DMS shortcut: ") + key);
         return false;
     }
 
@@ -1361,17 +1394,17 @@ bool CompanionBridge::setGuiShortcut(const QString &name, const QString &sequenc
     QJsonObject result;
     QString error;
     if (!runDmsJson(args, &result, &error)) {
-        appendLog(QStringLiteral("gagal menyetel keybind DMS / DMS keybind set failed: ") + error);
+        appendLog(QStringLiteral("DMS keybind set failed: ") + error);
         return false;
     }
     if (!result.value(QStringLiteral("success")).toBool()) {
         const QString detail = result.value(QStringLiteral("error")).toString();
-        appendLog(QStringLiteral("gagal menyetel keybind DMS / DMS keybind set failed: ") +
+        appendLog(QStringLiteral("DMS keybind set failed: ") +
                   (detail.isEmpty() ? key : detail));
         return false;
     }
 
-    appendLog(QStringLiteral("keybind DMS disimpan / DMS keybind saved: ") + key + QStringLiteral(" -> ") +
+    appendLog(QStringLiteral("DMS keybind saved: ") + key + QStringLiteral(" -> ") +
               QString::fromLatin1(spec->action));
     emit prefsChanged();
     return true;
@@ -1402,16 +1435,16 @@ bool CompanionBridge::clearGuiShortcut(const QString &name)
                                            << QStringLiteral("niri") << key
                                            << QStringLiteral("--json");
     if (!runDmsJson(args, &result, &error)) {
-        appendLog(QStringLiteral("gagal menghapus keybind DMS / DMS keybind remove failed: ") + error);
+        appendLog(QStringLiteral("DMS keybind remove failed: ") + error);
         return false;
     }
     if (!result.value(QStringLiteral("success")).toBool()) {
         const QString detail = result.value(QStringLiteral("error")).toString();
-        appendLog(QStringLiteral("gagal menghapus keybind DMS / DMS keybind remove failed: ") +
+        appendLog(QStringLiteral("DMS keybind remove failed: ") +
                   (detail.isEmpty() ? key : detail));
         return false;
     }
-    appendLog(QStringLiteral("keybind DMS dihapus / DMS keybind removed: ") + key);
+    appendLog(QStringLiteral("DMS keybind removed: ") + key);
     emit prefsChanged();
     return true;
 }
@@ -1422,16 +1455,16 @@ bool CompanionBridge::validateShortcuts()
     QString error;
     if (!runDmsJson(QStringList() << QStringLiteral("keybinds") << QStringLiteral("show")
                                   << QStringLiteral("niri"), &document, &error)) {
-        appendLog(QStringLiteral("validasi keybind gagal / keybind validation failed: ") + error);
+        appendLog(QStringLiteral("keybind validation failed: ") + error);
         emit validationDone(false);
         return false;
     }
     if (!document.contains(QStringLiteral("binds"))) {
-        appendLog(QStringLiteral("validasi keybind gagal / keybind validation failed: no binds"));
+        appendLog(QStringLiteral("keybind validation failed: no binds"));
         emit validationDone(false);
         return false;
     }
-    appendLog(QStringLiteral("keybind DMS valid / DMS keybinds valid: niri"));
+    appendLog(QStringLiteral("DMS keybinds valid: niri"));
     emit prefsChanged();
     emit validationDone(true);
     return true;
@@ -1445,14 +1478,14 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
     static const QRegularExpression comboPattern(
         QStringLiteral("^[A-Za-z][A-Za-z0-9_]*(\\+[A-Za-z0-9_]+)+$"));
     if (!comboPattern.match(combo).hasMatch()) {
-        appendLog(QStringLiteral("keybind Niri tidak valid / invalid Niri bind: ") + combo);
+        appendLog(QStringLiteral("invalid Niri bind: ") + combo);
         return false;
     }
 
     const QString path = niriBindsPath();
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        appendLog(QStringLiteral("binds.kdl tidak ditemukan / not found: ") + path);
+        appendLog(QStringLiteral("binds.kdl not found: ") + path);
         return false;
     }
     QStringList lines = QString::fromUtf8(file.readAll()).split('\n');
@@ -1465,13 +1498,13 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
             continue;
         }
         if (target >= 0) {
-            appendLog(QStringLiteral("bind workspace ganda / duplicate workspace bind: ") + command);
+            appendLog(QStringLiteral("duplicate workspace bind: ") + command);
             return false;
         }
         target = i;
     }
     if (target < 0) {
-        appendLog(QStringLiteral("bind workspace tidak ditemukan / no workspace bind: ") + command);
+        appendLog(QStringLiteral("no workspace bind: ") + command);
         return false;
     }
     for (int i = 0; i < lines.size(); ++i) {
@@ -1480,7 +1513,7 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
         }
         const int brace = lines.at(i).indexOf('{');
         if (brace > 0 && lines.at(i).left(brace).trimmed().section(' ', 0, 0) == combo) {
-            appendLog(QStringLiteral("keybind sudah dipakai / combo already used: ") + combo);
+            appendLog(QStringLiteral("combo already used: ") + combo);
             return false;
         }
     }
@@ -1502,7 +1535,7 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
     const QString backup = path + QStringLiteral(".bak");
     QFile::remove(backup);
     if (!QFile::copy(path, backup)) {
-        appendLog(QStringLiteral("gagal backup binds.kdl / backup failed"));
+        appendLog(QStringLiteral("binds.kdl backup failed"));
         return false;
     }
     QSaveFile out(path);
@@ -1513,10 +1546,10 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
     out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup |
                        QFileDevice::ReadOther);
     if (!out.commit()) {
-        appendLog(QStringLiteral("gagal menulis binds.kdl / write failed"));
+        appendLog(QStringLiteral("binds.kdl write failed"));
         return false;
     }
-    appendLog(QStringLiteral("bind Niri disimpan / bind saved: ") + combo + QStringLiteral(" -> ") +
+    appendLog(QStringLiteral("bind saved: ") + combo + QStringLiteral(" -> ") +
               command);
     emit prefsChanged();
     return true;
@@ -1525,14 +1558,14 @@ bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
 bool CompanionBridge::setNiriCooldown(int milliseconds)
 {
     if (milliseconds < 0 || milliseconds > 5000) {
-        appendLog(QStringLiteral("cooldown Niri di luar rentang / cooldown out of range"));
+        appendLog(QStringLiteral("cooldown out of range"));
         return false;
     }
 
     const QString path = niriBindsPath();
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        appendLog(QStringLiteral("binds.kdl tidak ditemukan / not found: ") + path);
+        appendLog(QStringLiteral("binds.kdl not found: ") + path);
         return false;
     }
     QStringList lines = QString::fromUtf8(file.readAll()).split('\n');
@@ -1566,14 +1599,14 @@ bool CompanionBridge::setNiriCooldown(int milliseconds)
         ++updated;
     }
     if (updated == 0) {
-        appendLog(QStringLiteral("bind workspace tidak ditemukan / no workspace bind"));
+        appendLog(QStringLiteral("no workspace bind"));
         return false;
     }
 
     const QString backup = path + QStringLiteral(".bak");
     QFile::remove(backup);
     if (!QFile::copy(path, backup)) {
-        appendLog(QStringLiteral("gagal backup binds.kdl / backup failed"));
+        appendLog(QStringLiteral("binds.kdl backup failed"));
         return false;
     }
     QSaveFile out(path);
@@ -1584,10 +1617,10 @@ bool CompanionBridge::setNiriCooldown(int milliseconds)
     out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup |
                        QFileDevice::ReadOther);
     if (!out.commit()) {
-        appendLog(QStringLiteral("gagal menulis binds.kdl / write failed"));
+        appendLog(QStringLiteral("binds.kdl write failed"));
         return false;
     }
-    appendLog(QStringLiteral("cooldown Niri disimpan / cooldown saved: %1 ms").arg(milliseconds));
+    appendLog(QStringLiteral("cooldown saved: %1 ms").arg(milliseconds));
     emit prefsChanged();
     return true;
 }
@@ -1619,7 +1652,7 @@ QStringList CompanionBridge::libreOfficeStyles() const
 bool CompanionBridge::setLibreOfficeFamily(const QString &family)
 {
     if (!validToken(family, 64)) {
-        appendLog(QStringLiteral("nama family tidak valid / invalid family name"));
+        appendLog(QStringLiteral("invalid family name"));
         return false;
     }
     QVariantMap values;
@@ -1627,10 +1660,10 @@ bool CompanionBridge::setLibreOfficeFamily(const QString &family)
     const QString path = configDir(QStringLiteral("dms-companion")) +
                          QStringLiteral("/libreoffice-icons.conf");
     if (!writeIni(path, values)) {
-        appendLog(QStringLiteral("gagal menyimpan family / save failed: ") + path);
+        appendLog(QStringLiteral("libreoffice-icons.conf save failed: ") + path);
         return false;
     }
-    appendLog(QStringLiteral("family LibreOffice disimpan / LibreOffice family saved: ") + family);
+    appendLog(QStringLiteral("LibreOffice family saved: ") + family);
     emit prefsChanged();
     return true;
 }
@@ -1638,6 +1671,7 @@ bool CompanionBridge::setLibreOfficeFamily(const QString &family)
 void CompanionBridge::clearLog()
 {
     m_log.clear();
+    QFile::remove(commandLogPath());
     emit logChanged();
 }
 

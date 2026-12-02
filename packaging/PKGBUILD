@@ -1,6 +1,6 @@
 pkgname=('dms-companion' 'dms-companion-gui' 'dms-companion-gui-splash')
 pkgver=0.1.0
-pkgrel=26
+pkgrel=59
 pkgdesc='C CLI and user daemons for DMS, LibreOffice, Kitty, Kvantum and Bluetooth sync'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Anifyuli/dms-companion'

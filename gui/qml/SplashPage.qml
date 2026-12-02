@@ -227,7 +227,7 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("splashLogo")
+                title: page.tr.t("splashLogoPath")
                 glyphName: "splash"
 
                 DuxField {

@@ -1442,7 +1442,7 @@ static int bluetooth_toggle(void)
     if (!has_adapter) {
         /* No adapter: only a power-off request can be honoured. */
         if (strcmp(desired, "true") == 0) {
-            fputs("Adapter Bluetooth tidak tersedia\n", stderr);
+            fputs("Bluetooth adapter not available\n", stderr);
             free(saved);
             free(path);
             return 1;
@@ -1457,7 +1457,7 @@ static int bluetooth_toggle(void)
             recovered = bt_power_to(adapter, desired, actual, sizeof(actual));
         }
         if (!recovered) {
-            fputs("Gagal mengubah daya Bluetooth\n", stderr);
+            fputs("Failed to change Bluetooth power\n", stderr);
             free(saved);
             free(path);
             return 1;

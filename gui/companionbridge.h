@@ -94,6 +94,8 @@ private:
     void startCommand(const QString &program, const QStringList &args, const QString &label);
     QString resolveBinary() const;
     QString splashConfigPath() const;
+    QString commandLogPath() const;
+    void loadCommandLog();
     QString themeCachePath() const;
     QVariantMap loadThemeCache() const;
     QString splashPrefsPath() const;

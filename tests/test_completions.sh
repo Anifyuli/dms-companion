@@ -28,7 +28,7 @@ for command in workspace flatpak-icons libreoffice-icons bluetooth kitty kvantum
     check_contains "$fish_file" "$command"
 done
 
-for action in next prev apply daemon list apply-saved toggle root-fix status reload enable disable delay target; do
+for action in next prev apply daemon list apply-saved toggle root-fix status reload enable disable fullscreen delay target; do
     check_contains "$bash_file" "$action"
     check_contains "$zsh_file" "$action"
     check_contains "$fish_file" "$action"
@@ -92,6 +92,7 @@ if command -v bash >/dev/null 2>&1; then
         _dms_companion
         check_reply status
         check_reply reload
+        check_reply fullscreen
     ' sh "$bash_file"
 fi
 

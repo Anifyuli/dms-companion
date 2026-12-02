@@ -214,9 +214,10 @@ still says `gtk-application-prefer-dark-theme=false`. This companion writes
 explicit light/dark values instead of relying on that detection. Native
 LibreOffice is supported; Flatpak LibreOffice is not.
 
-If `soffice` is not on `PATH`, the command exits cleanly without writing state.
-LibreOffice and the selected icon theme package are optional dependencies.
-Close and reopen LibreOffice after a switch so the new appearance is rendered.
+If `soffice` is not on `PATH`, the command prints `LibreOffice not installed;
+skipped`, writes no state, and exits with status 1. LibreOffice and the selected
+icon theme package are optional dependencies. Close and reopen LibreOffice after
+a switch so the new appearance is rendered.
 
 ## How Kitty color reloads work
 
@@ -255,9 +256,13 @@ Manager if it was already running.
 
 ## Splash data
 
-Splash configuration is read-only. The Splash page shows the timeout, colors,
-spinner, and source without editing the Quickshell shell. The `+`/`−` stepper
-on the Niri binds page changes the Niri workspace cooldown in `binds.kdl`.
+The Splash page edits companion-owned values in
+`$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` and shows the active Quickshell
+shell as the source without rewriting it. If the shell or its user unit is
+missing, the GUI bootstraps
+them from packaged defaults and enables the unit. Saving or resetting splash
+values does not rewrite an existing shell. The `+`/`−` stepper on the Niri binds
+page changes the Niri workspace cooldown in `binds.kdl`.
 
 ## How panel autohide works
 
@@ -294,22 +299,26 @@ commands, or override fullscreen from userspace.
 ## GUI control plane and splash
 
 The optional `dms-companion-gui` binary is a Qt 6 / QML application with a
-Dux-style sidebar, live DMS theme tokens, and Indonesian/English labels. It is
-separate from the headless CLI: it reads the active Quickshell splash config,
-previews it with real Quickshell, edits DMS keybinds, validates Niri binds, and
-calls `dms-companion` or `systemctl`. It never writes `kvantum.kvconfig`,
-companion state files, or the splash source. The launcher is named `Companion`
-only, and the frameless window uses DMS-style maximize/restore and close
-buttons.
+Dux-style sidebar, live DMS theme tokens, and Indonesian, English, Spanish,
+Japanese, and Chinese labels. It is separate from the headless CLI: it reads the
+active Quickshell splash config, saves splash choices in its own prefs file,
+previews with real Quickshell, edits DMS keybinds, validates Niri binds, and
+calls `dms-companion` or `systemctl`. Command completion raises a toast, and
+related status rows open the status page. It never writes `kvantum.kvconfig` or
+companion state files. The launcher is named `Companion` only, and the frameless
+window uses DMS-style maximize/restore and close buttons.
 
 The four GUI shortcuts are DMS Niri keybinds written through
 `dms keybinds set niri`: `spawn dms-companion-gui`,
 `spawn dms-companion panel reload`, `spawn dms-companion flatpak-icons apply`,
 and `spawn dms-companion bluetooth toggle`. There is no GUI-only
-`shortcuts.conf`. The splash is read from
+`shortcuts.conf`. The active splash shell is read from
 `~/.config/quickshell/dms-splash/shell.qml`, optionally overridden by
-`DMS_COMPANION_SPLASH_SHELL`; it is never treated as a GUI preference. Niri
-workspace binds stay the source of truth in
+`DMS_COMPANION_SPLASH_SHELL`. Splash choices go to
+`$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf`; an existing shell is not
+rewritten. If the shell or its user unit is missing, the GUI copies the
+packaged splash into place, creates `~/.config/systemd/user/dms-splash.service`,
+and enables it. Niri workspace binds stay the source of truth in
 `~/.config/niri/dms/binds.kdl`; the GUI saves a `.bak` copy and validates the
 file.
 
@@ -319,15 +328,23 @@ so the spec defaults to `dms_provider=dms` and
 `_quickshell_provider`. Fedora packagers can pass `--define`; Arch maintainers
 can set the environment variables before `makepkg`.
 
+| Variable | Purpose |
+| --- | --- |
+| `DMS_COMPANION_BIN` | CLI executable used by the GUI |
+| `DMS_COMPANION_SPLASH` | Packaged splash source copied during first-run bootstrap |
+| `DMS_COMPANION_SPLASH_CONFIG` | Prefs file injected into a preview shell by the GUI |
+| `DMS_COMPANION_SPLASH_SHELL` | Active Quickshell shell read by the GUI |
+
 The `dms-companion-gui-splash` package can install a generic Quickshell splash
 and a generated `dms-splash.service`. `DMS_SPLASH_HOST` supplies `ConditionHost`
-when the unit is installed. It accepts a hostname or shell-style glob,
-optionally negated with `!`. The default `!*` matches no host, so the unit is
-inert until a pattern is configured. The splash runs under Quickshell before
-`dms.service` and is `WantedBy=graphical-session.target`; the GUI process never
-renders it. The GUI's Splash page always reads the active Quickshell config, and
-its preview runs `quickshell -p` on a temporary patched copy, leaving the
-source untouched.
+when the packaged unit is installed. It accepts a hostname or shell-style glob,
+optionally negated with `!`. The default `!*` matches no host, so the packaged
+unit is inert until a pattern is configured. The splash runs under Quickshell
+before `dms.service` and is `WantedBy=graphical-session.target`; the GUI process
+never renders it. A unit bootstrapped by the GUI has no `ConditionHost` and is
+enabled for the current user; use the packaged subpackage when a host guard is
+required. Previews run `quickshell -p` on a temporary copy patched with current
+prefs, leaving the active shell untouched.
 
 ```sh
 $ rpmbuild -ba --with gui --define 'dms_splash_host *MyHost*' \
@@ -346,16 +363,16 @@ user logged in.
 After login, the Bluetooth user daemon still reads
 `$XDG_STATE_HOME/bluetooth/power` and replays the value. It then watches BlueZ
 `Powered` changes and writes them back, so toggles from the DMS control center,
-Blueman, or `bluetoothctl` survive the next login. Suspend and resume are
-excluded: when the adapter reappears after resume, the saved value is reapplied
-instead of recording BlueZ auto power-on as a user toggle. Adapter
-reinitialization is excluded the same way: startup and the five seconds after
-BlueZ restarts or the adapter is re-added ignore synthetic `Powered` changes.
+Blueman, or `bluetoothctl` survive the next login. Synthetic changes are ignored
+for five seconds after daemon startup, suspend or resume signals, and adapter
+add/remove events; the saved value is reapplied instead of recording BlueZ auto
+power-on as a user toggle. The daemon waits for any `hciN` adapter.
 
-`dms-companion bluetooth toggle` flips power directly. When enabling power and
+`dms-companion bluetooth toggle` flips power on the lowest-numbered `hciN`
+adapter, or uses the saved state when no adapter exists. When enabling power and
 rfkill is soft-blocked, it calls `pkexec` to unblock and clear systemd's saved
-block. If `hci0` does not appear within 15 seconds, the command exits with
-status 1.
+block, then waits up to 15 seconds for an adapter. With no adapter, powering off
+saves `false` and exits 0; powering on exits 1.
 
 `dms-companion bluetooth root-fix` is a one-time root operation. It masks
 `systemd-rfkill.socket` and `systemd-rfkill.service`, sets `AutoEnable=false`
@@ -369,9 +386,10 @@ Only run it if the adapter is blocked again after reboot.
 | File | Purpose |
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Optional LibreOffice icon family |
-| `$XDG_CONFIG_HOME/dms-companion/panel.conf` | Panel autohide, reveal delay, bar selector and value |
+| `$XDG_CONFIG_HOME/dms-companion/panel.conf` | Panel autohide, fullscreen-only mode, reveal delay, bar selector and value |
 | `~/.config/niri/dms/binds.kdl` | DMS keybinds edited by the GUI |
-| `~/.config/quickshell/dms-splash/shell.qml` | Splash source of truth; read-only from GUI |
+| `~/.config/quickshell/dms-splash/shell.qml` | Active splash shell; only created by the GUI when missing |
+| `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` | Splash choices edited by the GUI |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Selected Kvantum theme |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Last applied `mode:theme` |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` | Last applied `mode:style:theme-v5:<palette fingerprint>` |
@@ -404,9 +422,9 @@ No config files are rewritten by installation or removal.
 | Bluetooth state is wrong at the greeter | Early system unit enabled; newest `/home/*/.local/state/bluetooth/power` contains `true` or `false`; check `journalctl -u dms-companion-bluetooth-early.service` |
 | Bluetooth state resets after login | Bluetooth user daemon enabled; `$XDG_STATE_HOME/bluetooth/power` contains `true` or `false` |
 | `pkexec` prompt cancelled | Toggle exits with status 1; no state is written |
-| `hci0` never appears | Run `dms-companion bluetooth root-fix` once, then retry the toggle |
+| No `hciN` adapter appears | Run `dms-companion bluetooth root-fix` once, then retry the toggle |
 | Panel autohide is not applied | `dms-companion panel status`; `jq` availability; `settings.json` bar selector; generated unit fallback logs |
-| Splash never appears | `systemctl --user status dms-splash.service`; generated `ConditionHost` versus hostname; Quickshell installed and graphical session active |
+| Splash never appears | `systemctl --user status dms-splash.service`; packaged unit `ConditionHost` versus hostname (GUI-bootstrap units have no host guard); Quickshell installed and graphical session active |
 | GUI reports no CLI | `DMS_COMPANION_BIN`, GUI directory, or `/usr/bin/dms-companion` must point to an executable |
 
 ## Build and test
@@ -446,4 +464,6 @@ own.
 | <img src="https://raw.githubusercontent.com/niri-wm/niri/main/docs/wiki/logo/niri-logo.svg" alt="Niri logo" width="96"> | [Niri](https://github.com/niri-wm/niri) | Workspace IPC and keybindings |
 | <img src="https://raw.githubusercontent.com/duxlabs-dev/dux-shell/master/assets/duxlogo.svg" alt="Dux Shell logo" width="96"> | [Dux Shell](https://github.com/duxlabs-dev/dux-shell) | DMS desktop integration |
 
-Logos load from upstream URLs; no image files are bundled in the package.
+Credit logos load from upstream URLs. The GUI package installs a gray,
+borderless launcher icon adapted from the Dux Shell mark, with notice in
+`ICON-NOTICE.md`; Dux Labs is not affiliated with this project.

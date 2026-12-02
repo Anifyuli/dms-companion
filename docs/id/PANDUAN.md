@@ -219,9 +219,10 @@ masih berisi `gtk-application-prefer-dark-theme=false`. Companion menulis nilai
 terang/gelap eksplisit, bukan bergantung pada deteksi itu. Yang didukung adalah
 LibreOffice native, bukan Flatpak.
 
-Jika `soffice` tidak ada di `PATH`, perintah keluar tanpa mengubah state.
-LibreOffice dan paket tema ikon yang dipilih bersifat opsional. Tutup dan buka
-ulang LibreOffice setelah perubahan supaya tema baru tampil.
+Jika `soffice` tidak ada di `PATH`, perintah mencetak `LibreOffice not installed;
+skipped`, tidak menulis state, dan keluar dengan status 1. LibreOffice dan paket
+tema ikon yang dipilih bersifat opsional. Tutup dan buka ulang LibreOffice
+setelah perubahan supaya tema baru tampil.
 
 ## Cara kerja reload warna Kitty
 
@@ -260,9 +261,13 @@ jika sudah berjalan.
 
 ## Data splash
 
-Konfigurasi splash bersifat read-only. Halaman Splash menampilkan batas waktu,
-warna, spinner, dan sumber tanpa mengubah shell Quickshell. Stepper `+`/`−` di
-halaman keybind Niri mengubah cooldown workspace Niri di `binds.kdl`.
+Halaman Splash menyunting nilai milik companion di
+`$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` dan menampilkan shell Quickshell
+aktif sebagai sumber. Jika shell atau unit user-nya belum ada, GUI menyalinnya
+dari bawaan paket, membuat `~/.config/systemd/user/dms-splash.service`, lalu
+mengaktifkannya. Menyimpan atau mereset nilai splash tidak menulis ulang shell
+yang sudah ada. Stepper `+`/`−` di halaman keybind Niri mengubah cooldown
+workspace Niri di `binds.kdl`.
 
 ## Cara kerja autohide panel
 
@@ -299,11 +304,13 @@ tidak menimpa status fullscreen dari userspace.
 ## GUI control plane dan splash
 
 Binary `dms-companion-gui` opsional adalah aplikasi Qt 6 / QML dengan sidebar
-bergaya Dux, token tema DMS langsung, dan label Bahasa Indonesia/Inggris. Binary
-ini terpisah dari CLI headless: GUI membaca konfigurasi splash Quickshell yang
-aktif, mempratinjaunya dengan Quickshell asli, menyunting keybind DMS,
-memvalidasi bind Niri, dan memanggil `dms-companion` atau `systemctl`. GUI tidak
-pernah menulis `kvantum.kvconfig`, file state companion, atau sumber splash.
+bergaya Dux, token tema DMS langsung, dan label Bahasa Indonesia, Inggris,
+Spanyol, Jepang, serta Mandarin. Binary ini terpisah dari CLI headless: GUI
+membaca shell Quickshell aktif, menyimpan pilihan splash di file preferensinya
+sendiri, mempratinjaunya dengan Quickshell asli, menyunting keybind DMS,
+memvalidasi bind Niri, dan memanggil `dms-companion` atau `systemctl`. Setiap
+perintah selesai memunculkan toast, dan baris status terkait membuka halaman
+status. GUI tidak pernah menulis `kvantum.kvconfig` atau file state companion.
 Peluncur hanya bernama `Companion`, dan jendela tanpa dekorasi memakai tombol
 maksimize/pulihkan dan tutup bergaya DMS.
 
@@ -311,10 +318,13 @@ Empat pintasan GUI adalah keybind DMS Niri yang ditulis lewat
 `dms keybinds set niri`: `spawn dms-companion-gui`,
 `spawn dms-companion panel reload`, `spawn dms-companion flatpak-icons apply`,
 dan `spawn dms-companion bluetooth toggle`. Tidak ada `shortcuts.conf` khusus
-GUI. Splash dibaca dari
+GUI. Shell splash aktif dibaca dari
 `~/.config/quickshell/dms-splash/shell.qml`, bisa ditimpa dengan
-`DMS_COMPANION_SPLASH_SHELL`; file itu bukan preferensi GUI dan tidak pernah
-ditulis. Bind workspace Niri tetap menjadi sumber kebenaran di
+`DMS_COMPANION_SPLASH_SHELL`. Pilihan splash disimpan ke
+`$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf`; shell yang sudah ada tidak
+ditulis ulang. Jika shell atau unit user-nya belum ada, GUI menyalin splash dari
+paket, membuat `~/.config/systemd/user/dms-splash.service`, lalu
+mengaktifkannya. Bind workspace Niri tetap menjadi sumber kebenaran di
 `~/.config/niri/dms/binds.kdl`; GUI membuat salinan `.bak` saat menyimpan lalu
 memvalidasi file.
 
@@ -324,15 +334,24 @@ nilai awal, sedangkan PKGBUILD memakai `_dms_provider` dan
 `_quickshell_provider`. Packager Fedora bisa memakai `--define`; maintainer Arch
 bisa menetapkan variabel itu sebelum `makepkg`.
 
+| Variabel | Fungsi |
+| --- | --- |
+| `DMS_COMPANION_BIN` | Executable CLI yang dipakai GUI |
+| `DMS_COMPANION_SPLASH` | Sumber splash bawaan yang disalin saat inisialisasi |
+| `DMS_COMPANION_SPLASH_CONFIG` | File preferensi yang disuntikkan ke shell saat pratinjau |
+| `DMS_COMPANION_SPLASH_SHELL` | Shell Quickshell aktif yang dibaca GUI |
+
 Paket `dms-companion-gui-splash` dapat memasang splash Quickshell generik dan
 `dms-splash.service` yang dihasilkan saat instalasi. `DMS_SPLASH_HOST` mengisi
-`ConditionHost` pada unit tersebut. Nilainya boleh hostname atau glob shell,
-boleh diawali `!` untuk negasi. Nilai awal `!*` tidak cocok dengan host mana pun,
-jadi unit tetap nonaktif sampai pola host ditetapkan. Splash dijalankan oleh
-Quickshell sebelum `dms.service` dan `WantedBy=graphical-session.target`; proses
-GUI tidak pernah merendernya. Halaman Splash GUI selalu membaca konfigurasi
-Quickshell aktif, dan pratinjaunya menjalankan `quickshell -p` pada salinan
-sementara yang sudah dimodifikasi; sumber tetap utuh.
+`ConditionHost` hanya pada unit dari paket. Nilainya boleh hostname atau glob
+shell, boleh diawali `!` untuk negasi. Nilai awal `!*` tidak cocok dengan host
+mana pun, jadi unit dari paket tetap nonaktif sampai pola host ditetapkan. Splash
+dijalankan oleh Quickshell sebelum `dms.service` dan
+`WantedBy=graphical-session.target`; proses GUI tidak pernah merendernya. Unit
+yang dibuat GUI tidak punya `ConditionHost` dan diaktifkan untuk user saat ini;
+paket subpackage dipakai jika safeguard host diperlukan. Pratinjau menjalankan
+`quickshell -p` pada salinan sementara yang dimodifikasi sesuai preferensi
+terkini; shell aktif tetap utuh.
 
 ```sh
 $ rpmbuild -ba --with gui --define 'dms_splash_host *MyHost*' \
@@ -352,16 +371,17 @@ Setelah login, daemon Bluetooth user tetap membaca
 `$XDG_STATE_HOME/bluetooth/power` dan menerapkan nilainya. Selanjutnya daemon
 memantau perubahan `Powered` di BlueZ dan menulisnya kembali, sehingga toggle
 dari control center DMS, Blueman, atau `bluetoothctl` tetap tersimpan saat login
-berikutnya. Suspend/resume dikecualikan: saat adapter muncul lagi setelah resume,
-nilai tersimpan dipasang kembali, bukan menganggap auto power-on BlueZ sebagai
-toggle user. Reinitialisasi adapter juga dikecualikan: saat start dan lima detik
-setelah BlueZ restart atau adapter muncul lagi, perubahan `Powered` sintetis
-diabaikan.
+berikutnya. Perubahan sintetis diabaikan selama lima detik setelah daemon start,
+sinyal suspend/resume, dan peristiwa tambah/hapus adapter; nilai tersimpan
+dipasang kembali, bukan menganggap auto power-on BlueZ sebagai toggle user.
+Daemon menunggu adapter `hciN` mana pun.
 
-`dms-companion bluetooth toggle` membalik daya secara langsung. Saat mengaktifkan
+`dms-companion bluetooth toggle` membalik daya pada adapter `hciN` bernomor
+terendah, atau memakai state tersimpan jika tidak ada adapter. Saat mengaktifkan
 dan rfkill sedang soft-blocked, perintah memanggil `pkexec` untuk membuka blokir
-dan menghapus blokir tersimpan systemd. Jika `hci0` tidak muncul dalam 15 detik,
-perintah keluar dengan status 1.
+dan menghapus blokir tersimpan systemd, lalu menunggu adapter maksimal 15 detik.
+Tanpa adapter, mematikan daya menyimpan `false` dan keluar 0; mengaktifkan daya
+keluar 1.
 
 `dms-companion bluetooth root-fix` adalah operasi root sekali pakai. Perintah
 ini memask `systemd-rfkill.socket` dan `systemd-rfkill.service`, menetapkan
@@ -375,9 +395,10 @@ resume. Jalankan hanya jika adapter kembali terblokir setelah reboot.
 | File | Fungsi |
 | --- | --- |
 | `$XDG_CONFIG_HOME/dms-companion/libreoffice-icons.conf` | Family ikon LibreOffice opsional |
-| `$XDG_CONFIG_HOME/dms-companion/panel.conf` | Autohide panel, jeda reveal, pemilih dan nilai bar |
+| `$XDG_CONFIG_HOME/dms-companion/panel.conf` | Autohide panel, mode fullscreen saja, jeda reveal, pemilih dan nilai bar |
 | `~/.config/niri/dms/binds.kdl` | Keybind DMS yang disunting GUI |
-| `~/.config/quickshell/dms-splash/shell.qml` | Sumber splash; hanya dibaca GUI |
+| `~/.config/quickshell/dms-splash/shell.qml` | Shell splash aktif; hanya dibuat GUI jika belum ada |
+| `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` | Pilihan splash yang disunting GUI |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Tema Kvantum yang dipilih |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Pasangan `mode:theme` terakhir |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` | State `mode:style:theme-v5:<sidik jari palet>` terakhir |
@@ -410,9 +431,9 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Daya Bluetooth salah di greeter | Unit sistem awal aktif; file `/home/*/.local/state/bluetooth/power` terbaru berisi `true` atau `false`; cek `journalctl -u dms-companion-bluetooth-early.service` |
 | Daya Bluetooth reset setelah login | Daemon Bluetooth user aktif; isi `$XDG_STATE_HOME/bluetooth/power` adalah `true` atau `false` |
 | Prompt `pkexec` dibatalkan | Toggle keluar status 1; state tidak ditulis |
-| `hci0` tidak pernah muncul | Jalankan `dms-companion bluetooth root-fix` sekali, lalu ulangi toggle |
+| Tidak ada adapter `hciN` | Jalankan `dms-companion bluetooth root-fix` sekali, lalu ulangi toggle |
 | Autohide panel tidak diterapkan | `dms-companion panel status`; ketersediaan `jq`; pemilih bar di `settings.json`; log fallback |
-| Splash tidak pernah muncul | `systemctl --user status dms-splash.service`; `ConditionHost` hasil generate versus hostname; QuickShell terpasang dan sesi grafis aktif |
+| Splash tidak pernah muncul | `systemctl --user status dms-splash.service`; `ConditionHost` unit dari paket versus hostname (unit hasil GUI tidak punya safeguard host); QuickShell terpasang dan sesi grafis aktif |
 | GUI melaporkan CLI tidak ada | `DMS_COMPANION_BIN`, direktori GUI, atau `/usr/bin/dms-companion` harus menunjuk ke executable |
 
 ## Build dan test
@@ -452,4 +473,6 @@ sendiri.
 | <img src="https://raw.githubusercontent.com/niri-wm/niri/main/docs/wiki/logo/niri-logo.svg" alt="Logo Niri" width="96"> | [Niri](https://github.com/niri-wm/niri) | IPC workspace dan keybind |
 | <img src="https://raw.githubusercontent.com/duxlabs-dev/dux-shell/master/assets/duxlogo.svg" alt="Logo Dux Shell" width="96"> | [Dux Shell](https://github.com/duxlabs-dev/dux-shell) | Integrasi desktop DMS |
 
-Logo dimuat dari URL upstream; tidak ada file gambar yang dibundel dalam paket.
+Logo kredit dimuat dari URL upstream. Paket GUI memasang ikon peluncur abu-abu
+tanpa bingkai yang diadaptasi dari marka Dux Shell, lengkap dengan pemberitahuan
+di `ICON-NOTICE.md`; Dux Labs tidak berafiliasi dengan proyek ini.
