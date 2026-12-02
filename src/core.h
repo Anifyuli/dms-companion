@@ -81,6 +81,8 @@ char *dms_libreoffice_symbol_style(DmsMode mode, const char *family,
 char *dms_libreoffice_patch_xcu(const char *xml, const char *style);
 void dms_palette_from_text(const char *text, DmsMode mode, DmsPalette *palette);
 unsigned int dms_palette_fingerprint(const DmsPalette *palette);
+void dms_papirus_shades(const DmsPalette *palette, unsigned int *body,
+                        unsigned int *edge, unsigned int *glyph);
 char *dms_libreoffice_patch_xcu_appearance(const char *xml, DmsMode mode,
                                            const DmsPalette *palette);
 bool dms_libreoffice_profile_current(const char *xml, DmsMode mode, const char *style,

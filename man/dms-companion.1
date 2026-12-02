@@ -1,6 +1,6 @@
 .TH DMS-COMPANION 1 "2026-12-01" "dms-companion 0.1.0-59" "User Commands"
 .SH NAME
-dms-companion \- DMS companion utilities for Niri, Flatpak and Qt themes
+dms-companion \- DMS companion utilities for Niri, Flatpak, Papirus and Qt themes
 .SH SYNOPSIS
 .B dms-companion
 .B --help
@@ -11,6 +11,10 @@ dms-companion \- DMS companion utilities for Niri, Flatpak and Qt themes
 .br
 .B dms-companion
 .B flatpak-icons
+.I apply|daemon
+.br
+.B dms-companion
+.B papirus-icons
 .I apply|daemon
 .br
 .B dms-companion
@@ -36,9 +40,10 @@ dms-companion \- DMS companion utilities for Niri, Flatpak and Qt themes
 .B dms-companion
 is a small C program that supplies missing glue around a Niri + DMS desktop.
 It cycles Niri workspaces with wrap-around, mirrors DMS light/dark icon themes
-into Flatpak applications, switches LibreOffice icon variants from the
-configured family and LibreOffice appearance with the same mode, refreshes
-Kitty config when DMS rewrites its color files, switches Kvantum themes with the
+into Flatpak applications, recolors Papirus folder icons from the DMS palette,
+switches LibreOffice icon variants from the configured family and LibreOffice
+appearance with the same mode, refreshes Kitty config when DMS rewrites its
+color files, switches Kvantum themes with the
 DMS light/dark mode, remembers BlueZ adapter power state before the greeter
 and across logins, and exposes headless panel autohide settings for DMS bars.
 Hover detection and reveal stay inside DMS/QuickShell; this program only edits
@@ -79,6 +84,36 @@ changes. A real mode change triggers a fresh DMS lookup and theme application.
 Identical
 .B mode:theme
 pairs are cached in the state file.
+.TP
+.B papirus-icons apply
+Rebuild both Papirus folder themes from the active DMS palette. The command
+reads
+.I ~/.local/share/color-schemes/DankMatugenDark.colors
+and
+.IR DankMatugenLight.colors ,
+falling back to
+.IR DankMatugen.colors ,
+then writes
+.B Papirus-Dark-Gruvbox
+and
+.B Papirus-Light-Gruvbox
+under
+.IR ~/.local/share/icons .
+The selection background and alternate colors become the folder body and edge,
+sorted by luminance so the body stays lighter; the selection foreground becomes
+the glyph. Only folder and
+.B user-*
+icons with a matching teal Papirus source are recolored, so application icons
+keep their original colors.
+.B apply
+always regenerates both themes and clears the KDE icon cache.
+.TP
+.B papirus-icons daemon
+Apply the palette once, then check both palette files every second. A changed
+palette fingerprint rebuilds both themes and forces a Flatpak icon sync. Missing
+target themes are retried every 30 seconds. The cache key in
+.I $XDG_STATE_HOME/dms-papirus-icons
+includes the generated theme names and both palette fingerprints.
 .TP
 .B libreoffice-icons list
 Print icon styles installed with LibreOffice, one per line. Names are read from
@@ -303,6 +338,12 @@ Runs
 with
 .B Restart=always .
 .TP
+.B dms-companion-papirus-icons.service
+Runs
+.B dms-companion papirus-icons daemon
+with
+.B Restart=always .
+.TP
 .B dms-companion-libreoffice-icons.service
 Runs
 .B dms-companion libreoffice-icons daemon
@@ -341,6 +382,7 @@ Enable user units with:
 .RS
 systemctl --user daemon-reload
 systemctl --user enable --now dms-companion-icons.service
+systemctl --user enable --now dms-companion-papirus-icons.service
 systemctl --user enable --now dms-companion-libreoffice-icons.service
 systemctl --user enable --now dms-companion-kitty.service
 systemctl --user enable --now dms-companion-kvantum.service
@@ -383,6 +425,10 @@ Last applied
 pair. Defaults to
 .IR ~/.local/state/dms-flatpak-icons .
 .TP
+.I $XDG_STATE_HOME/dms-papirus-icons
+Generated Papirus theme names and palette fingerprints. Defaults to
+.IR ~/.local/state/dms-papirus-icons .
+.TP
 .I $XDG_STATE_HOME/dms-libreoffice-icons
 Last applied
 .B mode:style:theme-v5:<palette fingerprint>
@@ -418,6 +464,33 @@ is used.
 Base directory for state files. When unset,
 .I ~/.local/state
 is used.
+.TP
+.B DMS_PAPIRUS_SOURCE_ROOT
+Directory containing the upstream
+.B Papirus-Dark
+and
+.B Papirus-Light
+themes. Defaults to
+.IR /usr/share/icons .
+.TP
+.B DMS_PAPIRUS_ICON_ROOT
+Output directory for generated Papirus themes. Defaults to
+.I ~/.local/share/icons
+and takes precedence over
+.BR PAPIRUS_GRUVBOX_ICON_ROOT .
+.TP
+.B PAPIRUS_GRUVBOX_ICON_ROOT
+Legacy alias for
+.BR DMS_PAPIRUS_ICON_ROOT .
+.TP
+.B DMS_PAPIRUS_SUFFIX
+Suffix appended to the generated theme names. Defaults to
+.BR -Gruvbox ;
+DMS
+.B iconThemeDark
+and
+.B iconThemeLight
+must use the resulting names.
 .SH EXIT STATUS
 .TP
 .B 0
@@ -448,11 +521,20 @@ dms-companion flatpak-icons apply
 .RE
 .fi
 .PP
+Regenerate Papirus folder themes after changing the DMS palette:
+.PP
+.nf
+.RS
+dms-companion papirus-icons apply
+.RE
+.fi
+.PP
 Run daemons manually for debugging:
 .PP
 .nf
 .RS
 dms-companion flatpak-icons daemon
+dms-companion papirus-icons daemon
 dms-companion libreoffice-icons daemon
 dms-companion kitty daemon
 dms-companion kvantum daemon
@@ -507,6 +589,9 @@ Kitty color reload user unit.
 .TP
 .I /usr/lib/systemd/user/dms-companion-kvantum.service
 Kvantum theme switching user unit.
+.TP
+.I /usr/lib/systemd/user/dms-companion-papirus-icons.service
+Papirus palette-driven folder icon user unit.
 .TP
 .I /usr/lib/systemd/user/dms-companion-bluetooth.service
 Bluetooth state user unit.

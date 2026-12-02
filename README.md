@@ -2,12 +2,13 @@
 
 `dms-companion` is a small C program that fills the gaps around a Niri + DMS
 desktop: wrap-around workspace cycling, Flatpak icon-theme synchronization on
-light/dark switches, configurable LibreOffice icon and theme sync, Kitty color
-reloads when DMS rewrites its theme files, Kvantum theme switching on light/dark
-changes, Bluetooth adapter power-state persistence, and headless panel autohide
+light/dark switches, Papirus folder-icon recoloring from the DMS palette,
+configurable LibreOffice icon and theme sync, Kitty color reloads when DMS
+rewrites its theme files, Kvantum theme switching on light/dark changes,
+Bluetooth adapter power-state persistence, and headless panel autohide
 configuration.
 
-It ships as one C executable, five optional systemd user daemons, and one systemd
+It ships as one C executable, six optional systemd user daemons, and one systemd
 system oneshot. An optional separate Qt/QML Material binary,
 `dms-companion-gui`, is a control plane only: it reads the active Quickshell
 splash config, keeps splash choices in its own prefs file, previews with real
@@ -23,11 +24,13 @@ the old scripts does not reset your theme or Bluetooth state.
 
 ## Why it exists
 
-DMS already drives most desktop settings, but seven behaviors needed glue:
+DMS already drives most desktop settings, but eight behaviors needed glue:
 
 - Niri has no native wrap-around for `focus-workspace-down/up`.
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
   from DMS never reach them.
+- Papirus folder icons ship in fixed colors, so they do not follow the DMS
+  palette without regenerating the folder SVGs.
 - LibreOffice's `Automatic` icon mode uses hardcoded light/dark pairs and does
   not switch the selected icon family and its dark variant. Its appearance
   detection can also stay light when DMS is dark.
@@ -47,6 +50,8 @@ DMS already drives most desktop settings, but seven behaviors needed glue:
 | Cycle workspaces on the focused output, with wrap-around | `dms-companion workspace next\|prev` | no |
 | Apply one icon theme inside every installed Flatpak app | `dms-companion flatpak-icons apply` | no |
 | Mirror DMS light/dark icon themes into Flatpak apps | `dms-companion flatpak-icons daemon` | `dms-companion-icons.service` |
+| Recolor Papirus folder icons from the current DMS palette | `dms-companion papirus-icons apply` | no |
+| Keep Papirus folder icons in sync with DMS palette changes | `dms-companion papirus-icons daemon` | `dms-companion-papirus-icons.service` |
 | Apply the selected icon family and DMS appearance in native LibreOffice | `dms-companion libreoffice-icons apply` | no |
 | Mirror DMS light/dark mode into LibreOffice icons and theme | `dms-companion libreoffice-icons daemon` | `dms-companion-libreoffice-icons.service` |
 | Reload Kitty config so DMS colors reach the terminal | `dms-companion kitty apply` | no |
@@ -74,7 +79,8 @@ Optional integrations:
 - `dms` — reads `theme getMode` and `settings get iconThemeDark|Light`
 - `niri` — workspace commands
 - `flatpak` — applies the icon theme inside each app
-- `papirus-icon-theme` — theme files referenced by DMS
+- `papirus-icon-theme` — source `Papirus-Dark` and `Papirus-Light` themes used
+  by DMS and by the palette-driven folder generator
 - `libreoffice` — native LibreOffice icon and theme sync
 - `libreoffice-icon-theme-papirus` — default icon family; install the matching
   package for another selected family
@@ -147,11 +153,14 @@ the source tree.
 
 1. Replace legacy script paths in `~/.config/niri/dms/binds.kdl` with
    `dms-companion workspace next|prev`.
-2. Enable `dms-companion-icons.service`, `dms-companion-kvantum.service`, and
+2. Enable `dms-companion-icons.service`,
+   `dms-companion-papirus-icons.service`, `dms-companion-kvantum.service`, and
    `dms-companion-bluetooth.service` as described in
    [systemd units](#systemd-units).
 3. Reboot once so the pre-greeter Bluetooth unit applies the saved power state.
-4. Run `dms-companion flatpak-icons apply` after installing a new Flatpak app.
+4. Run `dms-companion papirus-icons apply` once to build the current palette
+   themes, then run `dms-companion flatpak-icons apply` after installing a new
+   Flatpak app.
 5. Optional: run `dms-companion libreoffice-icons list` to see installed icon
    styles, set one in
    `~/.config/dms-companion/libreoffice-icons.conf`, then run
@@ -164,6 +173,7 @@ the source tree.
 dms-companion --help
 dms-companion workspace next|prev
 dms-companion flatpak-icons apply|daemon
+dms-companion papirus-icons apply|daemon
 dms-companion libreoffice-icons apply|list|daemon
 dms-companion kitty apply|daemon
 dms-companion kvantum apply|daemon
@@ -197,6 +207,35 @@ Applies the current theme once, then watches the freedesktop Settings portal
 for `org.gnome.desktop.interface color-scheme` changes. On a real mode change
 it re-reads DMS and applies the new theme. Identical `mode:theme` pairs are
 cached, so repeated signals do not loop.
+
+### `papirus-icons apply`
+
+Rebuild the Papirus folder themes from the active DMS palette. The command reads
+`~/.local/share/color-schemes/DankMatugenDark.colors` and
+`DankMatugenLight.colors`, falling back to `DankMatugen.colors`, then writes
+`Papirus-Dark-Gruvbox` and `Papirus-Light-Gruvbox` under
+`~/.local/share/icons`.
+
+Only folder and `user-*` icons that have a matching teal Papirus source are
+recolored; application icons keep their original brand colors. The selection
+background and alternate colors become the folder body and edge, sorted by
+luminance so the body stays lighter. The selection foreground becomes the glyph.
+`apply` always regenerates the themes and clears the KDE icon cache.
+
+### `papirus-icons daemon`
+
+Apply the palette once, then check both palette files every second. A palette
+change regenerates both themes and triggers a forced Flatpak icon sync so
+Flatpak apps see the new folders immediately. Missing target themes are retried
+every 30 seconds. The cache key in `$XDG_STATE_HOME/dms-papirus-icons` includes
+both theme names and palette fingerprints.
+
+The default suffix is `-Gruvbox`, so DMS settings for `Papirus-Dark-Gruvbox`
+and `Papirus-Light-Gruvbox` keep working. Override `DMS_PAPIRUS_SOURCE_ROOT`,
+`DMS_PAPIRUS_ICON_ROOT` (or the legacy `PAPIRUS_GRUVBOX_ICON_ROOT`), and
+`DMS_PAPIRUS_SUFFIX` to point the generator at another source or output tree.
+After changing the suffix, update `iconThemeDark` and `iconThemeLight` in DMS to
+the generated names.
 
 ### `libreoffice-icons list`
 
@@ -426,15 +465,16 @@ User daemons start after login:
 ```sh
 $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
+$ systemctl --user enable --now dms-companion-papirus-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-kitty.service
 $ systemctl --user enable --now dms-companion-kvantum.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
-`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`,
-`dms-companion-kitty.service`, and `dms-companion-kvantum.service` restart
-always;
+`dms-companion-icons.service`, `dms-companion-papirus-icons.service`,
+`dms-companion-libreoffice-icons.service`, `dms-companion-kitty.service`, and
+`dms-companion-kvantum.service` restart always;
 `dms-companion-bluetooth.service` restarts on failure. Package
 scriptlets enable user-unit installation/removal on RPM systems. Arch users
 enable user units manually after install.
@@ -448,6 +488,7 @@ Replace the absolute paths in Niri binds and drop-in units:
 | `niri-cycle-workspace.sh` | `dms-companion workspace next\|prev` |
 | `papirus-flatpak.sh` | `dms-companion flatpak-icons apply` |
 | `dms-flatpak-icons.sh` | `dms-companion flatpak-icons daemon` |
+| Papirus Gruvbox generator script | `dms-companion papirus-icons daemon` |
 | `sync-kvantum-mode.sh` + `dms-kvantum-mode.path` | `dms-companion kvantum daemon` |
 | `bluetooth-state.sh` | `dms-companion bluetooth daemon` |
 | `bluetooth-toggle.sh` | `dms-companion bluetooth toggle` |
@@ -467,6 +508,7 @@ scripts. Rollback is a bind-path change plus re-enabling the old units.
 | Path | Contents |
 | --- | --- |
 | `$XDG_STATE_HOME/dms-flatpak-icons` or `~/.local/state/dms-flatpak-icons` | last applied `mode:theme` pair |
+| `$XDG_STATE_HOME/dms-papirus-icons` or `~/.local/state/dms-papirus-icons` | generated theme names and palette fingerprints |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` or `~/.local/state/dms-libreoffice-icons` | last applied `mode:style:theme-v5:<palette fingerprint>` state |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` or `~/.local/state/dms-libreoffice-icons.pending` | icon/theme change waiting for LibreOffice to exit |
 | `$XDG_STATE_HOME/bluetooth/power` or `~/.local/state/bluetooth/power` | `true` or `false` |

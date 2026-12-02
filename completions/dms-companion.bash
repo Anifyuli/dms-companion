@@ -8,7 +8,7 @@ _dms_companion() {
 
     if [ "$COMP_CWORD" -eq 1 ]; then
         COMPREPLY=( $(compgen -W \
-            'workspace flatpak-icons libreoffice-icons bluetooth kitty kvantum panel --help' -- "$cur") )
+            'workspace flatpak-icons papirus-icons libreoffice-icons bluetooth kitty kvantum panel --help' -- "$cur") )
         return 0
     fi
 
@@ -18,6 +18,9 @@ _dms_companion() {
             COMPREPLY=( $(compgen -W 'next prev' -- "$cur") )
             ;;
         flatpak-icons)
+            COMPREPLY=( $(compgen -W 'apply daemon' -- "$cur") )
+            ;;
+        papirus-icons)
             COMPREPLY=( $(compgen -W 'apply daemon' -- "$cur") )
             ;;
         libreoffice-icons)

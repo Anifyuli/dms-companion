@@ -22,7 +22,7 @@ check_contains() {
     fi
 }
 
-for command in workspace flatpak-icons libreoffice-icons bluetooth kitty kvantum panel; do
+for command in workspace flatpak-icons papirus-icons libreoffice-icons bluetooth kitty kvantum panel; do
     check_contains "$bash_file" "$command"
     check_contains "$zsh_file" "$command"
     check_contains "$fish_file" "$command"
@@ -82,6 +82,12 @@ if command -v bash >/dev/null 2>&1; then
         check_reply daemon
 
         COMP_WORDS=(dms-companion kvantum "")
+        COMP_CWORD=2
+        _dms_companion
+        check_reply apply
+        check_reply daemon
+
+        COMP_WORDS=(dms-companion papirus-icons "")
         COMP_CWORD=2
         _dms_companion
         check_reply apply

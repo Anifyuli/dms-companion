@@ -1,10 +1,11 @@
 # Panduan penggunaan (Bahasa Indonesia)
 
 `dms-companion` adalah satu program C yang dipakai bersama DMS pada sesi Niri.
-Program ini menangani tujuh hal kecil yang belum dicakup DMS atau Niri:
-workspace wrap-around, sinkronisasi ikon Flatpak, sinkronisasi ikon dan tema
-LibreOffice yang bisa dipilih familinya, reload warna Kitty, pengalihan tema
-Kvantum, persisten daya Bluetooth, dan konfigurasi autohide panel headless.
+Program ini menangani delapan hal kecil yang belum dicakup DMS atau Niri:
+workspace wrap-around, sinkronisasi ikon Flatpak, pewarnaan ulang ikon folder
+Papirus dari palet DMS, sinkronisasi ikon dan tema LibreOffice yang bisa dipilih
+familinya, reload warna Kitty, pengalihan tema Kvantum, persisten daya
+Bluetooth, dan konfigurasi autohide panel headless.
 GUI Qt/QML Material opsional hanya berperangkat kontrol terhadap CLI.
 
 Untuk ringkasan proyek, perintah packaging, dan catatan keamanan, lihat
@@ -36,6 +37,8 @@ terakhir.
 | Fokus workspace sebelumnya dengan wrap-around | `dms-companion workspace prev` |
 | Paksa sinkron ikon sekarang | `dms-companion flatpak-icons apply` |
 | Jalankan pengawas ikon Flatpak di foreground | `dms-companion flatpak-icons daemon` |
+| Bangun ulang tema folder Papirus dari palet DMS sekarang | `dms-companion papirus-icons apply` |
+| Jalankan pengawas palet Papirus | `dms-companion papirus-icons daemon` |
 | Tampilkan gaya ikon LibreOffice yang terpasang | `dms-companion libreoffice-icons list` |
 | Terapkan ikon dan tema LibreOffice sesuai config sekarang | `dms-companion libreoffice-icons apply` |
 | Jalankan pengawas ikon dan tema LibreOffice | `dms-companion libreoffice-icons daemon` |
@@ -54,8 +57,8 @@ terakhir.
 
 Paket yang terpasang menyertakan pelengkap untuk Bash, Zsh, dan Fish.
 Pelengkap mencakup subperintah utama serta aksinya, termasuk
-`libreoffice-icons list`, `kitty daemon`, `kvantum daemon`,
-`bluetooth root-fix`, dan `panel status`.
+`papirus-icons apply`, `libreoffice-icons list`, `kitty daemon`,
+`kvantum daemon`, `bluetooth root-fix`, dan `panel status`.
 
 | Shell | Jalur terpasang |
 | --- | --- |
@@ -107,6 +110,7 @@ Aktifkan unit user setelah instalasi:
 ```sh
 $ systemctl --user daemon-reload
 $ systemctl --user enable --now dms-companion-icons.service
+$ systemctl --user enable --now dms-companion-papirus-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-kitty.service
 $ systemctl --user enable --now dms-companion-kvantum.service
@@ -117,21 +121,24 @@ Cek status dan log:
 
 ```sh
 $ systemctl --user status dms-companion-icons.service
+$ systemctl --user status dms-companion-papirus-icons.service
 $ systemctl --user status dms-companion-libreoffice-icons.service
 $ systemctl --user status dms-companion-kitty.service
 $ systemctl --user status dms-companion-kvantum.service
 $ systemctl --user status dms-companion-bluetooth.service
 $ journalctl --user -u dms-companion-icons.service -f
+$ journalctl --user -u dms-companion-papirus-icons.service -f
 $ journalctl --user -u dms-companion-libreoffice-icons.service -f
 $ journalctl --user -u dms-companion-kitty.service -f
 $ journalctl --user -u dms-companion-kvantum.service -f
 $ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
-`dms-companion-icons.service`, `dms-companion-libreoffice-icons.service`,
-`dms-companion-kitty.service`, dan `dms-companion-kvantum.service` selalu restart.
+`dms-companion-icons.service`, `dms-companion-papirus-icons.service`,
+`dms-companion-libreoffice-icons.service`, `dms-companion-kitty.service`, dan
+`dms-companion-kvantum.service` selalu restart.
 `dms-companion-bluetooth.service` hanya restart saat gagal.
-Kelimanya memakai `WantedBy=default.target`.
+Keenamnya memakai `WantedBy=default.target`.
 
 ## Cara kerja sinkron ikon
 
@@ -150,6 +157,38 @@ sudah diterapkan diabaikan. Nilai `"System Default"` dilewati.
 
 Aplikasi Flatpak baru tidak mewarisi hasil cache. Jalankan
 `dms-companion flatpak-icons apply` setelah menginstal aplikasi baru.
+
+## Cara kerja pewarnaan ulang ikon folder Papirus
+
+1. Generator membaca palet aktif dari
+   `~/.local/share/color-schemes/DankMatugenDark.colors` dan
+   `DankMatugenLight.colors`, dengan fallback ke `DankMatugen.colors`.
+2. Warna background dan alternate dari bagian selection dipetakan ke badan dan
+   tepi folder. Warna yang lebih terang menjadi badan; warna yang lebih gelap
+   menjadi tepi. Foreground selection menjadi warna glyph.
+3. Untuk setiap ikon folder atau `user-*` yang memiliki sumber teal Papirus,
+   tiga warna teal diganti dengan warna palet hasil pemetaan lalu SVG ditulis ke
+   `Papirus-Dark-Gruvbox` dan `Papirus-Light-Gruvbox` di
+   `~/.local/share/icons`.
+4. File `index.theme` mewarisi tema Papirus upstream yang sesuai, sehingga ikon
+   aplikasi tetap memakai warna aslinya.
+5. Nama tema hasil dan sidik jari palet disimpan di
+   `$XDG_STATE_HOME/dms-papirus-icons`.
+
+`papirus-icons apply` selalu membangun ulang kedua tema dan membersihkan cache
+ikon KDE. `papirus-icons daemon` memeriksa kedua file palet setiap detik,
+membangun ulang saat sidik jari berubah, mengulang target yang belum ada setiap
+30 detik, dan memaksa sinkron ikon Flatpak setelah pembangunan berhasil.
+
+Sufiks bawaan adalah `-Gruvbox`, jadi `iconThemeDark` dan `iconThemeLight` di
+DMS harus menunjuk ke `Papirus-Dark-Gruvbox` dan `Papirus-Light-Gruvbox`.
+Sesuaikan `DMS_PAPIRUS_SOURCE_ROOT`, `DMS_PAPIRUS_ICON_ROOT` (atau
+`PAPIRUS_GRUVBOX_ICON_ROOT`), dan `DMS_PAPIRUS_SUFFIX` bila memakai sumber atau
+direktori output lain.
+
+Hanya folder yang diwarnai ulang. Ikon aplikasi, perangkat, dan mimetype
+Papirus tetap seperti aslinya; untuk itu gunakan tema upstream atau paket ikon
+khusus.
 
 ## Cara kerja sinkron ikon dan tema LibreOffice
 
@@ -401,6 +440,7 @@ resume. Jalankan hanya jika adapter kembali terblokir setelah reboot.
 | `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf` | Pilihan splash yang disunting GUI |
 | `$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig` | Tema Kvantum yang dipilih |
 | `$XDG_STATE_HOME/dms-flatpak-icons` | Pasangan `mode:theme` terakhir |
+| `$XDG_STATE_HOME/dms-papirus-icons` | Nama tema Papirus hasil dan sidik jari palet |
 | `$XDG_STATE_HOME/dms-libreoffice-icons` | State `mode:style:theme-v5:<sidik jari palet>` terakhir |
 | `$XDG_STATE_HOME/dms-libreoffice-icons.pending` | Perubahan ikon/tema yang menunggu LibreOffice keluar |
 | `$XDG_STATE_HOME/bluetooth/power` | Nilai daya adapter terakhir |
@@ -420,6 +460,10 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 | Workspace tidak berpindah | `niri msg --json focused-output`, `niri msg --json workspaces`, dan ketersediaan `jq` |
 | Ikon Flatpak tidak berubah | Theme DMS bukan `"System Default"`; hasil `flatpak list --app`; log daemon |
 | Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
+| Folder Papirus tetap memakai warna lama | `dms-companion-papirus-icons.service` aktif; `~/.local/share/icons/Papirus-Dark-Gruvbox/index.theme` dan tema light pasangannya ada; `dms-companion papirus-icons apply` selesai tanpa error |
+| Warna folder Papirus tidak cocok dengan DMS | `iconThemeDark`/`iconThemeLight` DMS menunjuk ke nama `-Gruvbox` hasil generator; file palet `DankMatugenDark.colors` dan `DankMatugenLight.colors` ada; cek `$XDG_STATE_HOME/dms-papirus-icons` |
+| Hanya sebagian ikon Papirus berubah warna | Memang demikian: hanya ikon folder dan `user-*` yang punya sumber teal yang ditulis ulang; ikon aplikasi dan perangkat tetap warna upstream |
+| Tema sumber Papirus tidak ditemukan | Pasang `papirus-icon-theme`, atau arahkan `DMS_PAPIRUS_SOURCE_ROOT` ke direktori yang berisi `Papirus-Dark` dan `Papirus-Light` |
 | Ikon atau tema LibreOffice tidak pernah berubah | `soffice` terpasang; paket tema ikon untuk family terpilih terpasang; `dms-companion-libreoffice-icons.service` aktif; cek `SymbolStyle`, `ApplicationAppearance`, dan `CurrentColorScheme` di `registrymodifications.xcu` |
 | LibreOffice tetap terang saat mode gelap | Cek `ApplicationAppearance=2` dan `COLOR_SCHEME_LIBREOFFICE_DARK`; tutup dan buka ulang LibreOffice setelah perubahan |
 | Warna LibreOffice tidak mengikuti skema | Cek `~/.local/share/color-schemes/DankMatugen.colors` dan sidik jari palet di `$XDG_STATE_HOME/dms-libreoffice-icons`; tutup dan buka ulang LibreOffice |

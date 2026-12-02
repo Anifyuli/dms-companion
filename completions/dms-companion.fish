@@ -4,6 +4,7 @@ complete -c dms-companion -f
 
 complete -c dms-companion -n __fish_use_subcommand -a workspace -d 'Cycle Niri workspaces with wrap-around'
 complete -c dms-companion -n __fish_use_subcommand -a flatpak-icons -d 'Apply or watch Flatpak icon themes'
+complete -c dms-companion -n __fish_use_subcommand -a papirus-icons -d 'Apply or watch Papirus folder icon themes'
 complete -c dms-companion -n __fish_use_subcommand -a libreoffice-icons -d 'Apply, list, or watch LibreOffice icons and theme'
 complete -c dms-companion -n __fish_use_subcommand -a bluetooth -d 'Apply, toggle, watch, or fix Bluetooth power'
 complete -c dms-companion -n __fish_use_subcommand -a kitty -d 'Apply or watch Kitty config reloads'
@@ -16,6 +17,9 @@ complete -c dms-companion -n '__fish_seen_subcommand_from workspace' -a prev -d 
 
 complete -c dms-companion -n '__fish_seen_subcommand_from flatpak-icons' -a apply -d 'Apply icon theme now'
 complete -c dms-companion -n '__fish_seen_subcommand_from flatpak-icons' -a daemon -d 'Watch DMS mode'
+
+complete -c dms-companion -n '__fish_seen_subcommand_from papirus-icons' -a apply -d 'Rebuild Papirus folder themes now'
+complete -c dms-companion -n '__fish_seen_subcommand_from papirus-icons' -a daemon -d 'Watch DMS palette and rebuild Papirus themes'
 
 complete -c dms-companion -n '__fish_seen_subcommand_from libreoffice-icons' -a apply -d 'Apply configured icons and theme'
 complete -c dms-companion -n '__fish_seen_subcommand_from libreoffice-icons' -a list -d 'List installed icon styles'

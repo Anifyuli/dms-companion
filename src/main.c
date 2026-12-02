@@ -1,4 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700
 
 #include "core.h"
 
@@ -22,11 +22,17 @@
 #define MAX_WORKSPACES 256
 #define MAX_ACTIVE_MONITORS 2
 #define BT_SETTLE_SECONDS 5
+#define PAPIRUS_SIZE_COUNT 7
+#define PAPIRUS_RETRY_TICKS 30
+#define PAPIRUS_STATE_FILE "dms-papirus-icons"
+
+static const int papirus_sizes[PAPIRUS_SIZE_COUNT] = {16, 22, 24, 32, 48, 64, 96};
 
 static volatile sig_atomic_t stopped = 0;
 static pid_t active_monitors[MAX_ACTIVE_MONITORS] = {-1, -1};
 
 static void usage(FILE *stream);
+static void sync_flatpak_icons(bool force);
 
 static void monitor_register(pid_t pid)
 {
@@ -646,6 +652,512 @@ static void watch_kvantum(void)
     free(scheme);
 }
 
+static char *path_join(const char *root, const char *name)
+{
+    Buffer path = {0};
+    size_t len;
+
+    if (root && *root) {
+        buffer_puts(&path, root);
+        len = strlen(root);
+        if (root[len - 1] != '/') {
+            buffer_puts(&path, "/");
+        }
+    }
+    buffer_puts(&path, name);
+    return buffer_take(&path);
+}
+
+static bool write_text_atomic(const char *path, const char *text)
+{
+    char dir[PATH_MAX];
+    char *tmp;
+    char *slash;
+    FILE *file;
+    bool ok = false;
+
+    if (!path || strlen(path) >= sizeof(dir)) {
+        return false;
+    }
+    strcpy(dir, path);
+    slash = strrchr(dir, '/');
+    if (slash && slash != dir) {
+        *slash = '\0';
+        mkdir_p(dir);
+    }
+    tmp = xmalloc(strlen(path) + 5);
+    sprintf(tmp, "%s.tmp", path);
+    file = fopen(tmp, "wb");
+    if (file) {
+        size_t len = strlen(text);
+        bool wrote = fwrite(text, 1, len, file) == len;
+
+        if (fclose(file) != 0) {
+            wrote = false;
+        }
+        ok = wrote && rename(tmp, path) == 0;
+    }
+    if (!ok) {
+        unlink(tmp);
+    }
+    free(tmp);
+    return ok;
+}
+
+static char *replace_text(const char *text, const char *from, const char *to)
+{
+    Buffer out = {0};
+    const char *cursor = text;
+    const char *hit;
+    size_t from_len = strlen(from);
+
+    while ((hit = strstr(cursor, from)) != NULL) {
+        buffer_append(&out, cursor, (size_t)(hit - cursor));
+        buffer_puts(&out, to);
+        cursor = hit + from_len;
+    }
+    buffer_puts(&out, cursor);
+    return buffer_take(&out);
+}
+
+static char *papirus_palette_path(DmsMode mode)
+{
+    return home_path(mode == DMS_MODE_LIGHT
+                         ? ".local/share/color-schemes/DankMatugenLight.colors"
+                         : ".local/share/color-schemes/DankMatugenDark.colors");
+}
+
+static char *papirus_palette_base(void)
+{
+    return home_path(".local/share/color-schemes/DankMatugen.colors");
+}
+
+static void papirus_load_palette(DmsMode mode, DmsPalette *palette)
+{
+    char *path = papirus_palette_path(mode);
+    char *text = read_state(path);
+
+    if (!*text) {
+        free(text);
+        free(path);
+        path = papirus_palette_base();
+        text = read_state(path);
+    }
+    dms_palette_from_text(*text ? text : NULL, mode, palette);
+    free(text);
+    free(path);
+}
+
+static const char *papirus_suffix(void)
+{
+    const char *value = getenv("DMS_PAPIRUS_SUFFIX");
+
+    return value && *value ? value : "-Gruvbox";
+}
+
+static char *papirus_source_root(void)
+{
+    const char *value = getenv("DMS_PAPIRUS_SOURCE_ROOT");
+
+    return strdup(value && *value ? value : "/usr/share/icons");
+}
+
+static char *papirus_target_root(void)
+{
+    const char *value = getenv("DMS_PAPIRUS_ICON_ROOT");
+
+    if (!value || !*value) {
+        value = getenv("PAPIRUS_GRUVBOX_ICON_ROOT");
+    }
+    if (value && *value) {
+        return strdup(value);
+    }
+    return home_path(".local/share/icons");
+}
+
+static char *papirus_theme_name(DmsMode mode)
+{
+    Buffer name = {0};
+
+    buffer_puts(&name, mode == DMS_MODE_LIGHT ? "Papirus-Light" : "Papirus-Dark");
+    buffer_puts(&name, papirus_suffix());
+    return buffer_take(&name);
+}
+
+static char *papirus_state_key(void)
+{
+    DmsPalette dark;
+    DmsPalette light;
+    char *dark_name;
+    char *light_name;
+    Buffer key = {0};
+    char fingerprints[64];
+
+    papirus_load_palette(DMS_MODE_DARK, &dark);
+    papirus_load_palette(DMS_MODE_LIGHT, &light);
+    dark_name = papirus_theme_name(DMS_MODE_DARK);
+    light_name = papirus_theme_name(DMS_MODE_LIGHT);
+    snprintf(fingerprints, sizeof(fingerprints), "%08x|%08x",
+             dms_palette_fingerprint(&dark), dms_palette_fingerprint(&light));
+    buffer_puts(&key, dark_name);
+    buffer_puts(&key, "|");
+    buffer_puts(&key, light_name);
+    buffer_puts(&key, "|");
+    buffer_puts(&key, fingerprints);
+    free(dark_name);
+    free(light_name);
+    return buffer_take(&key);
+}
+
+static void papirus_hex(unsigned int rgb, char out[8])
+{
+    snprintf(out, 8, "#%06x", rgb & 0xffffffu);
+}
+
+static char *papirus_index_content(const char *parent, const char *name)
+{
+    Buffer text = {0};
+    char line[256];
+
+    buffer_puts(&text, "[Icon Theme]\n");
+    snprintf(line, sizeof(line), "Name=%s\n", name);
+    buffer_puts(&text, line);
+    snprintf(line, sizeof(line),
+             "Comment=Papirus %s folders colored from the DMS palette\n", parent);
+    buffer_puts(&text, line);
+    snprintf(line, sizeof(line),
+             "Inherits=%s,hicolor\nFollowsColorScheme=true\nDirectories=", parent);
+    buffer_puts(&text, line);
+    for (size_t i = 0; i < PAPIRUS_SIZE_COUNT; i++) {
+        snprintf(line, sizeof(line), "%s%dx%d/places", i ? "," : "",
+                 papirus_sizes[i], papirus_sizes[i]);
+        buffer_puts(&text, line);
+    }
+    buffer_puts(&text, ",48x48/apps\n");
+    for (size_t i = 0; i < PAPIRUS_SIZE_COUNT; i++) {
+        snprintf(line, sizeof(line), "\n[%dx%d/places]\nSize=%d\nContext=Places\n",
+                 papirus_sizes[i], papirus_sizes[i], papirus_sizes[i]);
+        buffer_puts(&text, line);
+    }
+    buffer_puts(&text, "\n[48x48/apps]\nSize=48\nContext=Applications\n");
+    return buffer_take(&text);
+}
+
+static bool papirus_folder_icon(const char *name)
+{
+    size_t len = strlen(name);
+
+    if (len < 5 || strcmp(name + len - 4, ".svg") != 0) {
+        return false;
+    }
+    return strcmp(name, "folder.svg") == 0 ||
+           strncmp(name, "folder-", 7) == 0 ||
+           strncmp(name, "user-", 5) == 0;
+}
+
+static char *papirus_teal_name(const char *base)
+{
+    const char *blue = strstr(base, "blue");
+    Buffer name = {0};
+
+    if (!blue) {
+        return NULL;
+    }
+    buffer_append(&name, base, (size_t)(blue - base));
+    buffer_puts(&name, "teal");
+    buffer_puts(&name, blue + 4);
+    return buffer_take(&name);
+}
+
+static int papirus_generate_theme(DmsMode mode, const char *source_root,
+                                  const char *target_root, bool *wrote)
+{
+    DmsPalette palette;
+    unsigned int body;
+    unsigned int edge;
+    unsigned int glyph;
+    char hex_body[8];
+    char hex_edge[8];
+    char hex_glyph[8];
+    const char *parent = mode == DMS_MODE_LIGHT ? "Papirus-Light" : "Papirus-Dark";
+    char *name = papirus_theme_name(mode);
+    char *source_dir = path_join(source_root, parent);
+    char *source_places = path_join(source_dir, "48x48/places");
+    char *target_dir = path_join(target_root, name);
+    char *index = papirus_index_content(parent, name);
+    char *index_path = path_join(target_dir, "index.theme");
+    DIR *dir;
+    struct dirent *entry;
+    int status = 0;
+
+    *wrote = false;
+    dir = opendir(source_places);
+    if (!dir) {
+        status = 0;
+        goto done;
+    }
+    papirus_load_palette(mode, &palette);
+    dms_papirus_shades(&palette, &body, &edge, &glyph);
+    papirus_hex(body, hex_body);
+    papirus_hex(edge, hex_edge);
+    papirus_hex(glyph, hex_glyph);
+
+    for (size_t i = 0; i < PAPIRUS_SIZE_COUNT; i++) {
+        char relative[32];
+        char *places;
+
+        snprintf(relative, sizeof(relative), "%dx%d/places", papirus_sizes[i],
+                 papirus_sizes[i]);
+        places = path_join(target_dir, relative);
+        mkdir_p(places);
+        free(places);
+    }
+    {
+        char *apps = path_join(target_dir, "48x48/apps");
+        mkdir_p(apps);
+        free(apps);
+    }
+    if (!write_text_atomic(index_path, index)) {
+        fprintf(stderr, "dms-companion: cannot write %s\n", index_path);
+        status = -1;
+    }
+
+    while ((entry = readdir(dir)) != NULL) {
+        char resolved[PATH_MAX];
+        const char *base;
+        char parent_dir[PATH_MAX];
+        char *source_path;
+        char *teal_name;
+        char *teal_path;
+        char *teal_text;
+        char *step_one;
+        char *step_two;
+        char *svg;
+        char *slash;
+
+        if (!papirus_folder_icon(entry->d_name)) {
+            continue;
+        }
+        source_path = path_join(source_places, entry->d_name);
+        if (!realpath(source_path, resolved)) {
+            free(source_path);
+            continue;
+        }
+        free(source_path);
+        base = strrchr(resolved, '/');
+        base = base ? base + 1 : resolved;
+        if (!strstr(base, "folder-blue") && !strstr(base, "user-blue")) {
+            continue;
+        }
+        teal_name = papirus_teal_name(base);
+        if (!teal_name) {
+            continue;
+        }
+        snprintf(parent_dir, sizeof(parent_dir), "%s", resolved);
+        slash = strrchr(parent_dir, '/');
+        if (slash) {
+            *slash = '\0';
+        } else {
+            snprintf(parent_dir, sizeof(parent_dir), ".");
+        }
+        teal_path = path_join(parent_dir, teal_name);
+        free(teal_name);
+        teal_text = read_state(teal_path);
+        free(teal_path);
+        if (!*teal_text) {
+            free(teal_text);
+            continue;
+        }
+        step_one = replace_text(teal_text, "#08382e", hex_glyph);
+        step_two = replace_text(step_one, "#12806a", hex_edge);
+        svg = replace_text(step_two, "#16a085", hex_body);
+        free(teal_text);
+        free(step_one);
+        free(step_two);
+
+        for (size_t i = 0; i < PAPIRUS_SIZE_COUNT; i++) {
+            char relative[64];
+            char *places;
+            char *target_path;
+
+            snprintf(relative, sizeof(relative), "%dx%d/places",
+                     papirus_sizes[i], papirus_sizes[i]);
+            places = path_join(target_dir, relative);
+            target_path = path_join(places, entry->d_name);
+            free(places);
+            if (!write_text_atomic(target_path, svg)) {
+                fprintf(stderr, "dms-companion: cannot write %s\n", target_path);
+                status = -1;
+            }
+            free(target_path);
+        }
+        free(svg);
+    }
+    closedir(dir);
+
+    {
+        char *kitty_source = path_join(source_dir, "48x48/apps/kitty.svg");
+        char *apps = path_join(target_dir, "48x48/apps");
+        char *kitty_target = path_join(apps, "kitty.svg");
+
+        if (access(kitty_source, F_OK) == 0) {
+            unlink(kitty_target);
+            if (symlink(kitty_source, kitty_target) != 0) {
+                char *kitty_text = read_state(kitty_source);
+
+                if (!*kitty_text || !write_text_atomic(kitty_target, kitty_text)) {
+                    fprintf(stderr, "dms-companion: cannot write %s\n",
+                            kitty_target);
+                    status = -1;
+                }
+                free(kitty_text);
+            }
+        }
+        free(kitty_source);
+        free(apps);
+        free(kitty_target);
+    }
+    *wrote = true;
+
+done:
+    free(name);
+    free(source_dir);
+    free(source_places);
+    free(target_dir);
+    free(index);
+    free(index_path);
+    return status;
+}
+
+static void papirus_clear_caches(void)
+{
+    const char *cache_root = getenv("XDG_CACHE_HOME");
+    const char *user = getenv("USER");
+    char uid[32];
+    char kde_path[PATH_MAX];
+    char *path;
+
+    path = cache_root && *cache_root
+               ? path_join(cache_root, "icon-cache.kcache")
+               : home_path(".cache/icon-cache.kcache");
+    unlink(path);
+    free(path);
+    if (!user || !*user) {
+        snprintf(uid, sizeof(uid), "%ld", (long)getuid());
+        user = uid;
+    }
+    snprintf(kde_path, sizeof(kde_path), "/var/tmp/kdecache-%s/icon-cache.kcache",
+             user);
+    unlink(kde_path);
+}
+
+static int papirus_generate_all(void)
+{
+    DmsMode modes[] = {DMS_MODE_DARK, DMS_MODE_LIGHT};
+    char *source_root = papirus_source_root();
+    char *target_root = papirus_target_root();
+    bool any = false;
+    int status = 0;
+
+    for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+        bool wrote = false;
+        char *name = papirus_theme_name(modes[i]);
+        int result = papirus_generate_theme(modes[i], source_root, target_root,
+                                            &wrote);
+
+        if (result != 0) {
+            status = 1;
+        } else if (wrote) {
+            printf("Papirus icons: %s\n", name);
+            any = true;
+        }
+        free(name);
+    }
+    free(source_root);
+    free(target_root);
+    if (any) {
+        papirus_clear_caches();
+    }
+    if (status != 0) {
+        return 1;
+    }
+    if (!any) {
+        fputs("dms-companion: Papirus source themes not found\n", stderr);
+        return 1;
+    }
+    return 0;
+}
+
+static bool papirus_targets_ready(void)
+{
+    DmsMode modes[] = {DMS_MODE_DARK, DMS_MODE_LIGHT};
+    char *root = papirus_target_root();
+    bool ready = true;
+
+    for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+        char *name = papirus_theme_name(modes[i]);
+        char *dir = path_join(root, name);
+        char *index = path_join(dir, "index.theme");
+        char *places = path_join(dir, "48x48/places");
+        struct stat st;
+
+        if (access(index, F_OK) != 0 || stat(places, &st) != 0 ||
+            !S_ISDIR(st.st_mode)) {
+            ready = false;
+        }
+        free(name);
+        free(dir);
+        free(index);
+        free(places);
+    }
+    free(root);
+    return ready;
+}
+
+static int papirus_apply(bool force, bool *updated)
+{
+    char *key = papirus_state_key();
+    char *path = state_path(PAPIRUS_STATE_FILE);
+    char *cached = read_state(path);
+    bool ready = papirus_targets_ready();
+    int status;
+
+    if (updated) {
+        *updated = false;
+    }
+    if (!force && strcmp(key, cached) == 0 && ready) {
+        free(key);
+        free(path);
+        free(cached);
+        return 0;
+    }
+    puts("DMS palette -> Papirus");
+    status = papirus_generate_all();
+    if (status == 0) {
+        if (!write_state(path, key)) {
+            fprintf(stderr, "dms-companion: cannot write %s\n", path);
+            status = 1;
+        } else if (updated) {
+            *updated = true;
+        }
+    }
+    free(key);
+    free(path);
+    free(cached);
+    return status;
+}
+
+static void papirus_ensure_themes(DmsMode mode, const char *theme)
+{
+    char *expected = papirus_theme_name(mode);
+    bool matches = strcmp(theme, expected) == 0;
+
+    free(expected);
+    if (matches) {
+        papirus_apply(false, NULL);
+    }
+}
+
 static bool dms_icon_theme(DmsMode mode, char *out, size_t len)
 {
     const char *key = mode == DMS_MODE_LIGHT ? "iconThemeLight" : "iconThemeDark";
@@ -701,6 +1213,7 @@ static void sync_flatpak_icons(bool force)
         strcmp(theme, "System Default") == 0) {
         return;
     }
+    papirus_ensure_themes(mode, theme);
     path = state_path("dms-flatpak-icons");
     cached = read_state(path);
     if (!dms_should_apply(cached, mode, theme, force)) {
@@ -739,6 +1252,45 @@ static void watch_flatpak_icons(void)
         }
     }
     monitor_stop(pid, stream);
+}
+
+static void watch_papirus_icons(void)
+{
+    char *last_key = papirus_state_key();
+    bool updated = false;
+    int ticks = 0;
+
+    if (papirus_apply(false, &updated) == 0 && updated) {
+        sync_flatpak_icons(true);
+    }
+    while (!stopped) {
+        char *key;
+        bool regenerate;
+
+        sleep(1);
+        if (stopped) {
+            break;
+        }
+        ticks++;
+        key = papirus_state_key();
+        regenerate = strcmp(last_key, key) != 0;
+        if (!regenerate && ticks % PAPIRUS_RETRY_TICKS == 0 &&
+            !papirus_targets_ready()) {
+            regenerate = true;
+        }
+        if (regenerate) {
+            bool wrote = false;
+
+            if (papirus_apply(false, &wrote) == 0 && wrote) {
+                sync_flatpak_icons(true);
+            }
+            free(last_key);
+            last_key = key;
+        } else {
+            free(key);
+        }
+    }
+    free(last_key);
 }
 
 static char *libreoffice_xcu_path(void)
@@ -1867,6 +2419,9 @@ static void usage(FILE *stream)
           "  flatpak-icons apply       Apply the current DMS icon theme to Flatpak apps\n"
           "  flatpak-icons daemon      Watch DMS mode and sync Flatpak icons\n"
           "\n"
+          "  papirus-icons apply       Rebuild Papirus folder themes from the DMS palette\n"
+          "  papirus-icons daemon      Watch the DMS palette and rebuild Papirus themes\n"
+          "\n"
           "  libreoffice-icons list    Print installed LibreOffice icon styles\n"
           "  libreoffice-icons apply   Apply configured icons and DMS appearance\n"
           "  libreoffice-icons daemon  Watch DMS mode and reapply LibreOffice theme\n"
@@ -1893,9 +2448,11 @@ static void usage(FILE *stream)
           "Files:\n"
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"
           "  Config: ~/.config/dms-companion/panel.conf\n"
+          "  State:  $XDG_STATE_HOME/dms-papirus-icons\n"
           "  State:  $XDG_STATE_HOME/bluetooth/power (~/.local/state/bluetooth/power)\n"
           "  Watches: ~/.config/kitty/dank-theme.conf -> kitty.conf\n"
-          "  Watches: ~/.local/share/color-schemes/DankMatugen.colors\n"
+          "  Watches: ~/.local/share/color-schemes/DankMatugen{Light,Dark}.colors\n"
+          "           fallback: ~/.local/share/color-schemes/DankMatugen.colors\n"
           "  Note: restart Kitty once after removing native auto themes\n"
           "\n"
           "See 'man dms-companion' for full documentation.\n",
@@ -1928,6 +2485,15 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[2], "daemon") == 0) {
             watch_flatpak_icons();
+            return 0;
+        }
+    }
+    if (strcmp(argv[1], "papirus-icons") == 0) {
+        if (strcmp(argv[2], "apply") == 0) {
+            return papirus_apply(true, NULL);
+        }
+        if (strcmp(argv[2], "daemon") == 0) {
+            watch_papirus_icons();
             return 0;
         }
     }
