@@ -87,6 +87,7 @@ private:
 
     void appendLog(const QString &line);
     void ensureSplashSetup();
+    void syncSplashPrefsFromDetected();
     void setBusy(bool busy);
     void parseStatus(const QString &output);
     void parseTheme(const QString &output);

@@ -415,6 +415,8 @@ void CompanionBridge::ensureSplashSetup()
                   target);
     }
 
+    syncSplashPrefsFromDetected();
+
     const QString unitDirPath = configDir(QStringLiteral("systemd/user"));
     const QString unitPath = unitDirPath + QStringLiteral("/dms-splash.service");
     if (!QFileInfo(unitPath).exists()) {
@@ -446,6 +448,95 @@ void CompanionBridge::ensureSplashSetup()
                       {QStringLiteral("--user"), QStringLiteral("enable"),
                        QStringLiteral("dms-splash.service")});
     emit splashInfoChanged();
+}
+
+void CompanionBridge::syncSplashPrefsFromDetected()
+{
+    // Keep the companion splash 1:1 with the detected Quickshell splash:
+    // whenever the detected config is newer than prefs.conf, copy its
+    // visual parameters into the prefs the packaged splash consumes.
+    const QString detected = splashConfigPath();
+    const QString prefsPath = splashPrefsPath();
+    if (detected.isEmpty()) {
+        return;
+    }
+    const QFileInfo detInfo(detected);
+    QVariantMap values = readIni(prefsPath);
+    const QString stamp = QString::number(detInfo.lastModified().toSecsSinceEpoch());
+    if (values.value(QStringLiteral("detectedStamp")).toString() == stamp) {
+        return;
+    }
+
+    QFile file(detected);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return;
+    }
+    const QString text = QString::fromUtf8(file.readAll());
+
+    const QStringList colors = captures(text, QRegularExpression(
+        QStringLiteral(R"DL(color:\s*"(#[0-9a-fA-F]{6})")DL")));
+    const QStringList sources = captures(text, QRegularExpression(
+        QStringLiteral(R"DL(source:\s*"([^"]+)")DL")));
+    const QStringList labels = captures(text, QRegularExpression(
+        QStringLiteral(R"DL(text:\s*"([^"]+)")DL")));
+    const QStringList fonts = captures(text, QRegularExpression(
+        QStringLiteral(R"DL(font\.family:\s*"([^"]+)")DL")));
+    const QStringList strokes = captures(text, QRegularExpression(
+        QStringLiteral(R"DL(strokeStyle\s*=\s*"(#[0-9a-fA-F]{6})")DL")));
+
+    auto setHex = [&values](const char *key, const QString &color) {
+        if (!color.isEmpty()) {
+            values[QLatin1String(key)] = color;
+        }
+    };
+    setHex("bgColor", colors.value(0));
+    setHex("textColor", colors.value(1, colors.value(0)));
+    setHex("indicatorColor", strokes.value(1, strokes.value(0)));
+    if (!fonts.value(0).isEmpty() && fonts.value(0).size() <= 64) {
+        values[QStringLiteral("font")] = fonts.value(0);
+    }
+    if (!labels.value(0).isEmpty() && labels.value(0).size() <= 120) {
+        values[QStringLiteral("title")] = labels.value(0);
+    }
+    QString logo = sources.value(0);
+    if (logo.startsWith(QStringLiteral("file://"))) {
+        logo = logo.mid(7);
+    }
+    if (!logo.isEmpty() && logo.size() <= 300) {
+        values[QStringLiteral("logo")] = logo;
+    }
+
+    // Logo sizes: first source -> logoSize, second -> duxLogoSize.
+    int cursor = 0;
+    for (int i = 0; i < sources.size() && i < 2; ++i) {
+        const int pos = text.indexOf(sources[i], cursor);
+        if (pos < 0) {
+            break;
+        }
+        const QRegularExpression widthRe(QStringLiteral(R"DL(width:\s*(\d+))DL"));
+        const auto m = widthRe.match(text, pos);
+        bool ok = false;
+        const int width = m.hasMatch() ? m.captured(1).toInt(&ok) : 0;
+        if (ok && width >= 8 && width <= 512) {
+            values[QLatin1String(i == 0 ? "logoSize" : "duxLogoSize")] =
+                QString::number(width);
+        }
+        cursor = pos + sources[i].size();
+    }
+
+    values[QStringLiteral("layout")] = QStringLiteral("brand");
+    values[QStringLiteral("indicator")] = QStringLiteral("spinner");
+    values[QStringLiteral("spinnerStyle")] = QStringLiteral("arc");
+    values[QStringLiteral("message")] = QString();
+    values[QStringLiteral("showVersion")] = QStringLiteral("true");
+    values[QStringLiteral("enabled")] = QStringLiteral("true");
+    values[QStringLiteral("detectedStamp")] = stamp;
+
+    if (writeIni(prefsPath, values)) {
+        appendLog(QStringLiteral("preferensi splash disamakan dengan splash terdeteksi / "
+                                 "splash prefs synced from detected splash"));
+        emit prefsChanged();
+    }
 }
 
 void CompanionBridge::refreshSplashInfo()

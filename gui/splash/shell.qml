@@ -380,6 +380,15 @@ ShellRoot {
     }
 
     Process {
+        id: dmsReady
+        running: root.started && root.prefs.enabled
+        command: ["sh", "-c", "i=0; while [ $i -lt 120 ]; do if timeout 1 dms ipc call theme getMode >/dev/null 2>&1; then sleep 0.5; exit 0; fi; i=$((i + 1)); sleep 0.25; done; exit 0"]
+        stdout: StdioCollector {}
+        stderr: StdioCollector {}
+        onExited: Qt.quit()
+    }
+
+    Process {
         running: root.started &&
                  (root.prefs.layout === "brand" || root.showVersionText())
         command: ["dms", "version"]
