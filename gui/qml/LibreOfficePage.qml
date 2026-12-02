@@ -7,6 +7,18 @@ Item {
 
     property var style
     property var tr
+    property string savedFamily: ""
+
+    function syncSavedFamily() {
+        page.savedFamily = String(companion.libreOfficeFamily || "")
+    }
+
+    Component.onCompleted: page.syncSavedFamily()
+
+    Connections {
+        target: companion
+        onPrefsChanged: page.syncSavedFamily()
+    }
 
     SettingsPane {
         anchors.fill: parent
@@ -84,9 +96,15 @@ Item {
                 accent: true
                 glyphName: "check"
                 text: page.tr.t("save")
-                enabled: !companion.busy
-                onClicked: companion.reportSave(page.tr.t("loTitle"),
-                                                companion.setLibreOfficeFamily(loFamily.editText))
+                enabled: !companion.busy &&
+                         loFamily.editText !== page.savedFamily
+                onClicked: {
+                    const ok = companion.setLibreOfficeFamily(loFamily.editText)
+                    if (ok) {
+                        page.savedFamily = loFamily.editText
+                    }
+                    companion.reportSave(page.tr.t("loTitle"), ok)
+                }
             }
         }
     }
