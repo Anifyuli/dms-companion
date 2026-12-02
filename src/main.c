@@ -1201,6 +1201,24 @@ static bool papirus_skip_icon(const char *rel)
     return strncmp(base, "folder", 6) == 0 || strncmp(base, "user-", 5) == 0;
 }
 
+/* UI-semantic contexts must keep their original colors: symbolic icons are
+ * tinted by the toolkit, and panel/status/emotes/emblems carry meaning
+ * (red = error, green = ok) that hue rotation would destroy. */
+static bool papirus_neutral_context(const char *rel)
+{
+    static const char *const contexts[] = {
+        "/symbolic/", "/panel/", "/status/", "/emotes/", "/emblems/",
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof(contexts) / sizeof(contexts[0]); i++) {
+        if (strstr(rel, contexts[i]) != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
 typedef struct {
     const char *src_theme;
     const char *dst_theme;
@@ -1492,8 +1510,10 @@ static int papirus_recolor_tree(const char *source, const char *target,
             size_t len = strlen(entry->d_name);
             if (len > 4 && strcmp(entry->d_name + len - 4, ".svg") == 0) {
                 char *text = read_state(child_source);
-                char *svg = papirus_recolor_svg(*text ? text : "",
-                                                ctx->accent);
+                char *svg = papirus_neutral_context(child_rel)
+                                ? strdup(*text ? text : "")
+                                : papirus_recolor_svg(*text ? text : "",
+                                                      ctx->accent);
 
                 if (!write_text_atomic(child_target, svg)) {
                     fprintf(stderr, "dms-companion: cannot write %s\n",
