@@ -1628,11 +1628,12 @@ void CompanionBridge::previewSplash(const QVariantMap &overrides)
         return;
     }
 
-    // The active Quickshell dms-splash stays the primary splash; the packaged
-    // companion splash is only a fallback when no active config exists.
+    // The packaged companion splash is what dms-splash.service actually runs
+    // (it reads prefs.conf), so preview it with the draft values. The detected
+    // config is only a fallback for installs without the companion splash.
     const QString companionSplash = companionSplashPath();
     const QString activeSplash = splashConfigPath();
-    QString source = !activeSplash.isEmpty() ? activeSplash : companionSplash;
+    QString source = !companionSplash.isEmpty() ? companionSplash : activeSplash;
     if (source.isEmpty()) {
         appendLog(lt("splashConfigNotFound"));
         return;

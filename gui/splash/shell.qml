@@ -228,6 +228,12 @@ ShellRoot {
             else if (key === "indicator" &&
                      (value === "bar" || value === "spinner" || value === "none"))
                 next.indicator = value;
+            else if (key === "indicatorColor" &&
+                     /^#[0-9a-fA-F]{6}$/.test(value))
+                next.indicatorColor = value;
+            else if (key === "spinnerStyle" &&
+                     (value === "arc" || value === "dots" || value === "pulse"))
+                next.spinnerStyle = value;
             else if (key === "logoSize") {
                 const size = Number(value);
                 if (size === 0 || (size >= 32 && size <= 256))
