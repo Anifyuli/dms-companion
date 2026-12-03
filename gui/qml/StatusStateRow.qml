@@ -16,6 +16,7 @@ SettingRow {
         spacing: 8
 
         Rectangle {
+            Layout.maximumWidth: 240
             radius: 14
             implicitWidth: pill.implicitWidth + 20
             implicitHeight: 28
@@ -39,6 +40,7 @@ SettingRow {
                                         : "#666666")
                 }
                 Label {
+                    width: Math.min(implicitWidth, 200)
                     anchors.verticalCenter: parent.verticalCenter
                     text: row.stateLabel
                     font.family: row.style ? row.style.fontFamily : ""
@@ -46,16 +48,19 @@ SettingRow {
                     color: row.running
                            ? (row.style ? row.style.selectedText : "#d0bcff")
                            : (row.style ? row.style.onSurfaceVariant : "#cac4cf")
+                    elide: Text.ElideRight
                 }
             }
         }
 
         Label {
             Layout.alignment: Qt.AlignVCenter
+            Layout.maximumWidth: 200
             text: row.enabledLabel
             font.family: row.style ? row.style.fontFamily : ""
             font.pixelSize: 11
             color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
+            elide: Text.ElideRight
         }
     }
 }

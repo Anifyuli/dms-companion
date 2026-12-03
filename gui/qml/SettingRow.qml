@@ -16,7 +16,8 @@ Item {
     default property alias content: trailing.data
 
     Layout.fillWidth: true
-    implicitHeight: row.subtitle.length > 0 ? 72 : 56
+    implicitHeight: Math.max(row.subtitle.length > 0 ? 72 : 56,
+                             textCol.implicitHeight + 24)
 
     // Fixed-width controls (combo 200-260px, fields, steppers) overflow and
     // get clipped when the window is narrow. Cap them so layouts compress
@@ -64,6 +65,7 @@ Item {
         }
 
         ColumnLayout {
+            id: textCol
             Layout.fillWidth: true
             spacing: row.style ? row.style.spacingXS : 2
 
@@ -84,7 +86,7 @@ Item {
                 font.family: row.style ? row.style.fontFamily : ""
                 font.pixelSize: 12
                 color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap
             }
         }
 

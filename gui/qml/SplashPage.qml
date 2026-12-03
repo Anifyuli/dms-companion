@@ -506,6 +506,9 @@ Item {
                         text: page.info.brand || "-"
                         font.pixelSize: 13
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
+                        Layout.maximumWidth: 380
+                        Layout.alignment: Qt.AlignVCenter
+                        elide: Text.ElideMiddle
                     }
                 }
 
@@ -548,7 +551,8 @@ Item {
                     title: page.tr.t("splashBackground")
                     glyphName: "palette"
                     RowLayout {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.maximumWidth: 400
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 8
                         Rectangle {
                             Layout.preferredWidth: 16
@@ -559,9 +563,11 @@ Item {
                             border.color: page.style ? page.style.borderColor : "#cccccc"
                         }
                         Label {
+                            Layout.maximumWidth: 300
                             text: page.info.background || "-"
                             font.pixelSize: 13
                             color: page.style ? page.style.onSurfaceVariant : "#777777"
+                            elide: Text.ElideMiddle
                         }
                     }
                 }
@@ -571,7 +577,8 @@ Item {
                     title: page.tr.t("splashActiveText")
                     glyphName: "text_fields"
                     RowLayout {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.maximumWidth: 400
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 8
                         Rectangle {
                             Layout.preferredWidth: 16
@@ -582,9 +589,11 @@ Item {
                             border.color: page.style ? page.style.borderColor : "#cccccc"
                         }
                         Label {
+                            Layout.maximumWidth: 300
                             text: page.info.textColor || "-"
                             font.pixelSize: 13
                             color: page.style ? page.style.onSurfaceVariant : "#777777"
+                            elide: Text.ElideMiddle
                         }
                     }
                 }
@@ -594,10 +603,12 @@ Item {
                     title: page.tr.t("splashActiveFont")
                     glyphName: "text_fields"
                     Label {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.maximumWidth: 380
+                        Layout.alignment: Qt.AlignVCenter
                         text: page.info.fontFamily || "-"
                         font.pixelSize: 13
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
+                        elide: Text.ElideMiddle
                     }
                 }
 
@@ -607,7 +618,8 @@ Item {
                     subtitle: [page.info.spinnerTrack, page.info.spinnerActive].filter(Boolean).join(" → ")
                     glyphName: "refresh"
                     RowLayout {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.maximumWidth: 400
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 12
                         Label {
                             text: (page.info.spinnerWidth || "-") + " px"
@@ -632,10 +644,12 @@ Item {
                     title: page.tr.t("splashTimeout")
                     glyphName: "schedule"
                     Label {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.maximumWidth: 380
+                        Layout.alignment: Qt.AlignVCenter
                         text: (page.info.timeoutMs || "-") + " ms"
                         font.pixelSize: 13
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
+                        elide: Text.ElideMiddle
                     }
                 }
 
@@ -644,10 +658,12 @@ Item {
                     title: page.tr.t("splashExitOnReady")
                     glyphName: "check"
                     Label {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.maximumWidth: 380
+                        Layout.alignment: Qt.AlignVCenter
                         text: page.boolText(page.info.exitOnReady)
                         font.pixelSize: 13
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
+                        elide: Text.ElideMiddle
                     }
                 }
 
@@ -657,10 +673,12 @@ Item {
                     glyphName: "version"
                     last: true
                     Label {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.maximumWidth: 380
+                        Layout.alignment: Qt.AlignVCenter
                         text: page.boolText(page.info.versionFromCommand)
                         font.pixelSize: 13
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
+                        elide: Text.ElideMiddle
                     }
                 }
             }
