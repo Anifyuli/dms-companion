@@ -20,10 +20,11 @@ grep -q 'tr.t("add")' "$root/gui/qml/DuxKeyCapture.qml"
 grep -q 'tr.t("remove")' "$root/gui/qml/DuxKeyCapture.qml"
 grep -q 'readonly property bool empty' "$root/gui/qml/DuxKeyCapture.qml"
 grep -q 'activeFocusOnTab: true' "$root/gui/qml/DuxKeyCapture.qml"
-grep -q 'anchors.centerIn: parent' "$root/gui/qml/DuxKeyCapture.qml"
-grep -q 'variant: "filled"' "$root/gui/qml/DuxKeyCapture.qml"
-grep -q 'visible: !capture.recording && capture.empty' "$root/gui/qml/DuxKeyCapture.qml"
-grep -q 'text: capture.tr ? "+\\u00a0"' "$root/gui/qml/DuxKeyCapture.qml"
+grep -q 'capture.empty ? capture.tr.t("add")' "$root/gui/qml/DuxKeyCapture.qml"
+if grep -q 'glyphName: "add"' "$root/gui/qml/DuxKeyCapture.qml"; then
+    echo 'key capture still renders a separate + Add button' >&2
+    exit 1
+fi
 if grep -q 'DuxField' "$root/gui/qml/ShortcutsPage.qml"; then
     echo 'DMS shortcuts still use a text field' >&2
     exit 1

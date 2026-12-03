@@ -2,9 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Keybind recorder. Empty binds show one compact centered Add button; once set,
-// the field is clickable to re-record. Optional clear control is for DMS
-// shortcuts only.
+// Keybind recorder. Empty binds show a placeholder field; click or press
+// Space/Enter to record. Optional clear control is for DMS shortcuts only.
 Rectangle {
     id: capture
 
@@ -18,16 +17,14 @@ Rectangle {
     signal captured(string sequence)
     signal cleared()
 
-    Layout.fillWidth: !capture.empty
-    // Empty: wide enough for the translated "+ Add" button (e.g. "+ Tambah").
-    Layout.preferredWidth: capture.empty ? Math.max(112, addButton.implicitWidth + 12) : 260
-    implicitHeight: capture.empty ? 40 : (capture.style ? capture.style.searchHeight : 48)
+    Layout.fillWidth: true
+    Layout.preferredWidth: capture.empty ? 160 : 260
+    implicitHeight: capture.style ? capture.style.searchHeight : 48
     radius: capture.style ? capture.style.radiusM : 12
     color: capture.recording
            ? (capture.style ? capture.style.selectedContainer : "#36343a")
-           : capture.empty ? "transparent"
-                           : (capture.style ? capture.style.controlNestedColor : "#2b292f")
-    border.width: capture.activeFocus || capture.recording ? 2 : (capture.empty ? 0 : 1)
+           : (capture.style ? capture.style.controlNestedColor : "#2b292f")
+    border.width: capture.activeFocus || capture.recording ? 2 : 1
     border.color: capture.recording || capture.activeFocus
                   ? (capture.style ? capture.style.focusColor : "#6750a4")
                   : (capture.style ? capture.style.outlineVariant : "#49454f")
@@ -116,14 +113,16 @@ Rectangle {
         spacing: capture.style ? capture.style.spacingM : 8
 
         Label {
-            visible: capture.recording || !capture.empty
             Layout.fillWidth: true
-            text: capture.recording ? capture.tr.t("recording") : capture.combo
+            text: capture.recording ? capture.tr.t("recording")
+                  : capture.empty ? capture.tr.t("add") : capture.combo
             font.family: capture.style ? capture.style.monoFontFamily : "monospace"
             font.pixelSize: 13
             color: capture.recording
                    ? (capture.style ? capture.style.primary : "#d0bcff")
-                   : (capture.style ? capture.style.onSurface : "#e6e0e9")
+                   : capture.empty
+                     ? (capture.style ? capture.style.onSurfaceVariant : "#9a958f")
+                     : (capture.style ? capture.style.onSurface : "#e6e0e9")
             elide: Text.ElideMiddle
             horizontalAlignment: Text.AlignHCenter
         }
@@ -161,17 +160,4 @@ Rectangle {
         }
     }
 
-    DuxButton {
-        id: addButton
-        anchors.centerIn: parent
-        z: 2
-        visible: !capture.recording && capture.empty
-        style: capture.style
-        variant: "filled"
-        glyphName: "add"
-        height: 30
-        enabled: !companion.busy
-        text: capture.tr ? "+\u00a0" + capture.tr.t("add") : "+ Add"
-        onClicked: capture.beginRecording()
-    }
 }
