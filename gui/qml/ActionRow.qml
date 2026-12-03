@@ -17,7 +17,15 @@ Item {
     property string daemonUnit: ""
     property bool powerSwitch: false
     property bool showServiceStatus: false
+    // Long-running commands (e.g. Papirus rebuild) run detached: they must not
+    // freeze every other button, only this row shows as busy.
+    property bool detached: false
     property bool last: false
+
+    readonly property string ownCommandLabel:
+        "dms-companion " + action.command.join(" ")
+    readonly property bool actionRunning:
+        action.detached && companion.busyCommand === action.ownCommandLabel
 
     Layout.fillWidth: true
     // Follow the row instead of a fixed 72px, otherwise wrapped descriptions
@@ -98,8 +106,10 @@ Item {
                     variant: "filled"
                     glyphName: "check"
                     text: action.tr.t("apply")
-                    enabled: !companion.busy
-                    onClicked: companion.run(action.command)
+                    enabled: !companion.busy && !action.actionRunning
+                    onClicked: action.detached
+                               ? companion.runDetached(action.command)
+                               : companion.run(action.command)
                 }
 
                 DuxButton {

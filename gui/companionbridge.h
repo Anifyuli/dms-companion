@@ -13,6 +13,7 @@ class CompanionBridge : public QObject
     Q_OBJECT
     Q_PROPERTY(QString log READ log NOTIFY logChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QString busyCommand READ busyCommand NOTIFY busyCommandChanged)
     Q_PROPERTY(QVariantMap status READ status NOTIFY statusChanged)
     Q_PROPERTY(QVariantMap dmsTheme READ dmsTheme NOTIFY themeChanged)
     Q_PROPERTY(QVariantMap splashInfo READ splashInfo NOTIFY splashInfoChanged)
@@ -30,10 +31,12 @@ public:
 
     QString log() const;
     bool busy() const { return m_busy; }
+    QString busyCommand() const { return m_busyCommand; }
     QVariantMap status() const { return m_status; }
     QVariantMap dmsTheme() const { return m_theme; }
 
     Q_INVOKABLE void run(const QStringList &args);
+    Q_INVOKABLE void runDetached(const QStringList &args);
     Q_INVOKABLE void runSystemctl(const QStringList &args);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void clearLog();
@@ -79,17 +82,20 @@ signals:
     void daemonLogChanged();
     void languageChanged();
     void busyChanged();
+    void busyCommandChanged();
     void statusChanged();
     void themeChanged();
     void prefsChanged();
     void splashInfoChanged();
     void commandFinished(const QString &label, bool success, const QString &output);
+    void commandStarted(const QString &label);
     void validationDone(bool ok);
     void saveDone(const QString &label, bool ok);
 
 private slots:
     void onCommandFinished(int exitCode, QProcess::ExitStatus exitStatus);
     void onCommandError(QProcess::ProcessError error);
+    void onDetachedFinished(int exitCode, QProcess::ExitStatus exitStatus);
     void onStatusFinished(int exitCode, QProcess::ExitStatus exitStatus);
     void onDaemonLogFinished(int exitCode, QProcess::ExitStatus exitStatus);
     void onPreviewFinished(int exitCode, QProcess::ExitStatus exitStatus);
@@ -104,6 +110,7 @@ private:
     void ensureSplashSetup();
     void syncSplashPrefsFromDetected();
     void setBusy(bool busy);
+    void setBusyCommand(const QString &label);
     void parseStatus(const QString &output);
     void syncLauncherIcon(const QString &accent);
     void parseTheme(const QString &output);
@@ -125,6 +132,8 @@ private:
     QString niriBindsPath() const;
 
     QProcess m_command;
+    QProcess m_detachedCommand;
+    QString m_detachedLabel;
     QProcess m_statusProcess;
     QProcess m_previewProcess;
     QProcess m_daemonLogProcess;
@@ -133,6 +142,7 @@ private:
     QString m_daemonLog;
     QString m_language;
     QString m_commandLabel;
+    QString m_busyCommand;
     QVariantMap m_status;
     QVariantMap m_theme;
     bool m_busy = false;

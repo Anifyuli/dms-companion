@@ -298,6 +298,9 @@ ApplicationWindow {
 
     Connections {
         target: companion
+        function onCommandStarted(label) {
+            win.showToast(true, win.tr.t("applying") + " — " + label)
+        }
         function onCommandFinished(label, success, output) {
             companion.refresh()
             var prefix = success ? win.tr.t("done") : win.tr.t("failed")

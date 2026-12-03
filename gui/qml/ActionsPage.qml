@@ -63,6 +63,7 @@ Item {
                 glyphName: "palette"
                 statusKey: "papirus-icons"
                 command: ["papirus-icons", "apply"]
+                detached: true
                 daemonUnit: "dms-companion-papirus-icons.service"
             }
 

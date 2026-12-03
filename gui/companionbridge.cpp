@@ -303,6 +303,9 @@ CompanionBridge::CompanionBridge(QObject *parent)
     connect(&m_command, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
             &CompanionBridge::onCommandFinished);
     connect(&m_command, &QProcess::errorOccurred, this, &CompanionBridge::onCommandError);
+    connect(&m_detachedCommand,
+            QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            &CompanionBridge::onDetachedFinished);
     connect(&m_statusProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
             &CompanionBridge::onStatusFinished);
     connect(&m_previewProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
@@ -332,8 +335,8 @@ CompanionBridge::CompanionBridge(QObject *parent)
 CompanionBridge::~CompanionBridge()
 {
     m_shuttingDown = true;
-    QProcess *processes[] = {&m_command, &m_statusProcess, &m_previewProcess,
-                             &m_daemonLogProcess};
+    QProcess *processes[] = {&m_command, &m_detachedCommand, &m_statusProcess,
+                             &m_previewProcess, &m_daemonLogProcess};
     for (QProcess *process : processes) {
         if (process->state() != QProcess::NotRunning) {
             process->kill();
@@ -1002,7 +1005,18 @@ void CompanionBridge::startCommand(const QString &program, const QStringList &ar
     m_commandLabel = label;
     appendLog(QStringLiteral("$ ") + label);
     setBusy(true);
+    setBusyCommand(label);
+    emit commandStarted(label);
     m_command.start(program, args);
+}
+
+void CompanionBridge::setBusyCommand(const QString &label)
+{
+    if (m_busyCommand == label) {
+        return;
+    }
+    m_busyCommand = label;
+    emit busyCommandChanged();
 }
 
 void CompanionBridge::run(const QStringList &args)
@@ -1042,6 +1056,7 @@ void CompanionBridge::onCommandFinished(int exitCode, QProcess::ExitStatus exitS
     appendLog(success ? lt("done")
                       : lt("failedExit").arg(exitCode));
     setBusy(false);
+    setBusyCommand(QString());
     emit commandFinished(m_commandLabel, success, output);
 }
 
@@ -1053,8 +1068,48 @@ void CompanionBridge::onCommandError(QProcess::ProcessError error)
     if (error == QProcess::FailedToStart) {
         appendLog(lt("failedToStart") + m_commandLabel);
         setBusy(false);
+        setBusyCommand(QString());
         emit commandFinished(m_commandLabel, false, QString());
     }
+}
+
+void CompanionBridge::runDetached(const QStringList &args)
+{
+    const QString binary = resolveBinary();
+    if (binary.isEmpty()) {
+        appendLog(lt("dmsCompanionNotFound"));
+        return;
+    }
+    if (m_detachedCommand.state() != QProcess::NotRunning) {
+        appendLog(lt("commandRunning") + m_detachedLabel);
+        return;
+    }
+    m_detachedLabel = QStringLiteral("dms-companion ") + args.join(' ');
+    appendLog(QStringLiteral("$ ") + m_detachedLabel);
+    setBusyCommand(m_detachedLabel);
+    emit commandStarted(m_detachedLabel);
+    m_detachedCommand.start(binary, args);
+}
+
+void CompanionBridge::onDetachedFinished(int exitCode, QProcess::ExitStatus exitStatus)
+{
+    if (m_shuttingDown) {
+        return;
+    }
+    const QString output = QString::fromUtf8(m_detachedCommand.readAllStandardOutput()).trimmed();
+    const QString errors = QString::fromUtf8(m_detachedCommand.readAllStandardError()).trimmed();
+    const bool success = exitStatus == QProcess::NormalExit && exitCode == 0;
+    const QString label = m_detachedLabel;
+
+    if (!output.isEmpty()) {
+        appendLog(output);
+    }
+    if (!errors.isEmpty()) {
+        appendLog(lt("logError") + errors);
+    }
+    appendLog(success ? lt("done") : lt("failedExit").arg(exitCode));
+    setBusyCommand(QString());
+    emit commandFinished(label, success, output);
 }
 
 void CompanionBridge::refresh()
