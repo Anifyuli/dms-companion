@@ -11,29 +11,28 @@ Item {
     property string glyphName: ""
     property bool last: false
     property bool hovered: rowArea.containsMouse
+    readonly property bool narrow: width < 460
     signal clicked()
     default property alias content: trailing.data
 
-    // Narrow rows stack the controls below the title instead of squeezing
-    // them — the same pattern the Actions page uses for its status pills.
-    readonly property bool narrow: width < 600
-    readonly property real sideGap: style ? style.spacingXL : 16
-    readonly property real padV: 14
+    Layout.fillWidth: true
+    implicitHeight: row.subtitle.length > 0 ? 72 : 56
 
-    function syncLayout() {
-        trailing.parent = row.narrow ? outerColumn : topRow
-        spacerItem.visible = !row.narrow
+    // Fixed-width controls (combo 200-260px, fields, steppers) overflow and
+    // get clipped when the window is narrow. Cap them so layouts compress
+    // them instead — combo labels already elide.
+    function applyControlCaps() {
+        const cap = row.narrow ? Math.max(120, row.width - 190) : 100000
+        for (let i = 0; i < trailing.children.length; ++i) {
+            const child = trailing.children[i]
+            if (child && child.Layout) {
+                child.Layout.maximumWidth = cap
+            }
+        }
     }
 
-    Component.onCompleted: syncLayout()
-    onNarrowChanged: syncLayout()
-    onWidthChanged: syncLayout()
-
-    implicitHeight: row.narrow
-                   ? topRow.implicitHeight + outerColumn.spacing +
-                     trailing.implicitHeight + padV * 2
-                   : Math.max(row.subtitle.length > 0 ? 72 : 56,
-                              titleCol.implicitHeight + padV * 2)
+    Component.onCompleted: applyControlCaps()
+    onWidthChanged: applyControlCaps()
 
     Rectangle {
         anchors.fill: parent
@@ -43,70 +42,60 @@ Item {
                          : "transparent"
     }
 
-    ColumnLayout {
-        id: outerColumn
+    RowLayout {
         anchors.fill: parent
-        spacing: row.style ? row.style.spacingM : 8
+        anchors.leftMargin: row.style ? row.style.rowPaddingH : 18
+        anchors.rightMargin: row.style ? row.style.rowPaddingH : 18
+        spacing: row.style ? row.style.spacingXL : 16
 
-        RowLayout {
-            id: topRow
-            Layout.fillWidth: true
-            spacing: row.sideGap
+        Rectangle {
+            visible: row.glyphName.length > 0
+            Layout.preferredWidth: row.style ? row.style.iconCircleSize : 36
+            Layout.preferredHeight: row.style ? row.style.iconCircleSize : 36
+            radius: width / 2
+            color: row.style ? row.style.groupCircle("") : "#36343a"
 
-            Rectangle {
-                visible: row.glyphName.length > 0
-                Layout.preferredWidth: row.style ? row.style.iconCircleSize : 36
-                Layout.preferredHeight: row.style ? row.style.iconCircleSize : 36
-                radius: width / 2
-                color: row.style ? row.style.groupCircle("") : "#36343a"
-
-                DuxIcon {
-                    anchors.centerIn: parent
-                    name: row.glyphName
-                    size: row.style ? row.style.iconSize : 20
-                    color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
-                }
-            }
-
-            ColumnLayout {
-                id: titleCol
-                Layout.fillWidth: !row.narrow
-                Layout.fillHeight: true
-                spacing: row.style ? row.style.spacingXS : 2
-
-                Label {
-                    Layout.fillWidth: true
-                    text: row.title
-                    font.family: row.style ? row.style.fontFamily : ""
-                    font.pixelSize: 14
-                    font.weight: Font.Medium
-                    color: row.style ? row.style.onSurface : "#e6e0e9"
-                    elide: Text.ElideRight
-                }
-
-                Label {
-                    visible: row.subtitle.length > 0
-                    Layout.fillWidth: true
-                    text: row.subtitle
-                    font.family: row.style ? row.style.fontFamily : ""
-                    font.pixelSize: 12
-                    color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
-                    wrapMode: Text.Wrap
-                }
+            DuxIcon {
+                anchors.centerIn: parent
+                name: row.glyphName
+                size: row.style ? row.style.iconSize : 20
+                color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
             }
         }
-    }
 
-    RowLayout {
-        id: trailing
-        // Parent is assigned dynamically by syncLayout(): topRow when wide,
-        // outerColumn (second line, full width) when narrow.
-        Layout.fillWidth: true
-        spacing: row.style ? row.style.spacingM : 8
-
-        Item {
-            id: spacerItem
+        ColumnLayout {
             Layout.fillWidth: true
+            spacing: row.style ? row.style.spacingXS : 2
+
+            Label {
+                Layout.fillWidth: true
+                text: row.title
+                font.family: row.style ? row.style.fontFamily : ""
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                color: row.style ? row.style.onSurface : "#e6e0e9"
+                elide: Text.ElideRight
+            }
+
+            Label {
+                visible: row.subtitle.length > 0
+                Layout.fillWidth: true
+                text: row.subtitle
+                font.family: row.style ? row.style.fontFamily : ""
+                font.pixelSize: 12
+                color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
+                elide: Text.ElideRight
+            }
+        }
+
+        RowLayout {
+            id: trailing
+            Layout.fillWidth: true
+            spacing: row.style ? row.style.spacingM : 8
+
+            Item {
+                Layout.fillWidth: true
+            }
         }
     }
 
