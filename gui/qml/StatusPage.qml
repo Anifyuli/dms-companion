@@ -37,6 +37,13 @@ Item {
                ? page.tr.t("enabled") : page.tr.t("disabled")
     }
 
+    function unitEnabledText(key) {
+        const value = page.unitValue(key, "enabled")
+        if (value === "enabled") return page.tr.t("enabled")
+        if (value === "disabled") return page.tr.t("disabled")
+        return value
+    }
+
     function moduleUnit(key) {
         return "dms-companion-" + key + ".service"
     }
@@ -152,7 +159,7 @@ Item {
                 running: page.unitRunning("dms")
                 stateLabel: page.unitRunning("dms")
                              ? page.tr.t("active") : page.tr.t("inactive")
-                enabledLabel: page.unitValue("dms", "enabled")
+                enabledLabel: page.unitEnabledText("dms")
             }
 
             StatusStateRow {
@@ -162,7 +169,7 @@ Item {
                 running: page.unitRunning("dms-splash")
                 stateLabel: page.unitRunning("dms-splash")
                              ? page.tr.t("active") : page.tr.t("inactive")
-                enabledLabel: page.unitValue("dms-splash", "enabled")
+                enabledLabel: page.unitEnabledText("dms-splash")
             }
 
             StatusStateRow {
@@ -172,7 +179,7 @@ Item {
                 running: page.unitRunning("niri")
                 stateLabel: page.unitRunning("niri")
                              ? page.tr.t("active") : page.tr.t("inactive")
-                enabledLabel: page.unitValue("niri", "enabled")
+                enabledLabel: page.unitEnabledText("niri")
             }
 
             StatusStateRow {
@@ -182,7 +189,7 @@ Item {
                 running: page.unitRunning("bluetooth")
                 stateLabel: page.unitRunning("bluetooth")
                              ? page.tr.t("active") : page.tr.t("inactive")
-                enabledLabel: page.unitValue("bluetooth", "enabled")
+                enabledLabel: page.unitEnabledText("bluetooth")
             }
 
             StatusStateRow {
@@ -192,7 +199,7 @@ Item {
                 running: page.unitRunning("dms-battery-threshold")
                 stateLabel: page.unitRunning("dms-battery-threshold")
                              ? page.tr.t("active") : page.tr.t("inactive")
-                enabledLabel: page.unitValue("dms-battery-threshold", "enabled")
+                enabledLabel: page.unitEnabledText("dms-battery-threshold")
             }
 
             StatusStateRow {
@@ -202,7 +209,7 @@ Item {
                 running: page.unitRunning("dms-companion-bluetooth-early")
                 stateLabel: page.unitRunning("dms-companion-bluetooth-early")
                              ? page.tr.t("active") : page.tr.t("inactive")
-                enabledLabel: page.unitValue("dms-companion-bluetooth-early", "enabled")
+                enabledLabel: page.unitEnabledText("dms-companion-bluetooth-early")
                 last: true
             }
         }

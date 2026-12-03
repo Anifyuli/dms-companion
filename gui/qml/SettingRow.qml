@@ -76,7 +76,7 @@ Item {
                 font.pixelSize: 14
                 font.weight: Font.Medium
                 color: row.style ? row.style.onSurface : "#e6e0e9"
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap
             }
 
             Label {

@@ -16,9 +16,9 @@ SettingRow {
         spacing: 8
 
         Rectangle {
-            Layout.maximumWidth: 240
+            Layout.preferredWidth: 112
+            Layout.maximumWidth: 160
             radius: 14
-            implicitWidth: pill.implicitWidth + 20
             implicitHeight: 28
             color: row.style
                    ? row.style.alpha(row.style.primary, row.running ? 0.16 : 0.08)
@@ -40,7 +40,7 @@ SettingRow {
                                         : "#666666")
                 }
                 Label {
-                    width: Math.min(implicitWidth, 200)
+                    width: Math.min(implicitWidth, 84)
                     anchors.verticalCenter: parent.verticalCenter
                     text: row.stateLabel
                     font.family: row.style ? row.style.fontFamily : ""
@@ -55,7 +55,8 @@ SettingRow {
 
         Label {
             Layout.alignment: Qt.AlignVCenter
-            Layout.maximumWidth: 200
+            Layout.preferredWidth: 80
+            Layout.maximumWidth: 120
             text: row.enabledLabel
             font.family: row.style ? row.style.fontFamily : ""
             font.pixelSize: 11
