@@ -155,12 +155,7 @@ Item {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: page.style ? page.style.spacingM : 12
-
-            Item { Layout.fillWidth: true }
-
+        ButtonBar {
             DuxButton {
                 style: page.style
                 variant: "outlined"

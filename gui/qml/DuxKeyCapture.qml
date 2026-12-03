@@ -19,7 +19,8 @@ Rectangle {
     signal cleared()
 
     Layout.fillWidth: !capture.empty
-    Layout.preferredWidth: capture.empty ? 112 : 260
+    // Empty: wide enough for the translated "+ Add" button (e.g. "+ Tambah").
+    Layout.preferredWidth: capture.empty ? Math.max(112, addButton.implicitWidth + 12) : 260
     implicitHeight: capture.empty ? 40 : (capture.style ? capture.style.searchHeight : 48)
     radius: capture.style ? capture.style.radiusM : 12
     color: capture.recording
@@ -161,6 +162,7 @@ Rectangle {
     }
 
     DuxButton {
+        id: addButton
         anchors.centerIn: parent
         z: 2
         visible: !capture.recording && capture.empty

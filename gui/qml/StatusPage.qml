@@ -225,7 +225,9 @@ Item {
             style: page.style
 
             Flow {
+                id: chipFlow
                 Layout.fillWidth: true
+                Layout.margins: page.style ? page.style.rowPaddingH : 18
                 spacing: page.style ? page.style.spacingM : 8
 
                 Repeater {
@@ -263,7 +265,7 @@ Item {
                                    : (page.style ? page.style.onSurfaceVariant
                                                  : "#9a958f")
                             elide: Text.ElideRight
-                            width: Math.min(implicitWidth, 220)
+                            width: Math.min(implicitWidth, 220, chipFlow.width - 20)
                         }
                     }
                 }
@@ -282,7 +284,8 @@ Item {
 
             Item {
                 Layout.fillWidth: true
-                implicitHeight: 220
+                // Shorter log boxes in short windows so the page is not mostly log.
+                implicitHeight: Math.max(120, Math.min(220, page.height * 0.35))
 
                 Rectangle {
                     anchors.fill: parent
@@ -350,7 +353,8 @@ Item {
 
             Item {
                 Layout.fillWidth: true
-                implicitHeight: 220
+                // Shorter log boxes in short windows so the page is not mostly log.
+                implicitHeight: Math.max(120, Math.min(220, page.height * 0.35))
 
                 Rectangle {
                     anchors.fill: parent

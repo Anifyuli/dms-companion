@@ -12,6 +12,7 @@
         <file alias="SettingsPane.qml">qml/SettingsPane.qml</file>
         <file alias="SectionLabel.qml">qml/SectionLabel.qml</file>
         <file alias="SettingsGroup.qml">qml/SettingsGroup.qml</file>
+        <file alias="ButtonBar.qml">qml/ButtonBar.qml</file>
         <file alias="SettingRow.qml">qml/SettingRow.qml</file>
         <file alias="ValueLabel.qml">qml/ValueLabel.qml</file>
         <file alias="PageTitle.qml">qml/PageTitle.qml</file>

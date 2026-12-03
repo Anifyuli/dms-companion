@@ -123,30 +123,7 @@ Item {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: page.style ? page.style.spacingM : 12
-
-            Item { Layout.fillWidth: true }
-
-            DuxButton {
-                style: page.style
-                variant: "tonal"
-                glyphName: "rule"
-                text: page.tr.t("validation")
-                enabled: !companion.busy
-                onClicked: companion.run(["panel", "status"])
-            }
-
-            DuxButton {
-                style: page.style
-                variant: "tonal"
-                glyphName: "refresh"
-                text: page.tr.t("reloadPanel")
-                enabled: !companion.busy
-                onClicked: companion.run(["panel", "reload"])
-            }
-
+        ButtonBar {
             DuxButton {
                 style: page.style
                 accent: true
@@ -164,6 +141,24 @@ Item {
                                                   panelValue.text) && ok
                     companion.reportSave(page.tr.t("panelTitle"), ok)
                 }
+            }
+
+            DuxButton {
+                style: page.style
+                variant: "tonal"
+                glyphName: "refresh"
+                text: page.tr.t("reloadPanel")
+                enabled: !companion.busy
+                onClicked: companion.run(["panel", "reload"])
+            }
+
+            DuxButton {
+                style: page.style
+                variant: "tonal"
+                glyphName: "rule"
+                text: page.tr.t("validation")
+                enabled: !companion.busy
+                onClicked: companion.run(["panel", "status"])
             }
         }
     }

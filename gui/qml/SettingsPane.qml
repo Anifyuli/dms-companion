@@ -8,8 +8,13 @@ Item {
     property var style
     default property alias content: column.data
 
-    readonly property real horizontalPadding: pane.style ? pane.style.pagePaddingH : 40
-    readonly property real verticalPadding: pane.style ? pane.style.pagePaddingV : 28
+    // Page margins shrink with the window: 40px side margins leave almost
+    // nothing for the content in a 500-700px wide window.
+    readonly property real horizontalPadding: pane.width < 560 ? 14
+        : pane.width < 760 ? 20
+        : (pane.style ? pane.style.pagePaddingH : 40)
+    readonly property real verticalPadding: pane.height < 520 ? 16
+        : (pane.style ? pane.style.pagePaddingV : 28)
 
     Flickable {
         id: flick
@@ -18,6 +23,12 @@ Item {
         contentHeight: column.implicitHeight + pane.verticalPadding * 2
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+
+        // Visible when the page is taller than the window, so cut-off content
+        // is recognisable as scrollable.
+        ScrollBar.vertical: ScrollBar {
+            policy: ScrollBar.AsNeeded
+        }
 
         // Flickable ignores the mouse wheel; without this the bottom of
         // long pages (Splash, Status) is unreachable and looks clipped.

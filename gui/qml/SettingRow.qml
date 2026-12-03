@@ -11,29 +11,27 @@ Item {
     property string glyphName: ""
     property bool last: false
     property bool hovered: rowArea.containsMouse
-    readonly property bool narrow: width < 460
+    // Smallest width the title/description column is allowed to get while the
+    // controls sit beside it. Below that the controls move under the text.
+    property real minTextWidth: 160
     signal clicked()
     default property alias content: trailing.data
 
+    readonly property real padH: row.style ? row.style.rowPaddingH : 18
+    readonly property real gap: row.style ? row.style.spacingXL : 16
+    readonly property bool hasIcon: row.glyphName.length > 0
+    readonly property real iconBlock: row.hasIcon
+        ? (row.style ? row.style.iconCircleSize : 36) + row.gap : 0
+    // Side by side only when text, controls and padding all fit. Otherwise the
+    // text column was squeezed to a few characters per line and buttons or
+    // fields were clipped at the window edge.
+    readonly property bool stacked: row.width > 0 && trailing.implicitWidth > 0 &&
+        row.padH * 2 + row.iconBlock + row.minTextWidth + row.gap + trailing.implicitWidth
+        > row.width
+
     Layout.fillWidth: true
-    implicitHeight: Math.max(row.subtitle.length > 0 ? 72 : 56,
-                             textCol.implicitHeight + 24)
-
-    // Fixed-width controls (combo 200-260px, fields, steppers) overflow and
-    // get clipped when the window is narrow. Cap them so layouts compress
-    // them instead — combo labels already elide.
-    function applyControlCaps() {
-        const cap = row.narrow ? Math.max(120, row.width - 190) : 100000
-        for (let i = 0; i < trailing.children.length; ++i) {
-            const child = trailing.children[i]
-            if (child && child.Layout) {
-                child.Layout.maximumWidth = cap
-            }
-        }
-    }
-
-    Component.onCompleted: applyControlCaps()
-    onWidthChanged: applyControlCaps()
+    implicitHeight: Math.max(row.stacked ? 0 : (row.subtitle.length > 0 ? 72 : 56),
+                             grid.implicitHeight + (row.stacked ? 28 : 24))
 
     Rectangle {
         anchors.fill: parent
@@ -43,16 +41,22 @@ Item {
                          : "transparent"
     }
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: row.style ? row.style.rowPaddingH : 18
-        anchors.rightMargin: row.style ? row.style.rowPaddingH : 18
-        spacing: row.style ? row.style.spacingXL : 16
+    GridLayout {
+        id: grid
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: row.padH
+        anchors.rightMargin: row.padH
+        columns: (row.hasIcon ? 1 : 0) + (row.stacked ? 1 : 2)
+        columnSpacing: row.gap
+        rowSpacing: row.style ? row.style.spacingM : 8
 
         Rectangle {
-            visible: row.glyphName.length > 0
+            visible: row.hasIcon
             Layout.preferredWidth: row.style ? row.style.iconCircleSize : 36
             Layout.preferredHeight: row.style ? row.style.iconCircleSize : 36
+            Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
             radius: width / 2
             color: row.style ? row.style.groupCircle("") : "#36343a"
 
@@ -67,16 +71,18 @@ Item {
         ColumnLayout {
             id: textCol
             Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
             spacing: row.style ? row.style.spacingXS : 2
 
             Label {
+                visible: row.title.length > 0
                 Layout.fillWidth: true
                 text: row.title
                 font.family: row.style ? row.style.fontFamily : ""
                 font.pixelSize: 14
                 font.weight: Font.Medium
                 color: row.style ? row.style.onSurface : "#e6e0e9"
-                wrapMode: Text.Wrap
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
 
             Label {
@@ -86,13 +92,17 @@ Item {
                 font.family: row.style ? row.style.fontFamily : ""
                 font.pixelSize: 12
                 color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
-                wrapMode: Text.Wrap
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
         }
 
         RowLayout {
             id: trailing
-            Layout.fillWidth: true
+            // Beside the text the controls keep their natural width and hug
+            // the right edge; stacked they get the whole row below the text.
+            Layout.fillWidth: row.stacked
+            Layout.columnSpan: row.stacked ? grid.columns : 1
+            Layout.alignment: Qt.AlignVCenter
             spacing: row.style ? row.style.spacingM : 8
 
             Item {
@@ -105,8 +115,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: row.style ? row.style.rowPaddingH : 18
-        anchors.rightMargin: row.style ? row.style.rowPaddingH : 18
+        anchors.leftMargin: row.padH
+        anchors.rightMargin: row.padH
         height: 1
         visible: !row.last
         color: row.style ? row.style.dividerColor : "#49454f"

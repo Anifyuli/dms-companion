@@ -81,19 +81,7 @@ Item {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: page.style ? page.style.spacingM : 12
-            Item { Layout.fillWidth: true }
-            DuxButton {
-                style: page.style
-                variant: "tonal"
-                glyphName: "rule"
-                text: page.tr.t("validation")
-                enabled: !companion.busy
-                onClicked: companion.validateShortcuts()
-            }
-
+        ButtonBar {
             DuxButton {
                 style: page.style
                 accent: true
@@ -116,6 +104,15 @@ Item {
                     }
                     companion.reportSave(page.tr.t("shortcutsTitle"), ok)
                 }
+            }
+
+            DuxButton {
+                style: page.style
+                variant: "tonal"
+                glyphName: "rule"
+                text: page.tr.t("validation")
+                enabled: !companion.busy
+                onClicked: companion.validateShortcuts()
             }
         }
     }

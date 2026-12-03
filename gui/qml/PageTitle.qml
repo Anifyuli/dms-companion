@@ -37,7 +37,7 @@ Item {
             font.family: heading.style ? heading.style.fontFamily : ""
             font.pixelSize: 12
             color: heading.style ? heading.style.onSurfaceVariant : "#cac4cf"
-            elide: Text.ElideRight
+            wrapMode: Text.Wrap
         }
     }
 }

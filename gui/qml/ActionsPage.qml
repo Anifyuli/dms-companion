@@ -18,11 +18,7 @@ Item {
             hint: page.tr.t("actionsHint")
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-
-            Item { Layout.fillWidth: true }
-
+        ButtonBar {
             DuxButton {
                 style: page.style
                 variant: "outlined"

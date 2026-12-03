@@ -13,12 +13,17 @@ Item {
     property int currentIndex: -1
     property bool editable: false
     property string editText: ""
+    // Show only the first word of the current entry ("EN  English" -> "EN").
+    property bool compactDisplay: false
 
     readonly property bool hasIcon: icons.length > 0 &&
                                    currentIndex >= 0 && currentIndex < icons.length
 
-    readonly property string displayText: currentIndex >= 0 && currentIndex < model.length
-                                          ? String(model[currentIndex]) : editText
+    readonly property string displayText: {
+        const text = currentIndex >= 0 && currentIndex < model.length
+                     ? String(model[currentIndex]) : editText
+        return combo.compactDisplay ? text.split(/\s+/)[0] : text
+    }
 
     signal activated(int index)
 
@@ -70,7 +75,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 24
         height: 16
-        source: combo.icons[combo.currentIndex]
+        source: combo.hasIcon ? combo.icons[combo.currentIndex] : ""
         fillMode: Image.PreserveAspectFit
         smooth: true
     }
@@ -144,7 +149,9 @@ Item {
     Popup {
         id: popup
         y: combo.height + 4
-        width: combo.width
+        // Never narrower than the entries; right aligned if wider than the combo.
+        width: Math.max(combo.width, combo.compactDisplay ? 190 : 0)
+        x: Math.min(0, combo.width - popup.width)
         height: Math.min(Math.max(list.contentHeight, combo.style ? combo.style.searchHeight : 48)
                          + popup.padding * 2, 288)
         padding: 4
@@ -160,7 +167,7 @@ Item {
 
             delegate: ItemDelegate {
                 width: list.width
-                highlighted: list.isCurrentItem
+                highlighted: ListView.isCurrentItem
 
                 background: Rectangle {
                     radius: combo.style ? combo.style.radiusXS : 4

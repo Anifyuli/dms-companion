@@ -28,8 +28,8 @@ ApplicationWindow {
                          ? primaryScreen.availableGeometry.width - 16 : 1100)
     height: Math.min(940, primaryScreen
                           ? primaryScreen.availableGeometry.height - 16 : 940)
-    minimumWidth: 500
-    minimumHeight: 400
+    minimumWidth: 480
+    minimumHeight: 360
     flags: Qt.FramelessWindowHint
     title: tr.t("appTitle")
     color: win.style ? win.style.paneColor : "#1b191e"
@@ -38,7 +38,9 @@ ApplicationWindow {
     property QtObject style: DuxTheme { source: companion.dmsTheme }
     property int currentPage: 0
     property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle", "status"]
-    readonly property bool compactNav: win.width < 820
+    // Icon-only sidebar below 900px: the 336px text sidebar left under 500px
+    // for the page at 820px.
+    readonly property bool compactNav: win.width < 900
 
     DuxWindowControls {
         id: windowControls
@@ -52,8 +54,10 @@ ApplicationWindow {
 
         NavSidebar {
             id: nav
+            // Scales with the window between 264 and the Dux width (336).
             readonly property real targetWidth: win.compactNav ? 72
-                                                              : (win.style ? win.style.sidebarWidth : 336)
+                : Math.max(264, Math.min(win.style ? win.style.sidebarWidth : 336,
+                                         win.width * 0.3))
             Layout.preferredWidth: nav.targetWidth
             Layout.minimumWidth: nav.targetWidth
             Layout.maximumWidth: nav.targetWidth
@@ -123,13 +127,15 @@ ApplicationWindow {
                         z: 1
 
                         DuxCombo {
-                            visible: headerArea.width > 420
+                            visible: headerArea.width > 380
                             id: languageCombo
                             style: win.style
+                            // Only the language code when the header is tight.
+                            compactDisplay: headerArea.width < 560
                             model: ["ID  Bahasa Indonesia", "EN  English",
                                     "ES  Español", "JP  日本語", "CN  中文"]
                             property var values: ["id", "en", "es", "ja", "zh"]
-                            implicitWidth: 190
+                            implicitWidth: languageCombo.compactDisplay ? 96 : 190
                             currentIndex: Math.max(0, languageCombo.values.indexOf(win.tr.language))
                             onActivated: function(index) {
                                 win.tr.language = languageCombo.values[index]
@@ -274,7 +280,7 @@ ApplicationWindow {
                 font.pixelSize: 13
                 color: win.style ? win.style.onSurface : "#e6e0e9"
                 elide: Text.ElideRight
-                width: Math.min(implicitWidth, 460)
+                width: Math.min(implicitWidth, Math.min(460, win.width - 140))
             }
         }
 

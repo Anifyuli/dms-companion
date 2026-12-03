@@ -77,18 +77,15 @@ Item {
                 }
             }
 
-            SettingRow {
-                style: page.style
-                title: ""
-                last: true
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.tr.t("captureFootnote")
-                    font.pixelSize: 11
-                    color: page.style ? page.style.onSurfaceVariant : "#777777"
-                    elide: Text.ElideRight
-                    Layout.maximumWidth: 480
-                }
+            Label {
+                Layout.fillWidth: true
+                Layout.margins: page.style ? page.style.rowPaddingH : 18
+                Layout.topMargin: 12
+                text: page.tr.t("captureFootnote")
+                font.family: page.style ? page.style.fontFamily : ""
+                font.pixelSize: 12
+                color: page.style ? page.style.onSurfaceVariant : "#777777"
+                wrapMode: Text.Wrap
             }
         }
 
@@ -118,34 +115,19 @@ Item {
                 }
             }
 
-            SettingRow {
-                style: page.style
-                title: ""
-                last: true
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.tr.t("cooldownFootnote")
-                    font.pixelSize: 11
-                    color: page.style ? page.style.onSurfaceVariant : "#777777"
-                    elide: Text.ElideRight
-                    Layout.maximumWidth: 480
-                }
+            Label {
+                Layout.fillWidth: true
+                Layout.margins: page.style ? page.style.rowPaddingH : 18
+                Layout.topMargin: 12
+                text: page.tr.t("cooldownFootnote")
+                font.family: page.style ? page.style.fontFamily : ""
+                font.pixelSize: 12
+                color: page.style ? page.style.onSurfaceVariant : "#777777"
+                wrapMode: Text.Wrap
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: page.style ? page.style.spacingM : 12
-            Item { Layout.fillWidth: true }
-            DuxButton {
-                style: page.style
-                variant: "tonal"
-                glyphName: "rule"
-                text: page.tr.t("validation")
-                enabled: !companion.busy
-                onClicked: companion.validateShortcuts()
-            }
-
+        ButtonBar {
             DuxButton {
                 style: page.style
                 accent: true
@@ -166,6 +148,15 @@ Item {
                     }
                     companion.reportSave(page.tr.t("bindsTitle"), ok)
                 }
+            }
+
+            DuxButton {
+                style: page.style
+                variant: "tonal"
+                glyphName: "rule"
+                text: page.tr.t("validation")
+                enabled: !companion.busy
+                onClicked: companion.validateShortcuts()
             }
         }
     }

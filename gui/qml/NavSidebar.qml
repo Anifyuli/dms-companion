@@ -61,7 +61,7 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: sidebar.compact ? 8 : (style ? style.paneMargin : 12)
-        spacing: sidebar.compact ? style.spacingM : (style ? style.spacingXL : 16)
+        spacing: sidebar.compact ? (style ? style.spacingM : 8) : (style ? style.spacingXL : 16)
 
         Item {
             visible: !sidebar.compact
@@ -110,6 +110,45 @@ Item {
                     onClicked: companion.openDmsSettings()
                 }
             }
+        }
+
+        Rectangle {
+            visible: sidebar.compact
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 40
+            Layout.preferredHeight: 40
+            radius: 20
+            color: dmsHover.containsMouse && sidebar.style
+                   ? sidebar.style.controlColor : "transparent"
+            border.width: 1
+            border.color: sidebar.style
+                          ? sidebar.style.alpha(sidebar.style.onSurface, 0.28)
+                          : "#5a5560"
+            Accessible.role: Accessible.Button
+            Accessible.name: sidebar.tr.t("dmsSettings")
+
+            Image {
+                anchors.centerIn: parent
+                width: 28
+                height: 28
+                source: "qrc:/assets/dux.svg"
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                sourceSize.width: 64
+                sourceSize.height: 64
+            }
+
+            MouseArea {
+                id: dmsHover
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: companion.openDmsSettings()
+            }
+
+            ToolTip.visible: dmsHover.containsMouse
+            ToolTip.text: sidebar.tr.t("dmsSettings")
+            ToolTip.delay: 400
         }
 
         Flickable {
@@ -203,6 +242,11 @@ Item {
                             hoverEnabled: true
                             onClicked: sidebar.selected(modelData.index)
                         }
+
+                        // Icon-only sidebar: say what each icon is.
+                        ToolTip.visible: sidebar.compact && rowArea.containsMouse
+                        ToolTip.text: sidebar.tr.t(modelData.titleKey)
+                        ToolTip.delay: 400
                     }
                 }
             }

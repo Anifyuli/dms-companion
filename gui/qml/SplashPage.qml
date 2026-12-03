@@ -138,6 +138,7 @@ Item {
                 glyphName: "check"
 
                 DuxSwitch {
+                    style: page.style
                     checked: page.draft.enabled === true
                     onToggled: function(desired) {
                         page.draft.enabled = desired
@@ -277,7 +278,6 @@ Item {
                         style: page.style
                         variant: "outlined"
                         glyphName: "image"
-                        maximumLabelWidth: 110
                         text: page.tr.t("logoDistro")
                         visible: (page.prefs.logoDistro || "") !== ""
                         enabled: !companion.busy
@@ -287,7 +287,6 @@ Item {
                         style: page.style
                         variant: "outlined"
                         glyphName: "image"
-                        maximumLabelWidth: 110
                         text: page.tr.t("logoDux")
                         visible: (page.prefs.logoDux || "") !== ""
                         enabled: !companion.busy
@@ -448,6 +447,7 @@ Item {
                 last: true
 
                 DuxSwitch {
+                    style: page.style
                     checked: page.draft.showVersion === true
                     onToggled: function(desired) {
                         page.draft.showVersion = desired
@@ -488,12 +488,14 @@ Item {
                     subtitle: page.info.configName || ""
                     glyphName: "splash"
                     Label {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.alignment: Qt.AlignVCenter
                         text: page.info.path || ""
                         font.pixelSize: 12
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
                         elide: Text.ElideMiddle
-                        Layout.maximumWidth: 380
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        horizontalAlignment: Text.AlignRight
                     }
                 }
 
@@ -502,12 +504,13 @@ Item {
                     title: page.tr.t("splashBrand")
                     glyphName: "status"
                     Label {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.alignment: Qt.AlignVCenter
                         text: page.info.brand || "-"
                         font.pixelSize: 13
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
-                        Layout.maximumWidth: 380
-                        Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        horizontalAlignment: Text.AlignRight
                         elide: Text.ElideMiddle
                     }
                 }
@@ -517,12 +520,14 @@ Item {
                     title: page.tr.t("splashActiveLogo")
                     glyphName: "splash"
                     Label {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.alignment: Qt.AlignVCenter
                         text: page.info.logo || "-"
                         font.pixelSize: 11
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
                         elide: Text.ElideMiddle
-                        Layout.maximumWidth: 380
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        horizontalAlignment: Text.AlignRight
                     }
                 }
 
@@ -532,12 +537,14 @@ Item {
                     glyphName: "splash"
                     last: true
                     Label {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.alignment: Qt.AlignVCenter
                         text: page.info.footerLogo || "-"
                         font.pixelSize: 11
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
                         elide: Text.ElideMiddle
-                        Layout.maximumWidth: 380
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        horizontalAlignment: Text.AlignRight
                     }
                 }
             }
@@ -551,7 +558,8 @@ Item {
                     title: page.tr.t("splashBackground")
                     glyphName: "palette"
                     RowLayout {
-                        Layout.maximumWidth: 400
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 8
                         Rectangle {
@@ -577,7 +585,8 @@ Item {
                     title: page.tr.t("splashActiveText")
                     glyphName: "text_fields"
                     RowLayout {
-                        Layout.maximumWidth: 400
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 8
                         Rectangle {
@@ -603,7 +612,9 @@ Item {
                     title: page.tr.t("splashActiveFont")
                     glyphName: "text_fields"
                     Label {
-                        Layout.maximumWidth: 380
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        horizontalAlignment: Text.AlignRight
                         Layout.alignment: Qt.AlignVCenter
                         text: page.info.fontFamily || "-"
                         font.pixelSize: 13
@@ -618,7 +629,8 @@ Item {
                     subtitle: [page.info.spinnerTrack, page.info.spinnerActive].filter(Boolean).join(" → ")
                     glyphName: "refresh"
                     RowLayout {
-                        Layout.maximumWidth: 400
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 12
                         Label {
@@ -644,7 +656,9 @@ Item {
                     title: page.tr.t("splashTimeout")
                     glyphName: "schedule"
                     Label {
-                        Layout.maximumWidth: 380
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        horizontalAlignment: Text.AlignRight
                         Layout.alignment: Qt.AlignVCenter
                         text: (page.info.timeoutMs || "-") + " ms"
                         font.pixelSize: 13
@@ -658,7 +672,9 @@ Item {
                     title: page.tr.t("splashExitOnReady")
                     glyphName: "check"
                     Label {
-                        Layout.maximumWidth: 380
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        horizontalAlignment: Text.AlignRight
                         Layout.alignment: Qt.AlignVCenter
                         text: page.boolText(page.info.exitOnReady)
                         font.pixelSize: 13
@@ -673,7 +689,9 @@ Item {
                     glyphName: "version"
                     last: true
                     Label {
-                        Layout.maximumWidth: 380
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        horizontalAlignment: Text.AlignRight
                         Layout.alignment: Qt.AlignVCenter
                         text: page.boolText(page.info.versionFromCommand)
                         font.pixelSize: 13
@@ -694,36 +712,22 @@ Item {
             wrapMode: Text.Wrap
         }
 
-        RowLayout {
-            Layout.fillWidth: true
+        ButtonBar {
             visible: page.info.available || page.companionSplashAvailable
             spacing: page.style ? page.style.spacingM : 12
 
-            Item { Layout.fillWidth: true }
-
             DuxButton {
                 style: page.style
-                glyphName: "download"
-                maximumLabelWidth: 120
-                text: page.tr.t("useDetectedSplash")
-                visible: page.info.available
+                accent: true
+                glyphName: "check"
+                text: page.tr.t("saveSplash")
                 enabled: !companion.busy
-                onClicked: page.useDetectedSplash()
-            }
-
-            DuxButton {
-                style: page.style
-                glyphName: "reset"
-                maximumLabelWidth: 120
-                text: page.tr.t("resetSplash")
-                enabled: !companion.busy
-                onClicked: companion.resetSplashPrefs()
+                onClicked: page.applyDraft()
             }
 
             DuxButton {
                 style: page.style
                 glyphName: "splash"
-                maximumLabelWidth: 120
                 text: page.tr.t("previewSplash")
                 enabled: (page.info.available || page.companionSplashAvailable) &&
                          !companion.busy
@@ -732,12 +736,19 @@ Item {
 
             DuxButton {
                 style: page.style
-                accent: true
-                glyphName: "check"
-                maximumLabelWidth: 120
-                text: page.tr.t("saveSplash")
+                glyphName: "reset"
+                text: page.tr.t("resetSplash")
                 enabled: !companion.busy
-                onClicked: page.applyDraft()
+                onClicked: companion.resetSplashPrefs()
+            }
+
+            DuxButton {
+                style: page.style
+                glyphName: "download"
+                text: page.tr.t("useDetectedSplash")
+                visible: page.info.available
+                enabled: !companion.busy
+                onClicked: page.useDetectedSplash()
             }
         }
 

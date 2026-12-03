@@ -67,6 +67,7 @@ Item {
                 last: true
 
                 DuxSwitch {
+                    style: page.style
                     checked: companion.status["libreoffice-icons.active"] === "active"
                     enabled: !companion.busy
                     onToggled: companion.runSystemctl([
@@ -77,20 +78,7 @@ Item {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: page.style ? page.style.spacingM : 12
-            Item { Layout.fillWidth: true }
-
-            DuxButton {
-                style: page.style
-                variant: "tonal"
-                glyphName: "sync_alt"
-                text: page.tr.t("apply")
-                enabled: !companion.busy
-                onClicked: companion.run(["libreoffice-icons", "apply"])
-            }
-
+        ButtonBar {
             DuxButton {
                 style: page.style
                 accent: true
@@ -105,6 +93,15 @@ Item {
                     }
                     companion.reportSave(page.tr.t("loTitle"), ok)
                 }
+            }
+
+            DuxButton {
+                style: page.style
+                variant: "tonal"
+                glyphName: "sync_alt"
+                text: page.tr.t("apply")
+                enabled: !companion.busy
+                onClicked: companion.run(["libreoffice-icons", "apply"])
             }
         }
     }
