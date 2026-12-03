@@ -11,11 +11,28 @@ Item {
     property string glyphName: ""
     property bool last: false
     property bool hovered: rowArea.containsMouse
+    readonly property bool narrow: width < 460
     signal clicked()
     default property alias content: trailing.data
 
     Layout.fillWidth: true
     implicitHeight: row.subtitle.length > 0 ? 72 : 56
+
+    // Fixed-width controls (combo 200-260px, fields, steppers) overflow and
+    // get clipped when the window is narrow. Cap them so layouts compress
+    // them instead — combo labels already elide.
+    function applyControlCaps() {
+        const cap = row.narrow ? Math.max(120, row.width - 190) : 100000
+        for (let i = 0; i < trailing.children.length; ++i) {
+            const child = trailing.children[i]
+            if (child && child.Layout) {
+                child.Layout.maximumWidth = cap
+            }
+        }
+    }
+
+    Component.onCompleted: applyControlCaps()
+    onWidthChanged: applyControlCaps()
 
     Rectangle {
         anchors.fill: parent
