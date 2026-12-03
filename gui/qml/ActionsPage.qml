@@ -60,7 +60,7 @@ Item {
                 tr: page.tr
                 title: page.tr.t("papirusTitle")
                 description: page.tr.t("papirusDesc")
-                glyphName: "image"
+                glyphName: "palette"
                 statusKey: "papirus-icons"
                 command: ["papirus-icons", "apply"]
                 daemonUnit: "dms-companion-papirus-icons.service"

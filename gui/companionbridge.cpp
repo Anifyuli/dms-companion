@@ -106,6 +106,10 @@ comp kitty kitty
 comp kvantum kvantummanager
 comp bluez bluetoothctl
 comp flatpak flatpak
+pv=$(rpm -q --qf '%{VERSION}-%{RELEASE}' papirus-icon-theme 2>/dev/null)
+[ -n "$pv" ] || pv=$(pacman -Q papirus-icon-theme 2>/dev/null | awk '{print $2}')
+[ -n "$pv" ] || pv=$(dpkg-query -W -f='${Version}' papirus-icon-theme 2>/dev/null)
+printf 'component.papirus=%s\n' "$pv"
 )SH";
 
 // Reads live DMS settings/theme through IPC and jq. No config file is written.

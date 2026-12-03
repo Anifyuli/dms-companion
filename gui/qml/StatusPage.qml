@@ -65,6 +65,7 @@ Item {
         case "kvantum": return "Kvantum"
         case "bluez": return "BlueZ"
         case "flatpak": return "Flatpak"
+        case "papirus": return "Papirus"
         }
         return key
     }
@@ -232,7 +233,7 @@ Item {
 
                 Repeater {
                     model: ["quickshell", "niri", "libreoffice", "kitty",
-                            "kvantum", "bluez", "flatpak"]
+                            "kvantum", "bluez", "flatpak", "papirus"]
 
                     Rectangle {
                         id: chip
