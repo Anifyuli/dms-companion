@@ -37,6 +37,8 @@ for mode in Dark Light; do
         >"$places/folder-teal.svg"
     ln -s folder-blue.svg "$places/folder.svg"
     printf '%s\n' '<svg><path fill="#ff0000"/></svg>' >"$places/folder-red.svg"
+    printf '%s\n' '<svg><path fill="#bbbbbb"/></svg>' >"$places/user-trash.svg"
+    printf '%s\n' '<svg><path fill="#cccccc"/></svg>' >"$places/user-trash-full.svg"
     printf '%s\n' '<svg id="kitty"/>' >"$apps/kitty.svg"
 done
 
@@ -54,7 +56,13 @@ light="$home/.local/share/icons/Papirus-Light-DMS"
 dark_places="$dark/48x48/places"
 
 [ -f "$dark_places/folder.svg" ]
-[ ! -e "$dark_places/folder-red.svg" ]
+# Non-folder-variant places icons must be kept (recolored), e.g. the trash
+# icons the dock resolves through the theme — skipping them made lookups fall
+# back and stall after login.
+[ -f "$dark_places/folder-red.svg" ]
+[ -f "$dark_places/user-trash.svg" ]
+[ -f "$dark_places/user-trash-full.svg" ]
+[ -f "$light/48x48/places/user-trash.svg" ]
 grep -q '#7daea3' "$dark_places/folder.svg"
 grep -q '#355a58' "$dark_places/folder.svg"
 grep -q '#1b1b1b' "$dark_places/folder.svg"

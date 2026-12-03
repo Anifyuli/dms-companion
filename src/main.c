@@ -1170,17 +1170,6 @@ static char *papirus_recolor_svg(const char *text, unsigned int accent)
     return buffer_take(&out);
 }
 
-static bool papirus_skip_icon(const char *rel)
-{
-    const char *base = strrchr(rel, '/');
-
-    base = base ? base + 1 : rel;
-    if (!strstr(rel, "/places/")) {
-        return false;
-    }
-    return strncmp(base, "folder", 6) == 0 || strncmp(base, "user-", 5) == 0;
-}
-
 /* UI-semantic contexts must keep their original colors: symbolic icons are
  * tinted by the toolkit, and panel/status/emotes/emblems carry meaning
  * (red = error, green = ok) that hue rotation would destroy. */
@@ -1481,12 +1470,9 @@ static int papirus_recolor_tree(const char *source, const char *target,
             status |= papirus_recolor_tree(child_source, child_target,
                                            child_rel, ctx);
         } else if (!ctx->deep && S_ISLNK(st.st_mode)) {
-            if (!papirus_skip_icon(child_rel)) {
-                status |= papirus_copy_link(child_source, child_target,
-                                            source, target, child_rel, ctx);
-            }
-        } else if (S_ISREG(st.st_mode) &&
-                   !papirus_skip_icon(child_rel)) {
+            status |= papirus_copy_link(child_source, child_target,
+                                        source, target, child_rel, ctx);
+        } else if (S_ISREG(st.st_mode)) {
             size_t len = strlen(entry->d_name);
             if (len > 4 && strcmp(entry->d_name + len - 4, ".svg") == 0) {
                 char *text = read_state(child_source);

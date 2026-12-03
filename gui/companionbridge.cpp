@@ -39,6 +39,7 @@ QStringList captures(const QString &text, const QRegularExpression &pattern)
 const char *const kStatusScript = R"SH(
 set +e
 for u in dms-companion-icons.service dms-companion-libreoffice-icons.service \
+         dms-companion-papirus-icons.service \
          dms-companion-kitty.service dms-companion-kvantum.service \
          dms-companion-bluetooth.service; do
   s=$(systemctl --user is-active "$u" 2>/dev/null)

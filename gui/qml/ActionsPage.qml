@@ -58,6 +58,17 @@ Item {
             ActionRow {
                 style: page.style
                 tr: page.tr
+                title: page.tr.t("papirusTitle")
+                description: page.tr.t("papirusDesc")
+                glyphName: "image"
+                statusKey: "papirus-icons"
+                command: ["papirus-icons", "apply"]
+                daemonUnit: "dms-companion-papirus-icons.service"
+            }
+
+            ActionRow {
+                style: page.style
+                tr: page.tr
                 title: page.tr.t("kittyTitle")
                 description: page.tr.t("kittyDesc")
                 glyphName: "kitty"
