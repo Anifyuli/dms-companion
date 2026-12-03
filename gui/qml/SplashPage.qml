@@ -686,6 +686,7 @@ Item {
             DuxButton {
                 style: page.style
                 glyphName: "download"
+                maximumLabelWidth: 120
                 text: page.tr.t("useDetectedSplash")
                 visible: page.info.available
                 enabled: !companion.busy
@@ -695,6 +696,7 @@ Item {
             DuxButton {
                 style: page.style
                 glyphName: "reset"
+                maximumLabelWidth: 120
                 text: page.tr.t("resetSplash")
                 enabled: !companion.busy
                 onClicked: companion.resetSplashPrefs()
@@ -703,6 +705,7 @@ Item {
             DuxButton {
                 style: page.style
                 glyphName: "splash"
+                maximumLabelWidth: 120
                 text: page.tr.t("previewSplash")
                 enabled: (page.info.available || page.companionSplashAvailable) &&
                          !companion.busy
@@ -713,6 +716,7 @@ Item {
                 style: page.style
                 accent: true
                 glyphName: "check"
+                maximumLabelWidth: 120
                 text: page.tr.t("saveSplash")
                 enabled: !companion.busy
                 onClicked: page.applyDraft()

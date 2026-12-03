@@ -20,8 +20,14 @@ ApplicationWindow {
         running: !win.smokeActive
         onTriggered: win.opacity = 1
     }
-    width: 1100
-    height: 940
+    readonly property var primaryScreen:
+        Qt.application.screens.length > 0 ? Qt.application.screens[0] : null
+    // The default 1100x940 does not fit small laptop panels (e.g. 1366x768);
+    // clamp to the available screen geometry so nothing is cut off.
+    width: Math.min(1100, primaryScreen
+                         ? primaryScreen.availableGeometry.width - 16 : 1100)
+    height: Math.min(940, primaryScreen
+                          ? primaryScreen.availableGeometry.height - 16 : 940)
     minimumWidth: 500
     minimumHeight: 400
     flags: Qt.FramelessWindowHint
