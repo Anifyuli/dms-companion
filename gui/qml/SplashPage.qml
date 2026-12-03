@@ -277,6 +277,7 @@ Item {
                         style: page.style
                         variant: "outlined"
                         glyphName: "image"
+                        maximumLabelWidth: 110
                         text: page.tr.t("logoDistro")
                         visible: (page.prefs.logoDistro || "") !== ""
                         enabled: !companion.busy
@@ -286,6 +287,7 @@ Item {
                         style: page.style
                         variant: "outlined"
                         glyphName: "image"
+                        maximumLabelWidth: 110
                         text: page.tr.t("logoDux")
                         visible: (page.prefs.logoDux || "") !== ""
                         enabled: !companion.busy

@@ -21,6 +21,20 @@ Button {
                                                : (control.accent ? "filled"
                                                                  : (control.quiet ? "text" : "tonal"))
     readonly property bool iconOnly: control.text.length === 0 && control.glyphName.length > 0
+    readonly property real contentImplicitWidth: {
+        let w = 0
+        if (control.glyphName.length > 0) {
+            w += control.iconSizeValue
+            if (control.text.length > 0) {
+                w += control.metric("buttonIconSpacing", 8)
+            }
+        }
+        if (control.text.length > 0) {
+            w += Math.min(labelItem.implicitWidth,
+                          control.maximumLabelWidth)
+        }
+        return w
+    }
     readonly property bool hasContainer: effectiveVariant === "filled" ||
                                          effectiveVariant === "tonal"
     readonly property real iconSizeValue: control.metric("buttonIconSize", 20)
@@ -35,7 +49,7 @@ Button {
     implicitWidth: control.iconOnly
                    ? control.metric("iconButtonSize", 40)
                    : Math.max(control.metric("buttonMinWidth", 58),
-                              contentRow.implicitWidth + paddingH * 2)
+                              control.contentImplicitWidth + paddingH * 2)
     implicitHeight: control.iconOnly
                     ? control.metric("iconButtonSize", 40)
                     : control.metric("buttonHeight", 40)
@@ -185,6 +199,7 @@ Button {
         }
 
         Label {
+            id: labelItem
             visible: control.text.length > 0
             width: Math.min(implicitWidth, Math.max(0, control.maximumLabelWidth))
             text: control.text
