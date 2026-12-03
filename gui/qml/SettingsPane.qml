@@ -19,6 +19,18 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
+        // Flickable ignores the mouse wheel; without this the bottom of
+        // long pages (Splash, Status) is unreachable and looks clipped.
+        WheelHandler {
+            onWheel: function(event) {
+                const maxY = Math.max(0, flick.contentHeight - flick.height)
+                flick.contentY = Math.max(
+                    0, Math.min(maxY,
+                                flick.contentY - event.angleDelta.y / 2))
+                event.accepted = true
+            }
+        }
+
         ColumnLayout {
             id: column
             width: Math.min(pane.style ? pane.style.contentMaxWidth : 920,
