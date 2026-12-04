@@ -62,7 +62,7 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
 | One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
-| Inspect/apply panel autohide and reveal delay | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target` | no |
+| Inspect/apply panel autohide, reveal delay, and position | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target\|position` | no |
 | Control the desktop from a Material GUI: splash editor, actions, panel, keybinds, status | `dms-companion-gui` | no |
 
 ## Requirements
@@ -178,7 +178,7 @@ dms-companion libreoffice-icons apply|list|daemon
 dms-companion kitty apply|daemon
 dms-companion kvantum apply|daemon
 dms-companion bluetooth apply-saved|toggle|daemon|root-fix
-dms-companion panel status|reload|enable|disable|fullscreen|delay|target
+dms-companion panel status|reload|enable|disable|fullscreen|delay|target|position
 ```
 
 ### `workspace next|prev`
@@ -402,12 +402,14 @@ blocks. The early systemd unit still restores the saved power at boot, so
 auto-enabling the adapter is unnecessary and would override an off preference
 after resume. Run it once; it prompts through `pkexec`.
 
-### `panel status|reload|enable|disable|fullscreen|delay|target`
+### `panel status|reload|enable|disable|fullscreen|delay|target|position`
 
 Panel configuration lives in `$XDG_CONFIG_HOME/dms-companion/panel.conf`:
 `autohide`, `fullscreen_only`, `reveal_delay`, `selector`, and `value`. `status`
-prints those values plus the selected DMS bar status. `enable`, `disable`,
-`fullscreen`, `delay`, `target`, and `reload` save and apply changes.
+prints those values plus the selected DMS bar status and position. `enable`,
+`disable`, `fullscreen`, `delay`, `target`, and `reload` save and apply changes.
+`position` moves the selected DMS bar to `top`, `bottom`, `left`, or `right`
+through `settings.json` and `dms ipc call bar setPosition`.
 
 When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS bar config is
 patched atomically with `jq` (a `.bak` copy is kept): `autoHide`,
@@ -431,7 +433,7 @@ Japanese, Chinese) and provides:
   `~/.config/dms-companion-gui/prefs.conf`, previews with real Quickshell
   without rewriting the shell source, and can copy values from the detected
   splash;
-- a **Panel** page for autohide mode, reveal delay, and target selector;
+- a **Panel** page for autohide mode, reveal delay, target selector, and bar position;
 - **Shortcuts** and **Inputs** pages that edit DMS Niri keybinds
   (`open`, `refresh`, `apply`, `bluetooth`) and workspace binds in
   `~/.config/niri/dms/binds.kdl`, with a `.bak` copy and validation;
@@ -460,7 +462,7 @@ The GUI:
 - edits Niri workspace binds in `~/.config/niri/dms/binds.kdl`, with a `.bak`
   copy and validation;
 - edits the LibreOffice icon family and runs headless `dms-companion` commands;
-- toggles panel autohide, reveal delay, and target through `dms-companion panel`;
+- toggles panel autohide, reveal delay, target, and position through `dms-companion panel`;
 - caches the resolved DMS theme in `~/.config/dms-companion-gui/theme.conf` so
   the window opens with the correct palette instead of a dark flash, and tints
   the launcher icon to the active DMS accent color under

@@ -50,7 +50,7 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
 | Apply the one-time Bluetooth boot fix | `dms-companion bluetooth root-fix` |
 | Inspect panel autohide config and DMS bar status | `dms-companion panel status` |
-| Save and re-apply panel autohide settings | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target` |
+| Save and re-apply panel autohide settings | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|position` |
 
 ## Shell completion
 
@@ -331,7 +331,9 @@ Modes map to DMS fields:
 | `panel fullscreen` | `false` | `true` |
 
 `enable`, `disable`, `fullscreen`, `delay`, `target`, and `reload` save the config
-and apply it. When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS
+and apply it. `position <edge>` moves the selected DMS bar to `top`, `bottom`,
+`left`, or `right` through `settings.json` and `dms ipc call bar setPosition`.
+When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS
 bar config is patched atomically with `jq`, keeping a `.bak` copy, and receives
 `autoHide`, `autoHideDelay`, and `hideOnFullscreen`. Without that file, the CLI
 falls back to `dms ipc call bar autoHide|manualHide`; `fullscreen` uses
@@ -353,7 +355,7 @@ seven pages:
 - **Actions** — service start/stop/reload controls plus the Bluetooth power
   toggle;
 - **Splash** — the splash editor described above;
-- **Panel** — autohide mode, reveal delay, and target;
+- **Panel** — autohide mode, reveal delay, target selector, and bar position;
 - **Shortcuts** — the four DMS Niri keybinds;
 - **Inputs** — Niri workspace binds and cooldown;
 - **LibreOffice** — icon family and daemon toggle;

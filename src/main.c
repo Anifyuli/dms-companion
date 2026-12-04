@@ -2993,18 +2993,26 @@ static int panel_write(const DmsPanelConfig *config)
     return 0;
 }
 
-static int panel_ipc(const char *function, const DmsPanelConfig *config, Buffer *output)
+static int panel_ipc_extra(const char *function, const DmsPanelConfig *config,
+                           const char *extra, Buffer *output)
 {
     const char *argv[] = {"dms", "ipc", "call", "bar", function, config->selector,
-                          config->value, NULL};
+                          config->value, extra, NULL};
 
     return run_command(argv, NULL, output, NULL);
+}
+
+static int panel_ipc(const char *function, const DmsPanelConfig *config, Buffer *output)
+{
+    return panel_ipc_extra(function, config, NULL, output);
 }
 
 static int panel_print_status(const DmsPanelConfig *config)
 {
     char value[256] = "";
+    char position[64] = "";
     Buffer output = {0};
+    Buffer position_output = {0};
     int status = 0;
 
     printf("panel.autohide=%s\n", config->autohide ? "true" : "false");
@@ -3020,6 +3028,14 @@ static int panel_print_status(const DmsPanelConfig *config)
         printf("dms.bar=%s\n", *value ? value : "unknown");
     }
     buffer_free(&output);
+
+    if (panel_ipc("getPosition", config, &position_output) != 0) {
+        puts("dms.bar.position=unavailable");
+    } else {
+        dms_parse_value(position_output.data, position, sizeof(position));
+        printf("dms.bar.position=%s\n", *position ? position : "unknown");
+    }
+    buffer_free(&position_output);
     return status;
 }
 
@@ -3073,6 +3089,93 @@ static int panel_patch_settings(const DmsPanelConfig *config)
     buffer_free(&error);
     free(path);
     return status;
+}
+
+static bool panel_position_edge(const char *edge, int *position)
+{
+    static const struct {
+        const char *name;
+        int value;
+    } edges[] = {
+        {"top", 0}, {"bottom", 1}, {"left", 2}, {"right", 3},
+    };
+
+    for (size_t i = 0; i < sizeof(edges) / sizeof(edges[0]); i++) {
+        if (strcmp(edge, edges[i].name) == 0) {
+            *position = edges[i].value;
+            return true;
+        }
+    }
+    return false;
+}
+
+static int panel_patch_position(const DmsPanelConfig *config, int position)
+{
+    static const char script[] =
+        "[ -f \"$1\" ] || exit 1\n"
+        "tmp=$(mktemp \"$(dirname \"$1\")/.settings.XXXXXX\") || exit 1\n"
+        "cp -p \"$1\" \"$1.bak\" 2>/dev/null || true\n"
+        "if jq --arg selector \"$2\" --arg value \"$3\" --argjson position \"$4\" '\n"
+        "  if $selector == \"index\" then\n"
+        "    .barConfigs |= (if .[($value|tonumber)] != null then "
+        ".[($value|tonumber)].position = $position else . end)\n"
+        "  else\n"
+        "    .barConfigs |= map(if .[$selector] == $value then "
+        ".position = $position else . end)\n"
+        "  end\n"
+        "' \"$1\" > \"$tmp\"; then\n"
+        "  mv \"$tmp\" \"$1\"\n"
+        "else\n"
+        "  rm -f \"$tmp\"\n"
+        "  exit 1\n"
+        "fi\n";
+    char *path = config_path("dms/settings.json");
+    char position_text[16];
+    Buffer error = {0};
+    const char *argv[] = {"sh",  "-c",   script,   "sh",     path,
+                          config->selector, config->value, position_text, NULL};
+    int status;
+
+    if (access(path, F_OK) != 0) {
+        free(path);
+        return 1;
+    }
+    snprintf(position_text, sizeof(position_text), "%d", position);
+    status = run_command(argv, NULL, NULL, &error);
+    if (status != 0 && error.data && *error.data) {
+        fprintf(stderr, "dms-companion: cannot patch DMS settings: %s", error.data);
+    }
+    buffer_free(&error);
+    free(path);
+    return status;
+}
+
+static int panel_position_apply(const DmsPanelConfig *config, const char *edge,
+                                int position)
+{
+    Buffer output = {0};
+    char value[256] = "";
+    int patched = panel_patch_position(config, position);
+    int status = panel_ipc_extra("setPosition", config, edge, &output);
+
+    if (status != 0) {
+        if (patched == 0) {
+            puts("panel position applied to DMS settings");
+            buffer_free(&output);
+            return 0;
+        }
+        fprintf(stderr, "dms-companion: DMS bar IPC unavailable; position not applied\n");
+        buffer_free(&output);
+        return 1;
+    }
+    dms_parse_value(output.data, value, sizeof(value));
+    if (*value) {
+        puts(value);
+    } else if (patched == 0) {
+        puts("panel position applied");
+    }
+    buffer_free(&output);
+    return 0;
 }
 
 static int panel_apply(const DmsPanelConfig *config)
@@ -3163,6 +3266,15 @@ static int panel_command(int argc, char **argv)
         }
         return status;
     }
+    if (argc == 4 && strcmp(argv[2], "position") == 0) {
+        int position;
+
+        if (!panel_position_edge(argv[3], &position)) {
+            fprintf(stderr, "dms-companion: position must be top|bottom|left|right\n");
+            return 2;
+        }
+        return panel_position_apply(&config, argv[3], position);
+    }
     usage(stderr);
     return 2;
 }
@@ -3207,6 +3319,7 @@ static void usage(FILE *stream)
           "  panel fullscreen          Autohide only on fullscreen and apply it to DMS\n"
           "  panel delay <ms>          Set reveal delay (0-5000 ms)\n"
           "  panel target <sel> <val>  Choose DMS bar by id, name, or index\n"
+          "  panel position <edge>     Move DMS bar to top, bottom, left, or right\n"
           "\n"
           "Files:\n"
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"

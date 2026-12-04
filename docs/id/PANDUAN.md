@@ -51,7 +51,7 @@ terakhir.
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
 | Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
 | Periksa config autohide panel dan status bar DMS | `dms-companion panel status` |
-| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target` |
+| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|position` |
 
 ## Pelengkap shell
 
@@ -336,7 +336,9 @@ Mode dipetakan ke field DMS:
 | `panel fullscreen` | `false` | `true` |
 
 `enable`, `disable`, `fullscreen`, `delay`, `target`, dan `reload` menyimpan config
-lalu menerapkannya. Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
+lalu menerapkannya. `position <edge>` memindahkan bar DMS yang dipilih ke `top`,
+`bottom`, `left`, atau `right` lewat `settings.json` dan `dms ipc call bar
+setPosition`. Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
 cocok ditambal secara atomik dengan `jq` dan disimpan salinan `.bak`-nya, lalu
 menerima `autoHide`, `autoHideDelay`, dan `hideOnFullscreen`. Tanpa file itu, CLI
 memakai fallback `dms ipc call bar autoHide|manualHide`; `fullscreen` memakai
@@ -357,7 +359,7 @@ menyediakan tujuh halaman:
   aksi cepat untuk pratinjau splash;
 - **Actions** — kontrol start/stop/reload service plus toggle daya Bluetooth;
 - **Splash** — editor splash seperti dijelaskan di atas;
-- **Panel** — mode autohide, jeda reveal, dan target;
+- **Panel** — mode autohide, jeda reveal, target, dan posisi bar;
 - **Shortcuts** — empat keybind Niri DMS;
 - **Inputs** — bind workspace Niri dan cooldown;
 - **LibreOffice** — family ikon dan toggle daemon;

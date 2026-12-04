@@ -274,6 +274,19 @@ or
 .BR index .
 Values are restricted to alphanumeric tokens, underscores, dots and hyphens.
 .TP
+.B panel position
+.I edge
+Move the selected DMS bar to
+.BR top ", " bottom ", " left
+or
+.BR right .
+The matching
+.I settings.json
+bar config receives
+.B position
+and DMS is also updated through
+.BR "dms ipc call bar setPosition" .
+.TP
 .B bluetooth apply-saved
 Find the newest regular
 .I /home/*/.local/state/bluetooth/power

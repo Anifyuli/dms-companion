@@ -10,6 +10,7 @@ Item {
     property var panel: companion.panelPrefs
     property var selectors: ["index", "id", "name"]
     readonly property var modeValues: ["off", "fullscreen", "always"]
+    readonly property var positions: ["top", "bottom", "left", "right"]
     property int pendingIndex: -1
 
     function modeIndex(prefs) {
@@ -27,6 +28,15 @@ Item {
         panelMode.currentIndex = page.pendingIndex >= 0
                                   ? page.pendingIndex
                                   : page.currentModeIndex()
+    }
+
+    function currentPosition() {
+        var pos = String(companion.status["dms.bar.position"] || "")
+        return positions.indexOf(pos) >= 0 ? pos : "top"
+    }
+
+    function currentPositionIndex() {
+        return positions.indexOf(page.currentPosition())
     }
 
     Connections {
@@ -79,6 +89,27 @@ Item {
                     enabled: !companion.busy
                     onActivated: function(index) {
                         page.pendingIndex = index
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("panelPosition")
+                DuxCombo {
+                    id: panelPosition
+                    Layout.preferredWidth: 220
+                    style: page.style
+                    model: [
+                        page.tr.t("panelPositionTop"),
+                        page.tr.t("panelPositionBottom"),
+                        page.tr.t("panelPositionLeft"),
+                        page.tr.t("panelPositionRight")
+                    ]
+                    currentIndex: page.currentPositionIndex()
+                    enabled: !companion.busy
+                    onActivated: function(index) {
+                        companion.setPanelPosition(page.positions[index])
                     }
                 }
             }

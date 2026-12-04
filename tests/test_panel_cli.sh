@@ -23,12 +23,14 @@ run_panel() {
 grep -q 'panel status' "$tmp/help"
 grep -q 'panel delay' "$tmp/help"
 grep -q 'panel fullscreen' "$tmp/help"
+grep -q 'panel position' "$tmp/help"
 
 run_panel status >"$tmp/out"
 grep -q '^panel.autohide=true$' "$tmp/out"
 grep -q '^panel.fullscreen_only=false$' "$tmp/out"
 grep -q '^panel.reveal_delay=150$' "$tmp/out"
 grep -q '^dms.bar=visible$' "$tmp/out"
+grep -q '^dms.bar.position=' "$tmp/out"
 
 run_panel disable >/dev/null
 grep -q '^autohide=false$' "$tmp/config/dms-companion/panel.conf"
@@ -70,6 +72,16 @@ jq -e '.barConfigs[0].autoHide == true and .barConfigs[0].hideOnFullscreen == tr
 run_panel disable >/dev/null
 jq -e '.barConfigs[0].autoHide == false and .barConfigs[0].hideOnFullscreen == false' \
     "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel position left >/dev/null
+jq -e '.barConfigs[0].position == 2' "$tmp/config/dms/settings.json" >/dev/null
+grep -q 'ipc call bar setPosition id main left' "$tmp/ipc.log"
+
+if run_panel position middle >"$tmp/badpos" 2>&1; then
+    echo 'panel position accepted an invalid edge' >&2
+    exit 1
+fi
+grep -q 'position must be top|bottom|left|right' "$tmp/badpos"
 
 if run_panel delay 9000 >"$tmp/bad" 2>&1; then
     echo 'panel delay accepted an out-of-range value' >&2

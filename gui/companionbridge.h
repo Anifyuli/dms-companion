@@ -65,6 +65,7 @@ public:
     Q_INVOKABLE bool setPanelMode(const QString &mode);
     Q_INVOKABLE bool setPanelDelay(int delay);
     Q_INVOKABLE bool setPanelTarget(const QString &selector, const QString &value);
+    Q_INVOKABLE bool setPanelPosition(const QString &position);
 
     QString libreOfficeFamily() const;
     QString daemonLog() const { return m_daemonLog; }

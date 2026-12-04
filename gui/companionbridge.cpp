@@ -110,6 +110,13 @@ pv=$(rpm -q --qf '%{VERSION}-%{RELEASE}' papirus-icon-theme 2>/dev/null)
 [ -n "$pv" ] || pv=$(pacman -Q papirus-icon-theme 2>/dev/null | awk '{print $2}')
 [ -n "$pv" ] || pv=$(dpkg-query -W -f='${Version}' papirus-icon-theme 2>/dev/null)
 printf 'component.papirus=%s\n' "$pv"
+panel_conf="${XDG_CONFIG_HOME:-$HOME/.config}/dms-companion/panel.conf"
+panel_sel=$(sed -n 's/^selector=//p' "$panel_conf" 2>/dev/null | tail -n 1)
+panel_val=$(sed -n 's/^value=//p' "$panel_conf" 2>/dev/null | tail -n 1)
+[ -n "$panel_sel" ] || panel_sel=index
+[ -n "$panel_val" ] || panel_val=0
+panel_pos=$(timeout 3 dms ipc call bar getPosition "$panel_sel" "$panel_val" 2>/dev/null | tr -d '"[:space:]')
+printf 'dms.bar.position=%s\n' "$panel_pos"
 )SH";
 
 // Reads live DMS settings/theme through IPC and jq. No config file is written.
@@ -738,6 +745,18 @@ bool CompanionBridge::setPanelTarget(const QString &selector, const QString &val
     return true;
 }
 
+bool CompanionBridge::setPanelPosition(const QString &position)
+{
+    static const QStringList allowed = {QStringLiteral("top"), QStringLiteral("bottom"),
+                                        QStringLiteral("left"), QStringLiteral("right")};
+    if (!allowed.contains(position)) {
+        appendLog(lt("invalidPanelPosition"));
+        return false;
+    }
+    run(QStringList() << QStringLiteral("panel") << QStringLiteral("position") << position);
+    return true;
+}
+
 QString CompanionBridge::libreOfficeFamily() const
 {
     const QString path = configDir(QStringLiteral("dms-companion")) +
@@ -806,6 +825,8 @@ const LogText kLogTexts[] = {
      "objetivo de panel no válido", "パネルターゲットが無効です", "面板目标无效"},
     {"invalidBarValue", "nilai bar tidak valid", "invalid bar value",
      "valor de barra no válido", "バー値が無効です", "栏位值无效"},
+    {"invalidPanelPosition", "posisi panel tidak valid", "invalid panel position",
+     "posición de panel no válida", "パネル位置が無効です", "面板位置无效"},
     {"dmsNotFound", "dms tidak ditemukan", "dms not found",
      "dms no encontrado", "dms が見つかりません", "未找到 dms"},
     {"openedDmsSettings", "pengaturan DMS dibuka", "opened DMS settings",
