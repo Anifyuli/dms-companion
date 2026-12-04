@@ -287,6 +287,21 @@ bar config receives
 and DMS is also updated through
 .BR "dms ipc call bar setPosition" .
 .TP
+.B panel reveal-corners
+.I on|off|status
+Restrict hover reveal to the bar corners by writing
+.B revealCornersOnly
+into the matching
+.I settings.json
+bar config. This requires a DMS shell patched to honor the field; stock DMS
+ignores it.
+.TP
+.B panel reveal-corner-size
+.I px
+Set
+.B revealCornerSize
+(24-1200), the width of the corner reveal zone at each end of the bar.
+.TP
 .B bluetooth apply-saved
 Find the newest regular
 .I /home/*/.local/state/bluetooth/power

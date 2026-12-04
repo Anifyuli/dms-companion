@@ -31,6 +31,8 @@ grep -q '^panel.fullscreen_only=false$' "$tmp/out"
 grep -q '^panel.reveal_delay=150$' "$tmp/out"
 grep -q '^dms.bar=visible$' "$tmp/out"
 grep -q '^dms.bar.position=' "$tmp/out"
+grep -q '^dms.bar.revealCornersOnly=false$' "$tmp/out"
+grep -q '^dms.bar.revealCornerSize=160$' "$tmp/out"
 
 run_panel disable >/dev/null
 grep -q '^autohide=false$' "$tmp/config/dms-companion/panel.conf"
@@ -82,6 +84,33 @@ if run_panel position middle >"$tmp/badpos" 2>&1; then
     exit 1
 fi
 grep -q 'position must be top|bottom|left|right' "$tmp/badpos"
+
+run_panel reveal-corners status >"$tmp/corners"
+grep -q '^dms.bar.revealCornersOnly=' "$tmp/corners"
+
+run_panel reveal-corners on >/dev/null
+jq -e '.barConfigs[0].revealCornersOnly == true' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel reveal-corner-size 240 >/dev/null
+jq -e '.barConfigs[0].revealCornerSize == 240' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel reveal-corners off >/dev/null
+jq -e '.barConfigs[0].revealCornersOnly == false' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+if run_panel reveal-corners bogus >"$tmp/badcorners" 2>&1; then
+    echo 'panel reveal-corners accepted an invalid mode' >&2
+    exit 1
+fi
+grep -q 'reveal-corners must be on|off|status' "$tmp/badcorners"
+
+if run_panel reveal-corner-size 10 >"$tmp/badsize" 2>&1; then
+    echo 'panel reveal-corner-size accepted an out-of-range value' >&2
+    exit 1
+fi
+grep -q 'reveal-corner-size must be 24-1200' "$tmp/badsize"
 
 if run_panel delay 9000 >"$tmp/bad" 2>&1; then
     echo 'panel delay accepted an out-of-range value' >&2

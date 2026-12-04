@@ -338,7 +338,10 @@ Mode dipetakan ke field DMS:
 `enable`, `disable`, `fullscreen`, `delay`, `target`, dan `reload` menyimpan config
 lalu menerapkannya. `position <edge>` memindahkan bar DMS yang dipilih ke `top`,
 `bottom`, `left`, atau `right` lewat `settings.json` dan `dms ipc call bar
-setPosition`. Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
+setPosition`. `reveal-corners on|off|status` dan `reveal-corner-size <px>`
+(24-1200) menulis `revealCornersOnly` dan `revealCornerSize` ke config bar yang
+sama; keduanya baru berpengaruh pada shell DMS yang sudah dipatch mengenali
+field tersebut (DMS bawaan mengabaikannya). Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
 cocok ditambal secara atomik dengan `jq` dan disimpan salinan `.bak`-nya, lalu
 menerima `autoHide`, `autoHideDelay`, dan `hideOnFullscreen`. Tanpa file itu, CLI
 memakai fallback `dms ipc call bar autoHide|manualHide`; `fullscreen` memakai

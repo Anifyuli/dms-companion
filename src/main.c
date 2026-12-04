@@ -3007,6 +3007,73 @@ static int panel_ipc(const char *function, const DmsPanelConfig *config, Buffer 
     return panel_ipc_extra(function, config, NULL, output);
 }
 
+static int panel_read_reveal_fields(const DmsPanelConfig *config, Buffer *output)
+{
+    static const char script[] =
+        "settings=\"$1\"\n"
+        "if [ ! -f \"$settings\" ]; then\n"
+        "  printf '%s\\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160'\n"
+        "  exit 0\n"
+        "fi\n"
+        "jq -r --arg selector \"$2\" --arg value \"$3\" '\n"
+        "  (if $selector == \"index\" then .barConfigs[($value|tonumber)]\n"
+        "   else (.barConfigs // [] | map(select(.[$selector] == $value)) | .[0]) end) as $bar |\n"
+        "  \"dms.bar.revealCornersOnly=\\(($bar.revealCornersOnly // false) | tostring)\",\n"
+        "  \"dms.bar.revealCornerSize=\\(($bar.revealCornerSize // 160) | tostring)\"\n"
+        "' \"$settings\" 2>/dev/null ||\n"
+        "  printf '%s\\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown'\n";
+    char *path = config_path("dms/settings.json");
+    const char *argv[] = {"sh",  "-c",   script,   "sh",     path,
+                          config->selector, config->value, NULL};
+    int status;
+
+    status = run_command(argv, NULL, output, NULL);
+    free(path);
+    return status;
+}
+
+static int panel_patch_bar_field(const DmsPanelConfig *config, const char *field,
+                                 const char *json_value)
+{
+    static const char script[] =
+        "[ -f \"$1\" ] || exit 1\n"
+        "tmp=$(mktemp \"$(dirname \"$1\")/.settings.XXXXXX\") || exit 1\n"
+        "cp -p \"$1\" \"$1.bak\" 2>/dev/null || true\n"
+        "if jq --arg selector \"$2\" --arg value \"$3\" --arg field \"$4\" "
+        "--argjson val \"$5\" '\n"
+        "  .barConfigs |= (\n"
+        "    if $selector == \"index\" then\n"
+        "      (if .[($value|tonumber)] != null then "
+        ".[($value|tonumber)] |= (.[$field] = $val) else . end)\n"
+        "    else\n"
+        "      map(if .[$selector] == $value then .[$field] = $val else . end)\n"
+        "    end)\n"
+        "' \"$1\" > \"$tmp\"; then\n"
+        "  mv \"$tmp\" \"$1\"\n"
+        "else\n"
+        "  rm -f \"$tmp\"\n"
+        "  exit 1\n"
+        "fi\n";
+    char *path = config_path("dms/settings.json");
+    Buffer error = {0};
+    const char *argv[] = {"sh",  "-c",   script,   "sh",     path,
+                          config->selector, config->value, field, json_value,
+                          NULL};
+    int status;
+
+    if (access(path, F_OK) != 0) {
+        free(path);
+        return 1;
+    }
+    status = run_command(argv, NULL, NULL, &error);
+    if (status != 0 && error.data && *error.data) {
+        fprintf(stderr, "dms-companion: cannot patch DMS settings: %s", error.data);
+    }
+    buffer_free(&error);
+    free(path);
+    return status;
+}
+
 static int panel_print_status(const DmsPanelConfig *config)
 {
     char value[256] = "";
@@ -3036,6 +3103,18 @@ static int panel_print_status(const DmsPanelConfig *config)
         printf("dms.bar.position=%s\n", *position ? position : "unknown");
     }
     buffer_free(&position_output);
+
+    {
+        Buffer reveal = {0};
+        if (panel_read_reveal_fields(config, &reveal) == 0 && reveal.data &&
+            *reveal.data) {
+            fputs(reveal.data, stdout);
+        } else {
+            puts("dms.bar.revealCornersOnly=unknown");
+            puts("dms.bar.revealCornerSize=unknown");
+        }
+        buffer_free(&reveal);
+    }
     return status;
 }
 
@@ -3275,6 +3354,51 @@ static int panel_command(int argc, char **argv)
         }
         return panel_position_apply(&config, argv[3], position);
     }
+    if (argc == 4 && strcmp(argv[2], "reveal-corners") == 0) {
+        const char *json_value;
+
+        if (strcmp(argv[3], "status") == 0) {
+            Buffer fields = {0};
+            panel_read_reveal_fields(&config, &fields);
+            if (fields.data && *fields.data) {
+                fputs(fields.data, stdout);
+            } else {
+                puts("dms.bar.revealCornersOnly=unknown");
+                puts("dms.bar.revealCornerSize=unknown");
+            }
+            buffer_free(&fields);
+            return 0;
+        }
+        if (strcmp(argv[3], "on") == 0) {
+            json_value = "true";
+        } else if (strcmp(argv[3], "off") == 0) {
+            json_value = "false";
+        } else {
+            fprintf(stderr, "dms-companion: reveal-corners must be on|off|status\n");
+            return 2;
+        }
+        status = panel_patch_bar_field(&config, "revealCornersOnly", json_value);
+        if (status == 0) {
+            puts("panel reveal corners applied to DMS settings");
+        }
+        return status;
+    }
+    if (argc == 4 && strcmp(argv[2], "reveal-corner-size") == 0) {
+        char *end = NULL;
+        long pixels = strtol(argv[3], &end, 10);
+        char json[24];
+
+        if (!end || *end != '\0' || pixels < 24 || pixels > 1200) {
+            fprintf(stderr, "dms-companion: reveal-corner-size must be 24-1200 px\n");
+            return 2;
+        }
+        snprintf(json, sizeof(json), "%ld", pixels);
+        status = panel_patch_bar_field(&config, "revealCornerSize", json);
+        if (status == 0) {
+            puts("panel reveal corner size applied to DMS settings");
+        }
+        return status;
+    }
     usage(stderr);
     return 2;
 }
@@ -3320,6 +3444,10 @@ static void usage(FILE *stream)
           "  panel delay <ms>          Set reveal delay (0-5000 ms)\n"
           "  panel target <sel> <val>  Choose DMS bar by id, name, or index\n"
           "  panel position <edge>     Move DMS bar to top, bottom, left, or right\n"
+          "  panel reveal-corners <on|off|status>\n"
+          "                           Restrict hover reveal to the bar corners\n"
+          "  panel reveal-corner-size <px>\n"
+          "                           Corner reveal zone size (24-1200 px)\n"
           "\n"
           "Files:\n"
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"

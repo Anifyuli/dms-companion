@@ -117,6 +117,18 @@ panel_val=$(sed -n 's/^value=//p' "$panel_conf" 2>/dev/null | tail -n 1)
 [ -n "$panel_val" ] || panel_val=0
 panel_pos=$(timeout 3 dms ipc call bar getPosition "$panel_sel" "$panel_val" 2>/dev/null | tr -d '"[:space:]')
 printf 'dms.bar.position=%s\n' "$panel_pos"
+dms_settings="${XDG_CONFIG_HOME:-$HOME/.config}/dms/settings.json"
+if [ -f "$dms_settings" ]; then
+  jq -r --arg sel "$panel_sel" --arg val "$panel_val" '
+    (if $sel == "index" then .barConfigs[($val|tonumber)]
+     else (.barConfigs // [] | map(select(.[$sel] == $val)) | .[0]) end) as $bar |
+    "dms.bar.revealCornersOnly=\(($bar.revealCornersOnly // false) | tostring)",
+    "dms.bar.revealCornerSize=\(($bar.revealCornerSize // 160) | tostring)"' \
+    "$dms_settings" 2>/dev/null ||
+    printf '%s\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown'
+else
+  printf '%s\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160'
+fi
 )SH";
 
 // Reads live DMS settings/theme through IPC and jq. No config file is written.
@@ -757,6 +769,24 @@ bool CompanionBridge::setPanelPosition(const QString &position)
     return true;
 }
 
+bool CompanionBridge::setPanelCornerReveal(bool on)
+{
+    run(QStringList() << QStringLiteral("panel") << QStringLiteral("reveal-corners")
+                      << (on ? QStringLiteral("on") : QStringLiteral("off")));
+    return true;
+}
+
+bool CompanionBridge::setPanelCornerSize(int pixels)
+{
+    if (pixels < 24 || pixels > 1200) {
+        appendLog(lt("invalidPanelCorner"));
+        return false;
+    }
+    run(QStringList() << QStringLiteral("panel") << QStringLiteral("reveal-corner-size")
+                      << QString::number(pixels));
+    return true;
+}
+
 QString CompanionBridge::libreOfficeFamily() const
 {
     const QString path = configDir(QStringLiteral("dms-companion")) +
@@ -827,6 +857,8 @@ const LogText kLogTexts[] = {
      "valor de barra no válido", "バー値が無効です", "栏位值无效"},
     {"invalidPanelPosition", "posisi panel tidak valid", "invalid panel position",
      "posición de panel no válida", "パネル位置が無効です", "面板位置无效"},
+    {"invalidPanelCorner", "ukuran zona sudut tidak valid", "invalid corner zone size",
+     "tamaño de zona de esquina no válido", "コーナーゾーンサイズが無効です", "角落区域大小无效"},
     {"dmsNotFound", "dms tidak ditemukan", "dms not found",
      "dms no encontrado", "dms が見つかりません", "未找到 dms"},
     {"openedDmsSettings", "pengaturan DMS dibuka", "opened DMS settings",

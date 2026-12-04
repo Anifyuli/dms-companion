@@ -116,6 +116,44 @@ Item {
 
             SettingRow {
                 style: page.style
+                title: page.tr.t("panelCornerReveal")
+                subtitle: page.tr.t("panelCornerRevealHint")
+                DuxSwitch {
+                    id: cornerSwitch
+                    style: page.style
+                    checked: String(companion.status["dms.bar.revealCornersOnly"] || "") === "true"
+                    enabled: !companion.busy
+                    onToggled: function(desired) {
+                        companion.setPanelCornerReveal(desired)
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
+                title: page.tr.t("panelCornerSize")
+                subtitle: page.tr.t("panelCornerSizeHint")
+                DuxNumberStepper {
+                    id: cornerSizeStepper
+                    style: page.style
+                    Layout.preferredWidth: 200
+                    minimum: 24
+                    maximum: 1200
+                    step: 20
+                    suffix: " px"
+                    value: {
+                        var raw = parseInt(companion.status["dms.bar.revealCornerSize"])
+                        return isNaN(raw) ? 160 : raw
+                    }
+                    enabled: !companion.busy && cornerSwitch.checked
+                    onRequested: function(next) {
+                        companion.setPanelCornerSize(next)
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
                 title: page.tr.t("revealDelay")
                 DuxField {
                     id: delayField

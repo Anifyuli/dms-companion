@@ -333,7 +333,10 @@ Modes map to DMS fields:
 `enable`, `disable`, `fullscreen`, `delay`, `target`, and `reload` save the config
 and apply it. `position <edge>` moves the selected DMS bar to `top`, `bottom`,
 `left`, or `right` through `settings.json` and `dms ipc call bar setPosition`.
-When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS
+`reveal-corners on|off|status` and `reveal-corner-size <px>` (24-1200) write
+`revealCornersOnly` and `revealCornerSize` into the same bar config; they only
+take effect on a DMS shell patched to honor those fields (stock DMS ignores
+them). When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS
 bar config is patched atomically with `jq`, keeping a `.bak` copy, and receives
 `autoHide`, `autoHideDelay`, and `hideOnFullscreen`. Without that file, the CLI
 falls back to `dms ipc call bar autoHide|manualHide`; `fullscreen` uses
