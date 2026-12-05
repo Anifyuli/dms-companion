@@ -413,7 +413,7 @@ prints those values plus the selected DMS bar status and corner reveal fields. `
 `revealCornersOnly`/`revealCornerSize` into the bar config and only take effect
 on a DMS shell patched to honor them (stock DMS ignores the fields).
 `reveal-ignore <ids|clear|status>` writes `revealIgnoreApps`, a comma-separated
-list of app id substrings where hover reveal stays off.
+list of app id substrings where the bar stays hidden while that app is focused.
 
 When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS bar config is
 patched atomically with `jq` (a `.bak` copy is kept): `autoHide`,

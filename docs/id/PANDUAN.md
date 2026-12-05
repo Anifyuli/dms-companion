@@ -340,8 +340,8 @@ lalu menerapkannya. `reveal-corners on|off|status` dan `reveal-corner-size <px>`
 (24-1200) menulis `revealCornersOnly` dan `revealCornerSize` ke config bar yang
 sama; keduanya baru berpengaruh pada shell DMS yang sudah dipatch mengenali
 field tersebut (DMS bawaan mengabaikannya). `reveal-ignore <ids|clear|status>`
-menulis `revealIgnoreApps`, daftar substring app id dipisah koma tempat hover
-reveal tetap mati (shell patch tetap diperlukan). Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
+menulis `revealIgnoreApps`, daftar substring app id dipisah koma tempat bar
+disembunyikan selama aplikasi itu fokus (shell patch tetap diperlukan). Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
 cocok ditambal secara atomik dengan `jq` dan disimpan salinan `.bak`-nya, lalu
 menerima `autoHide`, `autoHideDelay`, dan `hideOnFullscreen`. Tanpa file itu, CLI
 memakai fallback `dms ipc call bar autoHide|manualHide`; `fullscreen` memakai
