@@ -342,7 +342,8 @@ lalu menerapkannya. `reveal-corners on|off|status` dan `reveal-corner-size <px>`
 sama; keduanya baru berpengaruh pada shell DMS yang sudah dipatch mengenali
 field tersebut (DMS bawaan mengabaikannya). `reveal-ignore <ids|clear|status>`
 menulis `revealIgnoreApps`, daftar substring app id dipisah koma tempat bar
-disembunyikan selama aplikasi itu fokus (shell patch tetap diperlukan).
+bersembunyi otomatis selama aplikasi itu fokus — reveal hover tetap
+berfungsi (shell patch tetap diperlukan).
 
 ### Overlay shell yang dipatch
 

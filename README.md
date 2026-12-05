@@ -415,7 +415,7 @@ prints those values plus the selected DMS bar status and corner reveal fields. `
 `revealCornersOnly`/`revealCornerSize` into the bar config and only take effect
 on a DMS shell patched to honor them (stock DMS ignores the fields).
 `reveal-ignore <ids|clear|status>` writes `revealIgnoreApps`, a comma-separated
-list of app id substrings where the bar stays hidden while that app is focused.
+list of app id substrings where the bar auto-hides while that app is focused (hover reveal still works).
 
 ### `shell status|apply|restore`
 
