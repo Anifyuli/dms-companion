@@ -14,7 +14,7 @@ cat >"$tmp/bin/systemctl" <<EOF
 #!/bin/sh
 printf '%s\n' "\$*" >>"$tmp/systemctl.log"
 if [ "\$1" = "--user" ] && [ "\$2" = "show" ]; then
-    printf 'Environment=DMS_SHELL_DIR=%s/dms-shell/custom\n' "$tmp/xdg"
+    printf 'Environment=DMS_SHELL_DIR=%s/dms-shell/companion\n' "$tmp/xdg"
 fi
 exit 0
 EOF
@@ -42,7 +42,7 @@ run_shell() {
         "$bin" shell "$@"
 }
 
-overlay="$tmp/xdg/dms-shell/custom"
+overlay="$tmp/xdg/dms-shell/companion"
 
 "$bin" --help >"$tmp/help"
 grep -q 'shell status' "$tmp/help"
@@ -55,7 +55,7 @@ grep -q '^dms.shell.upstream.present=true$' "$tmp/out"
 grep -q '^dms.shell.overlay.present=false$' "$tmp/out"
 grep -q '^dms.shell.dbar-body=missing$' "$tmp/out"
 grep -q '^dms.shell.keyutils=missing$' "$tmp/out"
-grep -q '^dms.shell.env=custom$' "$tmp/out"
+grep -q '^dms.shell.env=companion$' "$tmp/out"
 
 run_shell apply >"$tmp/apply.out"
 grep -q 'dbar-body applied' "$tmp/apply.out"

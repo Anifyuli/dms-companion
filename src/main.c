@@ -3426,7 +3426,7 @@ static char *dms_upstream_dir(void)
 
 static char *shell_overlay_dir(void)
 {
-    return xdg_data_path("dms-shell/custom");
+    return xdg_data_path("dms-shell/companion");
 }
 
 static bool fs_exists(const char *path)
@@ -3588,7 +3588,8 @@ static int shell_patch_state(const char *upstream, const char *overlay,
 }
 
 static int shell_collect_patches(const char *dir, char names[][256],
-                                 char targets[][PATH_MAX], int *count, int max)
+                                 char targets[][PATH_MAX], char files[][PATH_MAX],
+                                 int *count, int max)
 {
     DIR *d = opendir(dir);
     struct dirent *e;
@@ -3613,9 +3614,58 @@ static int shell_collect_patches(const char *dir, char names[][256],
         }
         snprintf(names[n], 256, "%.*s", (int)(len - 6), e->d_name);
         snprintf(targets[n], PATH_MAX, "%s", target);
+        snprintf(files[n], PATH_MAX, "%s", path);
         n++;
     }
     closedir(d);
+    *count = n;
+    return n > 0 ? 0 : -1;
+}
+
+static int shell_collect_all_patches(char names[][256], char targets[][PATH_MAX],
+                                     char files[][PATH_MAX], int *count, int max)
+{
+    static const char *dirs[] = {
+        "/usr/share/dms-companion/shell",
+        NULL
+    };
+    char names2[32][256];
+    char targets2[32][PATH_MAX];
+    char files2[32][PATH_MAX];
+    char *user_dir = data_path("shell");
+    int n = 0;
+    int i;
+
+    /* User/data dir first so dev checkouts and local overrides win. */
+    if (user_dir && shell_collect_patches(user_dir, names, targets, files, &n, max) != 0) {
+        n = 0;
+    }
+    free(user_dir);
+    for (i = 0; dirs[i] && n < max; i++) {
+        int m = 0;
+        int j;
+
+        if (shell_collect_patches(dirs[i], names2, targets2, files2, &m, 32) != 0) {
+            continue;
+        }
+        for (j = 0; j < m && n < max; j++) {
+            int k;
+            bool dup = false;
+
+            for (k = 0; k < n; k++) {
+                if (strcmp(names[k], names2[j]) == 0) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                snprintf(names[n], 256, "%s", names2[j]);
+                snprintf(targets[n], PATH_MAX, "%s", targets2[j]);
+                snprintf(files[n], PATH_MAX, "%s", files2[j]);
+                n++;
+            }
+        }
+    }
     *count = n;
     return n > 0 ? 0 : -1;
 }
@@ -3674,9 +3724,9 @@ static int shell_print_status(void)
 {
     char *upstream = dms_upstream_dir();
     char *overlay = shell_overlay_dir();
-    char *patch_dir = data_path("shell");
     static char names[32][256];
     static char targets[32][PATH_MAX];
+    static char files[32][PATH_MAX];
     int count = 0;
     int i;
 
@@ -3684,7 +3734,7 @@ static int shell_print_status(void)
     printf("dms.shell.upstream.present=%s\n", fs_is_dir(upstream) ? "true" : "false");
     printf("dms.shell.overlay=%s\n", overlay);
     printf("dms.shell.overlay.present=%s\n", fs_is_dir(overlay) ? "true" : "false");
-    if (shell_collect_patches(patch_dir, names, targets, &count, 32) == 0) {
+    if (shell_collect_all_patches(names, targets, files, &count, 32) == 0) {
         for (i = 0; i < count; i++) {
             char state[32];
             shell_patch_state(upstream, overlay, targets[i], state, sizeof(state));
@@ -3703,12 +3753,12 @@ static int shell_print_status(void)
         buffer_free(&err);
         env = out.data ? out.data : "";
         printf("dms.shell.env=%s\n",
-               strstr(env, "DMS_SHELL_DIR=") ? "custom" : "stock");
+               !strstr(env, "DMS_SHELL_DIR=") ? "stock"
+               : strstr(env, overlay) ? "companion" : "other");
         buffer_free(&out);
     }
     free(upstream);
     free(overlay);
-    free(patch_dir);
     return 0;
 }
 
@@ -3716,9 +3766,9 @@ static int shell_apply(void)
 {
     char *upstream = dms_upstream_dir();
     char *overlay = shell_overlay_dir();
-    char *patch_dir = data_path("shell");
     static char names[32][256];
     static char targets[32][PATH_MAX];
+    static char files[32][PATH_MAX];
     int count = 0;
     int i;
     int rc = 0;
@@ -3727,14 +3777,12 @@ static int shell_apply(void)
         fprintf(stderr, "dms-companion: DMS shell not found at %s\n", upstream);
         free(upstream);
         free(overlay);
-        free(patch_dir);
         return 1;
     }
-    if (shell_collect_patches(patch_dir, names, targets, &count, 32) != 0) {
-        fprintf(stderr, "dms-companion: no shell patches bundled under %s\n", patch_dir);
+    if (shell_collect_all_patches(names, targets, files, &count, 32) != 0) {
+        fprintf(stderr, "dms-companion: no shell patches bundled\n");
         free(upstream);
         free(overlay);
-        free(patch_dir);
         return 1;
     }
     mkdir_p(overlay);
@@ -3759,7 +3807,7 @@ static int shell_apply(void)
 
         snprintf(upfile, sizeof(upfile), "%s/%s", upstream, targets[i]);
         snprintf(ovfile, sizeof(ovfile), "%s/%s", overlay, targets[i]);
-        snprintf(patchpath, sizeof(patchpath), "%s/%s.patch", patch_dir, names[i]);
+        snprintf(patchpath, sizeof(patchpath), "%s", files[i]);
         if (!fs_is_dir(upstream) || access(upfile, R_OK) != 0) {
             fprintf(stderr, "dms-companion: patch %s target missing upstream: %s\n",
                     names[i], targets[i]);
@@ -3819,7 +3867,6 @@ static int shell_apply(void)
     }
     free(upstream);
     free(overlay);
-    free(patch_dir);
     return rc;
 }
 
@@ -3827,18 +3874,17 @@ static int shell_restore(void)
 {
     char *upstream = dms_upstream_dir();
     char *overlay = shell_overlay_dir();
-    char *patch_dir = data_path("shell");
     static char names[32][256];
     static char targets[32][PATH_MAX];
+    static char files[32][PATH_MAX];
     int count = 0;
     int i;
     int rc = 0;
 
-    if (shell_collect_patches(patch_dir, names, targets, &count, 32) != 0) {
-        fprintf(stderr, "dms-companion: no shell patches bundled under %s\n", patch_dir);
+    if (shell_collect_all_patches(names, targets, files, &count, 32) != 0) {
+        fprintf(stderr, "dms-companion: no shell patches bundled\n");
         free(upstream);
         free(overlay);
-        free(patch_dir);
         return 1;
     }
     for (i = 0; i < count; i++) {
@@ -3866,7 +3912,6 @@ static int shell_restore(void)
     }
     free(upstream);
     free(overlay);
-    free(patch_dir);
     return rc;
 }
 

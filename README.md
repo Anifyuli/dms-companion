@@ -421,7 +421,7 @@ list of app id substrings where the bar stays hidden while that app is focused.
 
 The corner-reveal and per-app ignore features (plus the plain keycap style)
 require a patched DMS shell. `shell apply` rebuilds the overlay at
-`$XDG_DATA_HOME/dms-shell/custom`: every upstream file is symlinked except the
+`$XDG_DATA_HOME/dms-shell/companion`: every upstream file is symlinked except the
 bundled patch targets (`Modules/DBar/DBarBody.qml`, `Common/KeyUtils.js`),
 which are refreshed from `/usr/share/quickshell/dms` and patched with the
 `.patch` files shipped in `share/dms-companion/shell/`. It also writes a

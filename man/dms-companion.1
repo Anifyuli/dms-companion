@@ -313,7 +313,7 @@ points at the overlay.
 .TP
 .B shell apply
 Rebuild the overlay at
-.IR $XDG_DATA_HOME/dms-shell/custom .
+.IR $XDG_DATA_HOME/dms-shell/companion .
 Every upstream entry is symlinked except the bundled patch targets, which
 are refreshed from
 .I /usr/share/quickshell/dms
@@ -661,7 +661,7 @@ Bluetooth state user unit.
 Bundled DMS shell patches applied by
 .BR "dms-companion shell apply" .
 .TP
-.I ~/.local/share/dms-shell/custom
+.I ~/.local/share/dms-shell/companion
 Symlink-farm overlay produced by
 .BR "dms-companion shell apply" ;
 patched files stay real, everything else links to

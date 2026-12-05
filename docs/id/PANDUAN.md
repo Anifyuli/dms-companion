@@ -348,7 +348,7 @@ disembunyikan selama aplikasi itu fokus (shell patch tetap diperlukan).
 
 Fitur reveal sudut, abaikan per aplikasi, dan keycap polos memerlukan shell
 DMS yang dipatch. `dms-companion shell apply` membangun ulang overlay di
-`$XDG_DATA_HOME/dms-shell/custom`: file upstream di-symlink sementara target
+`$XDG_DATA_HOME/dms-shell/companion`: file upstream di-symlink sementara target
 patch disegarkan dari `/usr/share/quickshell/dms` lalu dipatch. Perintah ini
 juga menulis drop-in `dms.service.d` untuk `DMS_SHELL_DIR` dan me-restart
 `dms.service`. `shell status` melaporkan status tiap patch; `shell restore`

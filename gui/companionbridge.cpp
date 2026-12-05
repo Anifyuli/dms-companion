@@ -130,7 +130,7 @@ if [ -f "$dms_settings" ]; then
 else
   printf '%s\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160' 'dms.bar.revealIgnoreApps='
 fi
-shell_dir="${XDG_DATA_HOME:-$HOME/.local/share}/dms-shell/custom"
+shell_dir="${XDG_DATA_HOME:-$HOME/.local/share}/dms-shell/companion"
 shell_patched=true
 for f in Modules/DBar/DBarBody.qml Common/KeyUtils.js; do
   up="/usr/share/quickshell/dms/$f"

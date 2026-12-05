@@ -349,7 +349,7 @@ commands, or override fullscreen from userspace.
 
 Corner reveal, per-app reveal ignore, and the plain keycap style need a
 patched DMS shell. `dms-companion shell apply` rebuilds the overlay at
-`$XDG_DATA_HOME/dms-shell/custom`: upstream files are symlinked while the
+`$XDG_DATA_HOME/dms-shell/companion`: upstream files are symlinked while the
 bundled patch targets are refreshed from `/usr/share/quickshell/dms` and
 patched. It also writes a `dms.service.d` drop-in for `DMS_SHELL_DIR` and
 try-restarts `dms.service`. `shell status` reports per-patch state;
