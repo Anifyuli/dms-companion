@@ -124,11 +124,12 @@ if [ -f "$dms_settings" ]; then
      else (.barConfigs // [] | map(select(.[$sel] == $val)) | .[0]) end) as $bar |
     "dms.bar.revealCornersOnly=\(($bar.revealCornersOnly // false) | tostring)",
     "dms.bar.revealCornerSize=\(($bar.revealCornerSize // 160) | tostring)",
-    "dms.bar.revealIgnoreApps=\((($bar.revealIgnoreApps // []) | join(",")))"' \
+    "dms.bar.revealIgnoreApps=\((($bar.revealIgnoreApps // []) | join(",")))",
+    "dms.bar.revealSuppressed=\(($bar.revealSuppressed // false) | tostring)"' \
     "$dms_settings" 2>/dev/null ||
-    printf '%s\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown' 'dms.bar.revealIgnoreApps=unknown'
+    printf '%s\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown' 'dms.bar.revealIgnoreApps=unknown' 'dms.bar.revealSuppressed=unknown'
 else
-  printf '%s\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160' 'dms.bar.revealIgnoreApps='
+  printf '%s\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160' 'dms.bar.revealIgnoreApps=' 'dms.bar.revealSuppressed=false'
 fi
 shell_dir="${XDG_DATA_HOME:-$HOME/.local/share}/dms-shell/companion"
 shell_patched=true
@@ -813,6 +814,13 @@ bool CompanionBridge::setPanelRevealIgnore(const QString &list)
     }
     run(QStringList() << QStringLiteral("panel") << QStringLiteral("reveal-ignore")
                       << (cleaned.isEmpty() ? QStringLiteral("clear") : cleaned));
+    return true;
+}
+
+bool CompanionBridge::setPanelSuppress(bool suppressed)
+{
+    run(QStringList() << QStringLiteral("panel") << QStringLiteral("suppress")
+                      << (suppressed ? QStringLiteral("on") : QStringLiteral("off")));
     return true;
 }
 

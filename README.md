@@ -62,7 +62,7 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
 | One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
-| Inspect/apply panel autohide, reveal delay, and corner reveal | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` | no |
+| Inspect/apply panel autohide, reveal delay, and corner reveal | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore\|suppress` | no |
 | Rebuild/revert the patched DMS shell overlay | `dms-companion shell status\|apply\|restore` | no |
 | Control the desktop from a Material GUI: splash editor, actions, panel, keybinds, status | `dms-companion-gui` | no |
 
@@ -179,7 +179,7 @@ dms-companion libreoffice-icons apply|list|daemon
 dms-companion kitty apply|daemon
 dms-companion kvantum apply|daemon
 dms-companion bluetooth apply-saved|toggle|daemon|root-fix
-dms-companion panel status|reload|enable|disable|fullscreen|delay|target|reveal-corners|reveal-corner-size|reveal-ignore
+dms-companion panel status|reload|enable|disable|fullscreen|delay|target|reveal-corners|reveal-corner-size|reveal-ignore|suppress
 dms-companion shell status|apply|restore
 ```
 
@@ -404,7 +404,7 @@ blocks. The early systemd unit still restores the saved power at boot, so
 auto-enabling the adapter is unnecessary and would override an off preference
 after resume. Run it once; it prompts through `pkexec`.
 
-### `panel status|reload|enable|disable|fullscreen|delay|target|reveal-corners|reveal-corner-size|reveal-ignore`
+### `panel status|reload|enable|disable|fullscreen|delay|target|reveal-corners|reveal-corner-size|reveal-ignore|suppress`
 
 Panel configuration lives in `$XDG_CONFIG_HOME/dms-companion/panel.conf`:
 `autohide`, `fullscreen_only`, `reveal_delay`, `selector`, and `value`. `status`
@@ -416,6 +416,7 @@ prints those values plus the selected DMS bar status and corner reveal fields. `
 on a DMS shell patched to honor them (stock DMS ignores the fields).
 `reveal-ignore <ids|clear|status>` writes `revealIgnoreApps`, a comma-separated
 list of app id substrings where the bar auto-hides while that app is focused (hover reveal still works).
+`suppress on|off|toggle|status` writes `revealSuppressed`, a manual override that hides the bar regardless of the focused app — handy as a keybind while a VM is fullscreen.
 
 ### `shell status|apply|restore`
 

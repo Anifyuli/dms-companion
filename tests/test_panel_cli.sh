@@ -25,6 +25,7 @@ grep -q 'panel delay' "$tmp/help"
 grep -q 'panel fullscreen' "$tmp/help"
 grep -q 'panel reveal-corners' "$tmp/help"
 grep -q 'panel reveal-ignore' "$tmp/help"
+grep -q 'panel suppress' "$tmp/help"
 
 run_panel status >"$tmp/out"
 grep -q '^panel.autohide=true$' "$tmp/out"
@@ -104,6 +105,22 @@ jq -e '.barConfigs[0].revealCornersOnly == true' \
 
 run_panel reveal-corner-size 240 >/dev/null
 jq -e '.barConfigs[0].revealCornerSize == 240' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel suppress on >/dev/null
+jq -e '.barConfigs[0].revealSuppressed == true' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel suppress toggle >/dev/null
+jq -e '.barConfigs[0].revealSuppressed == false' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel suppress toggle >/dev/null
+jq -e '.barConfigs[0].revealSuppressed == true' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel suppress off >/dev/null
+jq -e '.barConfigs[0].revealSuppressed == false' \
     "$tmp/config/dms/settings.json" >/dev/null
 
 run_panel reveal-corners off >/dev/null

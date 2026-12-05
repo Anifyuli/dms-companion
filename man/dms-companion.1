@@ -301,6 +301,16 @@ window's app id matches, the bar auto-hides (hover reveal still works,
 useful for apps with internal fullscreen like virt-manager). Requires a
 DMS shell patched to honor the field.
 .TP
+.B panel suppress
+.I on|off|toggle|status
+Write
+.B revealSuppressed
+into the matching
+.I settings.json
+bar config: a manual override that hides the bar (autohide-style, hover
+reveal still works) regardless of the focused app. Useful as a keybind
+while a VM is fullscreen.
+.TP
 .B shell status
 Print the patched-shell overlay state: upstream and overlay paths, each
 bundled patch's state

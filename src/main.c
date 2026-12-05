@@ -3013,7 +3013,7 @@ static int panel_read_reveal_fields(const DmsPanelConfig *config, Buffer *output
         "settings=\"$1\"\n"
         "if [ ! -f \"$settings\" ]; then\n"
         "  printf '%s\\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160' \\\n"
-        "    'dms.bar.revealIgnoreApps='\n"
+        "    'dms.bar.revealIgnoreApps=' 'dms.bar.revealSuppressed=false'\n"
         "  exit 0\n"
         "fi\n"
         "jq -r --arg selector \"$2\" --arg value \"$3\" '\n"
@@ -3021,10 +3021,11 @@ static int panel_read_reveal_fields(const DmsPanelConfig *config, Buffer *output
         "   else (.barConfigs // [] | map(select(.[$selector] == $value)) | .[0]) end) as $bar |\n"
         "  \"dms.bar.revealCornersOnly=\\(($bar.revealCornersOnly // false) | tostring)\",\n"
         "  \"dms.bar.revealCornerSize=\\(($bar.revealCornerSize // 160) | tostring)\",\n"
-        "  \"dms.bar.revealIgnoreApps=\\((($bar.revealIgnoreApps // []) | join(\",\")))\"\n"
+        "  \"dms.bar.revealIgnoreApps=\\((($bar.revealIgnoreApps // []) | join(\",\")))\",\n"
+        "  \"dms.bar.revealSuppressed=\\(($bar.revealSuppressed // false) | tostring)\"\n"
         "' \"$settings\" 2>/dev/null ||\n"
         "  printf '%s\\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown' \\\n"
-        "    'dms.bar.revealIgnoreApps=unknown'\n";
+        "    'dms.bar.revealIgnoreApps=unknown' 'dms.bar.revealSuppressed=unknown'\n";
     char *path = config_path("dms/settings.json");
     const char *argv[] = {"sh",  "-c",   script,   "sh",     path,
                           config->selector, config->value, NULL};
@@ -3116,6 +3117,7 @@ static int panel_print_status(const DmsPanelConfig *config)
             puts("dms.bar.revealCornersOnly=unknown");
             puts("dms.bar.revealCornerSize=unknown");
             puts("dms.bar.revealIgnoreApps=unknown");
+            puts("dms.bar.revealSuppressed=unknown");
         }
         buffer_free(&reveal);
     }
@@ -3277,6 +3279,7 @@ static int panel_command(int argc, char **argv)
                 puts("dms.bar.revealCornersOnly=unknown");
                 puts("dms.bar.revealCornerSize=unknown");
                 puts("dms.bar.revealIgnoreApps=unknown");
+                puts("dms.bar.revealSuppressed=unknown");
             }
             buffer_free(&fields);
             return 0;
@@ -3338,6 +3341,7 @@ static int panel_command(int argc, char **argv)
                 puts("dms.bar.revealCornersOnly=unknown");
                 puts("dms.bar.revealCornerSize=unknown");
                 puts("dms.bar.revealIgnoreApps=unknown");
+                puts("dms.bar.revealSuppressed=unknown");
             }
             buffer_free(&fields);
             return 0;
@@ -3353,6 +3357,57 @@ static int panel_command(int argc, char **argv)
         status = panel_patch_bar_field(&config, "revealCornersOnly", json_value);
         if (status == 0) {
             puts("panel reveal corners applied to DMS settings");
+        }
+        return status;
+    }
+    if (argc == 4 && strcmp(argv[2], "suppress") == 0) {
+        const char *json_value = NULL;
+
+        if (strcmp(argv[3], "status") == 0) {
+            Buffer fields = {0};
+            panel_read_reveal_fields(&config, &fields);
+            if (fields.data && *fields.data) {
+                fputs(fields.data, stdout);
+            } else {
+                puts("dms.bar.revealSuppressed=unknown");
+            }
+            buffer_free(&fields);
+            return 0;
+        }
+        if (strcmp(argv[3], "on") == 0) {
+            json_value = "true";
+        } else if (strcmp(argv[3], "off") == 0) {
+            json_value = "false";
+        } else if (strcmp(argv[3], "toggle") == 0) {
+            Buffer fields = {0};
+            const char *line;
+            bool current = false;
+            bool known = false;
+
+            panel_read_reveal_fields(&config, &fields);
+            line = fields.data ? strstr(fields.data, "dms.bar.revealSuppressed=") : NULL;
+            if (line) {
+                line += strlen("dms.bar.revealSuppressed=");
+                if (strncmp(line, "true", 4) == 0) {
+                    current = true;
+                    known = true;
+                } else if (strncmp(line, "false", 5) == 0) {
+                    known = true;
+                }
+            }
+            buffer_free(&fields);
+            if (!known) {
+                fprintf(stderr, "dms-companion: cannot read current suppress state\n");
+                return 1;
+            }
+            json_value = current ? "false" : "true";
+        } else {
+            fprintf(stderr, "dms-companion: suppress must be on|off|toggle|status\n");
+            return 2;
+        }
+        status = panel_patch_bar_field(&config, "revealSuppressed", json_value);
+        if (status == 0) {
+            printf("panel suppress %s applied to DMS settings\n", json_value);
         }
         return status;
     }
@@ -3979,7 +4034,9 @@ static void usage(FILE *stream)
           "  panel reveal-corner-size <px>\n"
           "                           Corner reveal zone size (24-1200 px)\n"
           "  panel reveal-ignore <ids|clear|status>\n"
-          "                           App id substrings where hover reveal stays off\n"
+          "                           App id substrings where the bar auto-hides\n"
+          "  panel suppress <on|off|toggle|status>\n"
+          "                           Manually hide the bar until toggled back\n"
           "\n"
           "  shell status               Show patched-shell overlay state\n"
           "  shell apply                Rebuild the patched DMS shell overlay\n"

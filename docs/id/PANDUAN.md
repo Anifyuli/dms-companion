@@ -51,7 +51,7 @@ terakhir.
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
 | Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
 | Periksa config autohide panel dan status bar DMS | `dms-companion panel status` |
-| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` |
+| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore\|suppress` |
 | Periksa/bangun ulang overlay shell DMS yang dipatch | `dms-companion shell status\|apply\|restore` |
 
 ## Pelengkap shell
@@ -343,7 +343,9 @@ sama; keduanya baru berpengaruh pada shell DMS yang sudah dipatch mengenali
 field tersebut (DMS bawaan mengabaikannya). `reveal-ignore <ids|clear|status>`
 menulis `revealIgnoreApps`, daftar substring app id dipisah koma tempat bar
 bersembunyi otomatis selama aplikasi itu fokus — reveal hover tetap
-berfungsi (shell patch tetap diperlukan).
+berfungsi (shell patch tetap diperlukan). `suppress on|off|toggle|status`
+menulis `revealSuppressed`, override manual yang menyembunyikan bar tanpa
+memedulikan aplikasi yang fokus — cocok untuk keybind saat VM fullscreen.
 
 ### Overlay shell yang dipatch
 

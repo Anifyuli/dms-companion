@@ -47,6 +47,7 @@ complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a target -d 'C
 complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a reveal-corners -d 'Restrict hover reveal to bar corners'
 complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a reveal-corner-size -d 'Set corner reveal zone size'
 complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a reveal-ignore -d 'App ids where the bar stays hidden'
+complete -c dms-companion -n '__fish_seen_subcommand_from panel' -a suppress -d 'Manually hide the bar'
 complete -c dms-companion -n '__fish_seen_subcommand_from shell' -a status -d 'Show patched-shell overlay state'
 complete -c dms-companion -n '__fish_seen_subcommand_from shell' -a apply -d 'Rebuild the patched DMS shell overlay'
 complete -c dms-companion -n '__fish_seen_subcommand_from shell' -a restore -d 'Revert patched files to upstream symlinks'

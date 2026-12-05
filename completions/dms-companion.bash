@@ -36,7 +36,7 @@ _dms_companion() {
             COMPREPLY=( $(compgen -W 'apply daemon' -- "$cur") )
             ;;
         panel)
-            COMPREPLY=( $(compgen -W 'status reload enable disable fullscreen delay target reveal-corners reveal-corner-size reveal-ignore' -- "$cur") )
+            COMPREPLY=( $(compgen -W 'status reload enable disable fullscreen delay target reveal-corners reveal-corner-size reveal-ignore suppress' -- "$cur") )
             ;;
         shell)
             COMPREPLY=( $(compgen -W 'status apply restore' -- "$cur") )

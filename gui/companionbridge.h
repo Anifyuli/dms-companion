@@ -68,6 +68,7 @@ public:
     Q_INVOKABLE bool setPanelCornerReveal(bool on);
     Q_INVOKABLE bool setPanelCornerSize(int pixels);
     Q_INVOKABLE bool setPanelRevealIgnore(const QString &list);
+    Q_INVOKABLE bool setPanelSuppress(bool suppressed);
 
     QString libreOfficeFamily() const;
     QString daemonLog() const { return m_daemonLog; }

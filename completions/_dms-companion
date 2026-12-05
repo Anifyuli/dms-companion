@@ -70,7 +70,8 @@ _dms_companion() {
                         'target[Choose DMS bar]' \
                         'reveal-corners[Restrict hover reveal to bar corners]' \
                         'reveal-corner-size[Set corner reveal zone size]' \
-                        'reveal-ignore[App ids where the bar stays hidden]'
+                        'reveal-ignore[App ids where the bar stays hidden]' \
+                        'suppress[Manually hide the bar]'
                     ;;
                 shell)
                     _values 'action' \

@@ -141,6 +141,21 @@ Item {
 
             SettingRow {
                 style: page.style
+                title: page.tr.t("panelSuppress")
+                subtitle: page.tr.t("panelSuppressHint")
+                DuxSwitch {
+                    id: suppressSwitch
+                    style: page.style
+                    checked: String(companion.status["dms.bar.revealSuppressed"] || "") === "true"
+                    enabled: !companion.busy
+                    onToggled: function(desired) {
+                        companion.setPanelSuppress(desired)
+                    }
+                }
+            }
+
+            SettingRow {
+                style: page.style
                 title: page.tr.t("revealDelay")
                 DuxField {
                     id: delayField
