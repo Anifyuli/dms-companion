@@ -50,7 +50,7 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
 | Apply the one-time Bluetooth boot fix | `dms-companion bluetooth root-fix` |
 | Inspect panel autohide config and DMS bar status | `dms-companion panel status` |
-| Save and re-apply panel autohide settings | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|position` |
+| Save and re-apply panel autohide settings | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` |
 
 ## Shell completion
 
@@ -331,9 +331,7 @@ Modes map to DMS fields:
 | `panel fullscreen` | `false` | `true` |
 
 `enable`, `disable`, `fullscreen`, `delay`, `target`, and `reload` save the config
-and apply it. `position <edge>` moves the selected DMS bar to `top`, `bottom`,
-`left`, or `right` through `settings.json` and `dms ipc call bar setPosition`.
-`reveal-corners on|off|status` and `reveal-corner-size <px>` (24-1200) write
+and apply it. `reveal-corners on|off|status` and `reveal-corner-size <px>` (24-1200) write
 `revealCornersOnly` and `revealCornerSize` into the same bar config; they only
 take effect on a DMS shell patched to honor those fields (stock DMS ignores
 them). When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS
@@ -358,7 +356,7 @@ seven pages:
 - **Actions** — service start/stop/reload controls plus the Bluetooth power
   toggle;
 - **Splash** — the splash editor described above;
-- **Panel** — autohide mode, reveal delay, target selector, and bar position;
+- **Panel** — autohide mode, reveal delay, target selector, corner reveal, and per-app reveal ignore;
 - **Shortcuts** — the four DMS Niri keybinds;
 - **Inputs** — Niri workspace binds and cooldown;
 - **LibreOffice** — icon family and daemon toggle;

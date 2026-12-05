@@ -274,18 +274,6 @@ or
 .BR index .
 Values are restricted to alphanumeric tokens, underscores, dots and hyphens.
 .TP
-.B panel position
-.I edge
-Move the selected DMS bar to
-.BR top ", " bottom ", " left
-or
-.BR right .
-The matching
-.I settings.json
-bar config receives
-.B position
-and DMS is also updated through
-.BR "dms ipc call bar setPosition" .
 .TP
 .B panel reveal-corners
 .I on|off|status
@@ -301,6 +289,16 @@ ignores it.
 Set
 .B revealCornerSize
 (24-1200), the width of the corner reveal zone at each end of the bar.
+.TP
+.B panel reveal-ignore
+.I ids|clear|status
+Write
+.B revealIgnoreApps
+into the matching
+.I settings.json
+bar config: a comma-separated list of app id substrings. While a focused
+window's app id matches, hover reveal stays off. Requires a DMS shell patched
+to honor the field.
 .TP
 .B bluetooth apply-saved
 Find the newest regular

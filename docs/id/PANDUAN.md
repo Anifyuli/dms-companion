@@ -51,7 +51,7 @@ terakhir.
 | Jalankan pengawas state Bluetooth | `dms-companion bluetooth daemon` |
 | Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
 | Periksa config autohide panel dan status bar DMS | `dms-companion panel status` |
-| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|position` |
+| Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` |
 
 ## Pelengkap shell
 
@@ -336,12 +336,12 @@ Mode dipetakan ke field DMS:
 | `panel fullscreen` | `false` | `true` |
 
 `enable`, `disable`, `fullscreen`, `delay`, `target`, dan `reload` menyimpan config
-lalu menerapkannya. `position <edge>` memindahkan bar DMS yang dipilih ke `top`,
-`bottom`, `left`, atau `right` lewat `settings.json` dan `dms ipc call bar
-setPosition`. `reveal-corners on|off|status` dan `reveal-corner-size <px>`
+lalu menerapkannya. `reveal-corners on|off|status` dan `reveal-corner-size <px>`
 (24-1200) menulis `revealCornersOnly` dan `revealCornerSize` ke config bar yang
 sama; keduanya baru berpengaruh pada shell DMS yang sudah dipatch mengenali
-field tersebut (DMS bawaan mengabaikannya). Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
+field tersebut (DMS bawaan mengabaikannya). `reveal-ignore <ids|clear|status>`
+menulis `revealIgnoreApps`, daftar substring app id dipisah koma tempat hover
+reveal tetap mati (shell patch tetap diperlukan). Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
 cocok ditambal secara atomik dengan `jq` dan disimpan salinan `.bak`-nya, lalu
 menerima `autoHide`, `autoHideDelay`, dan `hideOnFullscreen`. Tanpa file itu, CLI
 memakai fallback `dms ipc call bar autoHide|manualHide`; `fullscreen` memakai

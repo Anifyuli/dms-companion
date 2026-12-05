@@ -3012,16 +3012,19 @@ static int panel_read_reveal_fields(const DmsPanelConfig *config, Buffer *output
     static const char script[] =
         "settings=\"$1\"\n"
         "if [ ! -f \"$settings\" ]; then\n"
-        "  printf '%s\\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160'\n"
+        "  printf '%s\\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160' \\\n"
+        "    'dms.bar.revealIgnoreApps='\n"
         "  exit 0\n"
         "fi\n"
         "jq -r --arg selector \"$2\" --arg value \"$3\" '\n"
         "  (if $selector == \"index\" then .barConfigs[($value|tonumber)]\n"
         "   else (.barConfigs // [] | map(select(.[$selector] == $value)) | .[0]) end) as $bar |\n"
         "  \"dms.bar.revealCornersOnly=\\(($bar.revealCornersOnly // false) | tostring)\",\n"
-        "  \"dms.bar.revealCornerSize=\\(($bar.revealCornerSize // 160) | tostring)\"\n"
+        "  \"dms.bar.revealCornerSize=\\(($bar.revealCornerSize // 160) | tostring)\",\n"
+        "  \"dms.bar.revealIgnoreApps=\\((($bar.revealIgnoreApps // []) | join(\",\")))\"\n"
         "' \"$settings\" 2>/dev/null ||\n"
-        "  printf '%s\\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown'\n";
+        "  printf '%s\\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown' \\\n"
+        "    'dms.bar.revealIgnoreApps=unknown'\n";
     char *path = config_path("dms/settings.json");
     const char *argv[] = {"sh",  "-c",   script,   "sh",     path,
                           config->selector, config->value, NULL};
@@ -3112,6 +3115,7 @@ static int panel_print_status(const DmsPanelConfig *config)
         } else {
             puts("dms.bar.revealCornersOnly=unknown");
             puts("dms.bar.revealCornerSize=unknown");
+            puts("dms.bar.revealIgnoreApps=unknown");
         }
         buffer_free(&reveal);
     }
@@ -3168,93 +3172,6 @@ static int panel_patch_settings(const DmsPanelConfig *config)
     buffer_free(&error);
     free(path);
     return status;
-}
-
-static bool panel_position_edge(const char *edge, int *position)
-{
-    static const struct {
-        const char *name;
-        int value;
-    } edges[] = {
-        {"top", 0}, {"bottom", 1}, {"left", 2}, {"right", 3},
-    };
-
-    for (size_t i = 0; i < sizeof(edges) / sizeof(edges[0]); i++) {
-        if (strcmp(edge, edges[i].name) == 0) {
-            *position = edges[i].value;
-            return true;
-        }
-    }
-    return false;
-}
-
-static int panel_patch_position(const DmsPanelConfig *config, int position)
-{
-    static const char script[] =
-        "[ -f \"$1\" ] || exit 1\n"
-        "tmp=$(mktemp \"$(dirname \"$1\")/.settings.XXXXXX\") || exit 1\n"
-        "cp -p \"$1\" \"$1.bak\" 2>/dev/null || true\n"
-        "if jq --arg selector \"$2\" --arg value \"$3\" --argjson position \"$4\" '\n"
-        "  if $selector == \"index\" then\n"
-        "    .barConfigs |= (if .[($value|tonumber)] != null then "
-        ".[($value|tonumber)].position = $position else . end)\n"
-        "  else\n"
-        "    .barConfigs |= map(if .[$selector] == $value then "
-        ".position = $position else . end)\n"
-        "  end\n"
-        "' \"$1\" > \"$tmp\"; then\n"
-        "  mv \"$tmp\" \"$1\"\n"
-        "else\n"
-        "  rm -f \"$tmp\"\n"
-        "  exit 1\n"
-        "fi\n";
-    char *path = config_path("dms/settings.json");
-    char position_text[16];
-    Buffer error = {0};
-    const char *argv[] = {"sh",  "-c",   script,   "sh",     path,
-                          config->selector, config->value, position_text, NULL};
-    int status;
-
-    if (access(path, F_OK) != 0) {
-        free(path);
-        return 1;
-    }
-    snprintf(position_text, sizeof(position_text), "%d", position);
-    status = run_command(argv, NULL, NULL, &error);
-    if (status != 0 && error.data && *error.data) {
-        fprintf(stderr, "dms-companion: cannot patch DMS settings: %s", error.data);
-    }
-    buffer_free(&error);
-    free(path);
-    return status;
-}
-
-static int panel_position_apply(const DmsPanelConfig *config, const char *edge,
-                                int position)
-{
-    Buffer output = {0};
-    char value[256] = "";
-    int patched = panel_patch_position(config, position);
-    int status = panel_ipc_extra("setPosition", config, edge, &output);
-
-    if (status != 0) {
-        if (patched == 0) {
-            puts("panel position applied to DMS settings");
-            buffer_free(&output);
-            return 0;
-        }
-        fprintf(stderr, "dms-companion: DMS bar IPC unavailable; position not applied\n");
-        buffer_free(&output);
-        return 1;
-    }
-    dms_parse_value(output.data, value, sizeof(value));
-    if (*value) {
-        puts(value);
-    } else if (patched == 0) {
-        puts("panel position applied");
-    }
-    buffer_free(&output);
-    return 0;
 }
 
 static int panel_apply(const DmsPanelConfig *config)
@@ -3345,14 +3262,69 @@ static int panel_command(int argc, char **argv)
         }
         return status;
     }
-    if (argc == 4 && strcmp(argv[2], "position") == 0) {
-        int position;
+    if (argc == 4 && strcmp(argv[2], "reveal-ignore") == 0) {
+        char json[2048];
+        size_t n = 0;
+        bool first = true;
+        const char *p = argv[3];
 
-        if (!panel_position_edge(argv[3], &position)) {
-            fprintf(stderr, "dms-companion: position must be top|bottom|left|right\n");
-            return 2;
+        if (strcmp(argv[3], "status") == 0) {
+            Buffer fields = {0};
+            panel_read_reveal_fields(&config, &fields);
+            if (fields.data && *fields.data) {
+                fputs(fields.data, stdout);
+            } else {
+                puts("dms.bar.revealCornersOnly=unknown");
+                puts("dms.bar.revealCornerSize=unknown");
+                puts("dms.bar.revealIgnoreApps=unknown");
+            }
+            buffer_free(&fields);
+            return 0;
         }
-        return panel_position_apply(&config, argv[3], position);
+        if (strcmp(argv[3], "clear") == 0) {
+            p = "";
+        }
+        json[n++] = '[';
+        while (*p && n < sizeof(json) - 160) {
+            const char *start;
+            const char *end;
+            size_t len;
+            const char *c;
+
+            while (*p == ' ' || *p == '\t' || *p == ',')
+                p++;
+            start = p;
+            while (*p && *p != ',')
+                p++;
+            end = p;
+            while (end > start && (end[-1] == ' ' || end[-1] == '\t'))
+                end--;
+            len = (size_t)(end - start);
+            if (len == 0)
+                break;
+            if (len > 128)
+                return 2;
+            for (c = start; c < end; c++) {
+                if (!isalnum((unsigned char)*c) && *c != '.' && *c != '_' && *c != '-') {
+                    fprintf(stderr, "dms-companion: app ids allow letters, digits, '.', '_' and '-'\n");
+                    return 2;
+                }
+            }
+            if (!first)
+                json[n++] = ',';
+            first = false;
+            json[n++] = '"';
+            memcpy(json + n, start, len);
+            n += len;
+            json[n++] = '"';
+        }
+        json[n++] = ']';
+        json[n] = '\0';
+        status = panel_patch_bar_field(&config, "revealIgnoreApps", json);
+        if (status == 0) {
+            puts("panel reveal ignore list applied to DMS settings");
+        }
+        return status;
     }
     if (argc == 4 && strcmp(argv[2], "reveal-corners") == 0) {
         const char *json_value;
@@ -3365,6 +3337,7 @@ static int panel_command(int argc, char **argv)
             } else {
                 puts("dms.bar.revealCornersOnly=unknown");
                 puts("dms.bar.revealCornerSize=unknown");
+                puts("dms.bar.revealIgnoreApps=unknown");
             }
             buffer_free(&fields);
             return 0;
@@ -3443,11 +3416,12 @@ static void usage(FILE *stream)
           "  panel fullscreen          Autohide only on fullscreen and apply it to DMS\n"
           "  panel delay <ms>          Set reveal delay (0-5000 ms)\n"
           "  panel target <sel> <val>  Choose DMS bar by id, name, or index\n"
-          "  panel position <edge>     Move DMS bar to top, bottom, left, or right\n"
           "  panel reveal-corners <on|off|status>\n"
           "                           Restrict hover reveal to the bar corners\n"
           "  panel reveal-corner-size <px>\n"
           "                           Corner reveal zone size (24-1200 px)\n"
+          "  panel reveal-ignore <ids|clear|status>\n"
+          "                           App id substrings where hover reveal stays off\n"
           "\n"
           "Files:\n"
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"

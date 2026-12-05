@@ -62,7 +62,7 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
 | One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
-| Inspect/apply panel autohide, reveal delay, position, and corner reveal | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target\|position\|reveal-corners\|reveal-corner-size` | no |
+| Inspect/apply panel autohide, reveal delay, position, and corner reveal | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` | no |
 | Control the desktop from a Material GUI: splash editor, actions, panel, keybinds, status | `dms-companion-gui` | no |
 
 ## Requirements
@@ -402,19 +402,18 @@ blocks. The early systemd unit still restores the saved power at boot, so
 auto-enabling the adapter is unnecessary and would override an off preference
 after resume. Run it once; it prompts through `pkexec`.
 
-### `panel status|reload|enable|disable|fullscreen|delay|target|position|reveal-corners|reveal-corner-size`
+### `panel status|reload|enable|disable|fullscreen|delay|target|reveal-corners|reveal-corner-size|reveal-ignore`
 
 Panel configuration lives in `$XDG_CONFIG_HOME/dms-companion/panel.conf`:
 `autohide`, `fullscreen_only`, `reveal_delay`, `selector`, and `value`. `status`
-prints those values plus the selected DMS bar status, position, and corner
-reveal fields. `enable`,
+prints those values plus the selected DMS bar status and corner reveal fields. `enable`,
 `disable`, `fullscreen`, `delay`, `target`, and `reload` save and apply changes.
-`position` moves the selected DMS bar to `top`, `bottom`, `left`, or `right`
-through `settings.json` and `dms ipc call bar setPosition`.
 `reveal-corners on|off|status` toggles corner-only hover reveal and
 `reveal-corner-size <px>` (24-1200) sets the corner zone width; both patch
 `revealCornersOnly`/`revealCornerSize` into the bar config and only take effect
 on a DMS shell patched to honor them (stock DMS ignores the fields).
+`reveal-ignore <ids|clear|status>` writes `revealIgnoreApps`, a comma-separated
+list of app id substrings where hover reveal stays off.
 
 When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS bar config is
 patched atomically with `jq` (a `.bak` copy is kept): `autoHide`,
@@ -438,7 +437,7 @@ Japanese, Chinese) and provides:
   `~/.config/dms-companion-gui/prefs.conf`, previews with real Quickshell
   without rewriting the shell source, and can copy values from the detected
   splash;
-- a **Panel** page for autohide mode, reveal delay, target selector, bar position, and corner-only reveal;
+- a **Panel** page for autohide mode, reveal delay, target selector, corner reveal, and per-app reveal ignore;
 - **Shortcuts** and **Inputs** pages that edit DMS Niri keybinds
   (`open`, `refresh`, `apply`, `bluetooth`) and workspace binds in
   `~/.config/niri/dms/binds.kdl`, with a `.bak` copy and validation;
@@ -467,7 +466,7 @@ The GUI:
 - edits Niri workspace binds in `~/.config/niri/dms/binds.kdl`, with a `.bak`
   copy and validation;
 - edits the LibreOffice icon family and runs headless `dms-companion` commands;
-- toggles panel autohide, reveal delay, target, and position through `dms-companion panel`;
+- toggles panel autohide, reveal delay, target, and reveal rules through `dms-companion panel`;
 - caches the resolved DMS theme in `~/.config/dms-companion-gui/theme.conf` so
   the window opens with the correct palette instead of a dark flash, and tints
   the launcher icon to the active DMS accent color under

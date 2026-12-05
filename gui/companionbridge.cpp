@@ -123,11 +123,12 @@ if [ -f "$dms_settings" ]; then
     (if $sel == "index" then .barConfigs[($val|tonumber)]
      else (.barConfigs // [] | map(select(.[$sel] == $val)) | .[0]) end) as $bar |
     "dms.bar.revealCornersOnly=\(($bar.revealCornersOnly // false) | tostring)",
-    "dms.bar.revealCornerSize=\(($bar.revealCornerSize // 160) | tostring)"' \
+    "dms.bar.revealCornerSize=\(($bar.revealCornerSize // 160) | tostring)",
+    "dms.bar.revealIgnoreApps=\((($bar.revealIgnoreApps // []) | join(\",\")))"' \
     "$dms_settings" 2>/dev/null ||
-    printf '%s\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown'
+    printf '%s\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown' 'dms.bar.revealIgnoreApps=unknown'
 else
-  printf '%s\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160'
+  printf '%s\n' 'dms.bar.revealCornersOnly=false' 'dms.bar.revealCornerSize=160' 'dms.bar.revealIgnoreApps='
 fi
 )SH";
 
@@ -757,18 +758,6 @@ bool CompanionBridge::setPanelTarget(const QString &selector, const QString &val
     return true;
 }
 
-bool CompanionBridge::setPanelPosition(const QString &position)
-{
-    static const QStringList allowed = {QStringLiteral("top"), QStringLiteral("bottom"),
-                                        QStringLiteral("left"), QStringLiteral("right")};
-    if (!allowed.contains(position)) {
-        appendLog(lt("invalidPanelPosition"));
-        return false;
-    }
-    run(QStringList() << QStringLiteral("panel") << QStringLiteral("position") << position);
-    return true;
-}
-
 bool CompanionBridge::setPanelCornerReveal(bool on)
 {
     run(QStringList() << QStringLiteral("panel") << QStringLiteral("reveal-corners")
@@ -784,6 +773,35 @@ bool CompanionBridge::setPanelCornerSize(int pixels)
     }
     run(QStringList() << QStringLiteral("panel") << QStringLiteral("reveal-corner-size")
                       << QString::number(pixels));
+    return true;
+}
+
+bool CompanionBridge::setPanelRevealIgnore(const QString &list)
+{
+    QString cleaned;
+    const QStringList parts = list.split(',', Qt::SkipEmptyParts);
+    for (const QString &part : parts) {
+        const QString token = part.trimmed();
+        if (token.isEmpty()) {
+            continue;
+        }
+        if (token.size() > 128) {
+            appendLog(lt("invalidPanelRevealIgnore"));
+            return false;
+        }
+        for (const QChar &c : token) {
+            if (!c.isLetterOrNumber() && c != '.' && c != '_' && c != '-') {
+                appendLog(lt("invalidPanelRevealIgnore"));
+                return false;
+            }
+        }
+        if (!cleaned.isEmpty()) {
+            cleaned += ',';
+        }
+        cleaned += token;
+    }
+    run(QStringList() << QStringLiteral("panel") << QStringLiteral("reveal-ignore")
+                      << (cleaned.isEmpty() ? QStringLiteral("clear") : cleaned));
     return true;
 }
 
@@ -855,10 +873,10 @@ const LogText kLogTexts[] = {
      "objetivo de panel no válido", "パネルターゲットが無効です", "面板目标无效"},
     {"invalidBarValue", "nilai bar tidak valid", "invalid bar value",
      "valor de barra no válido", "バー値が無効です", "栏位值无效"},
-    {"invalidPanelPosition", "posisi panel tidak valid", "invalid panel position",
-     "posición de panel no válida", "パネル位置が無効です", "面板位置无效"},
     {"invalidPanelCorner", "ukuran zona sudut tidak valid", "invalid corner zone size",
      "tamaño de zona de esquina no válido", "コーナーゾーンサイズが無効です", "角落区域大小无效"},
+    {"invalidPanelRevealIgnore", "daftar app id tidak valid", "invalid app id list",
+     "lista de id de app no válida", "アプリ ID リストが無効です", "应用 ID 列表无效"},
     {"dmsNotFound", "dms tidak ditemukan", "dms not found",
      "dms no encontrado", "dms が見つかりません", "未找到 dms"},
     {"openedDmsSettings", "pengaturan DMS dibuka", "opened DMS settings",

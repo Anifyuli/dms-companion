@@ -23,7 +23,8 @@ run_panel() {
 grep -q 'panel status' "$tmp/help"
 grep -q 'panel delay' "$tmp/help"
 grep -q 'panel fullscreen' "$tmp/help"
-grep -q 'panel position' "$tmp/help"
+grep -q 'panel reveal-corners' "$tmp/help"
+grep -q 'panel reveal-ignore' "$tmp/help"
 
 run_panel status >"$tmp/out"
 grep -q '^panel.autohide=true$' "$tmp/out"
@@ -33,6 +34,7 @@ grep -q '^dms.bar=visible$' "$tmp/out"
 grep -q '^dms.bar.position=' "$tmp/out"
 grep -q '^dms.bar.revealCornersOnly=false$' "$tmp/out"
 grep -q '^dms.bar.revealCornerSize=160$' "$tmp/out"
+grep -q '^dms.bar.revealIgnoreApps=$' "$tmp/out"
 
 run_panel disable >/dev/null
 grep -q '^autohide=false$' "$tmp/config/dms-companion/panel.conf"
@@ -75,18 +77,26 @@ run_panel disable >/dev/null
 jq -e '.barConfigs[0].autoHide == false and .barConfigs[0].hideOnFullscreen == false' \
     "$tmp/config/dms/settings.json" >/dev/null
 
-run_panel position left >/dev/null
-jq -e '.barConfigs[0].position == 2' "$tmp/config/dms/settings.json" >/dev/null
-grep -q 'ipc call bar setPosition id main left' "$tmp/ipc.log"
-
-if run_panel position middle >"$tmp/badpos" 2>&1; then
-    echo 'panel position accepted an invalid edge' >&2
-    exit 1
-fi
-grep -q 'position must be top|bottom|left|right' "$tmp/badpos"
-
 run_panel reveal-corners status >"$tmp/corners"
 grep -q '^dms.bar.revealCornersOnly=' "$tmp/corners"
+grep -q '^dms.bar.revealIgnoreApps=' "$tmp/corners"
+
+run_panel reveal-ignore 'virt-manager, org.gnome.Podcasts' >"$tmp/ignore"
+grep -q 'applied to DMS settings' "$tmp/ignore"
+jq -e '.barConfigs[0].revealIgnoreApps == ["virt-manager","org.gnome.Podcasts"]' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+run_panel reveal-ignore status | grep -q '^dms.bar.revealIgnoreApps=virt-manager,org.gnome.Podcasts$'
+
+run_panel reveal-ignore clear >/dev/null
+jq -e '.barConfigs[0].revealIgnoreApps == []' \
+    "$tmp/config/dms/settings.json" >/dev/null
+
+if run_panel reveal-ignore 'bad id!' >"$tmp/badignore" 2>&1; then
+    echo 'panel reveal-ignore accepted an invalid app id' >&2
+    exit 1
+fi
+grep -q 'app ids allow' "$tmp/badignore"
 
 run_panel reveal-corners on >/dev/null
 jq -e '.barConfigs[0].revealCornersOnly == true' \
