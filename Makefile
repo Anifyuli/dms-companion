@@ -170,5 +170,16 @@ install-splash:
 dist:
 	git archive --prefix=dms-companion-$(VERSION)/ -o dms-companion-$(VERSION).tar.gz HEAD
 
+release:
+	@test -n "$(RELEASE_VERSION)" || { \
+		echo "usage: make release RELEASE_VERSION=x.y.z" >&2; exit 1; }
+	@echo "$(VERSION) -> $(RELEASE_VERSION)"
+	sed -i 's/^VERSION ?= .*/VERSION ?= $(RELEASE_VERSION)/' Makefile
+	git add Makefile
+	git commit -m "chore(release): $(RELEASE_VERSION)"
+	git tag "v$(RELEASE_VERSION)"
+	git push origin main "v$(RELEASE_VERSION)"
+	@echo "released v$(RELEASE_VERSION); Copr webhook will build $(RELEASE_VERSION)-1"
+
 clean:
 	rm -rf $(BUILD) dms-companion-$(VERSION).tar.gz
