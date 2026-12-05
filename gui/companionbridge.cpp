@@ -124,7 +124,7 @@ if [ -f "$dms_settings" ]; then
      else (.barConfigs // [] | map(select(.[$sel] == $val)) | .[0]) end) as $bar |
     "dms.bar.revealCornersOnly=\(($bar.revealCornersOnly // false) | tostring)",
     "dms.bar.revealCornerSize=\(($bar.revealCornerSize // 160) | tostring)",
-    "dms.bar.revealIgnoreApps=\((($bar.revealIgnoreApps // []) | join(\",\")))"' \
+    "dms.bar.revealIgnoreApps=\((($bar.revealIgnoreApps // []) | join(",")))"' \
     "$dms_settings" 2>/dev/null ||
     printf '%s\n' 'dms.bar.revealCornersOnly=unknown' 'dms.bar.revealCornerSize=unknown' 'dms.bar.revealIgnoreApps=unknown'
 else
