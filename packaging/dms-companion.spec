@@ -132,6 +132,7 @@ fi
 %{_datadir}/zsh/site-functions/_%{name}
 %{_datadir}/fish/vendor_completions.d/%{name}.fish
 %{_datadir}/doc/%{name}/
+%{_datadir}/dms-companion/shell/
 
 %if %{with gui}
 %files -n dms-companion-gui
@@ -152,6 +153,11 @@ fi
 %endif
 
 %changelog
+* Fri Dec 05 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.7.4-1
+- Package bundled DMS shell patches under share/dms-companion/shell
+- Rename shell overlay dir to dms-shell/companion and look up patches
+  in both the user data dir and the system share dir
+
 * Tue Dec 01 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.1.0-59
 - Drop the application info dialog and its header info button
 - Refresh documentation, man page date, and package metadata for the current release
