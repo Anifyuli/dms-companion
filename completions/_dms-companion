@@ -18,6 +18,7 @@ _dms_companion() {
                 'kitty:Apply or watch Kitty config reloads'
                 'kvantum:Apply or watch Kvantum theme selection'
                 'panel:Inspect and apply panel autohide config'
+                'shell:Manage the patched DMS shell overlay'
                 '--help:Show command help'
             )
             _describe 'command' commands
@@ -66,7 +67,16 @@ _dms_companion() {
                         'disable[Disable autohide]' \
                         'fullscreen[Autohide only on fullscreen]' \
                         'delay[Set reveal delay]' \
-                        'target[Choose DMS bar]'
+                        'target[Choose DMS bar]' \
+                        'reveal-corners[Restrict hover reveal to bar corners]' \
+                        'reveal-corner-size[Set corner reveal zone size]' \
+                        'reveal-ignore[App ids where the bar stays hidden]'
+                    ;;
+                shell)
+                    _values 'action' \
+                        'status[Show patched-shell overlay state]' \
+                        'apply[Rebuild the patched DMS shell overlay]' \
+                        'restore[Revert patched files to upstream symlinks]'
                     ;;
             esac
             ;;

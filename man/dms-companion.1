@@ -300,6 +300,41 @@ bar config: a comma-separated list of app id substrings. While a focused
 window's app id matches, the bar stays hidden. Requires a DMS shell
 patched to honor the field.
 .TP
+.B shell status
+Print the patched-shell overlay state: upstream and overlay paths, each
+bundled patch's state
+.RB ( patched ,
+.IR stock ,
+.IR unpatched ,
+.IR missing ),
+and whether
+.B DMS_SHELL_DIR
+points at the overlay.
+.TP
+.B shell apply
+Rebuild the overlay at
+.IR $XDG_DATA_HOME/dms-shell/custom .
+Every upstream entry is symlinked except the bundled patch targets, which
+are refreshed from
+.I /usr/share/quickshell/dms
+and patched with the
+.I *.patch
+files installed under
+.IR share/dms-companion/shell/ .
+A
+.I dms.service.d/dms-companion-shell.conf
+drop-in pointing
+.B DMS_SHELL_DIR
+at the overlay is written when missing, and
+.BR "systemctl --user try-restart dms.service"
+is attempted. If a patch no longer applies after a DMS update, the bundled
+patch needs a rebase.
+.TP
+.B shell restore
+Replace each patched overlay file with a symlink back to the upstream
+file and try-restart
+.BR dms.service .
+.TP
 .B bluetooth apply-saved
 Find the newest regular
 .I /home/*/.local/state/bluetooth/power
@@ -621,6 +656,16 @@ Papirus palette-driven folder icon user unit.
 .TP
 .I /usr/lib/systemd/user/dms-companion-bluetooth.service
 Bluetooth state user unit.
+.TP
+.I /usr/share/dms-companion/shell/*.patch
+Bundled DMS shell patches applied by
+.BR "dms-companion shell apply" .
+.TP
+.I ~/.local/share/dms-shell/custom
+Symlink-farm overlay produced by
+.BR "dms-companion shell apply" ;
+patched files stay real, everything else links to
+.IR /usr/share/quickshell/dms .
 .SH SEE ALSO
 .BR dms (1),
 .BR niri (1),

@@ -62,7 +62,8 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |
 | One-time Bluetooth boot fix | `dms-companion bluetooth root-fix` | no |
-| Inspect/apply panel autohide, reveal delay, position, and corner reveal | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` | no |
+| Inspect/apply panel autohide, reveal delay, and corner reveal | `dms-companion panel status\|reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` | no |
+| Rebuild/revert the patched DMS shell overlay | `dms-companion shell status\|apply\|restore` | no |
 | Control the desktop from a Material GUI: splash editor, actions, panel, keybinds, status | `dms-companion-gui` | no |
 
 ## Requirements
@@ -178,7 +179,8 @@ dms-companion libreoffice-icons apply|list|daemon
 dms-companion kitty apply|daemon
 dms-companion kvantum apply|daemon
 dms-companion bluetooth apply-saved|toggle|daemon|root-fix
-dms-companion panel status|reload|enable|disable|fullscreen|delay|target|position|reveal-corners|reveal-corner-size
+dms-companion panel status|reload|enable|disable|fullscreen|delay|target|reveal-corners|reveal-corner-size|reveal-ignore
+dms-companion shell status|apply|restore
 ```
 
 ### `workspace next|prev`
@@ -414,6 +416,21 @@ prints those values plus the selected DMS bar status and corner reveal fields. `
 on a DMS shell patched to honor them (stock DMS ignores the fields).
 `reveal-ignore <ids|clear|status>` writes `revealIgnoreApps`, a comma-separated
 list of app id substrings where the bar stays hidden while that app is focused.
+
+### `shell status|apply|restore`
+
+The corner-reveal and per-app ignore features (plus the plain keycap style)
+require a patched DMS shell. `shell apply` rebuilds the overlay at
+`$XDG_DATA_HOME/dms-shell/custom`: every upstream file is symlinked except the
+bundled patch targets (`Modules/DBar/DBarBody.qml`, `Common/KeyUtils.js`),
+which are refreshed from `/usr/share/quickshell/dms` and patched with the
+`.patch` files shipped in `share/dms-companion/shell/`. It also writes a
+`dms.service.d/dms-companion-shell.conf` drop-in pointing `DMS_SHELL_DIR` at the
+overlay and try-restarts `dms.service`. `shell status` reports each patch state
+(`patched`, `stock`, `unpatched`, `missing`) plus the `DMS_SHELL_DIR` env.
+`shell restore` turns the patched files back into upstream symlinks. Run
+`shell apply` again after DMS updates — if a patch no longer applies, the
+bundled patch needs a rebase.
 
 When `$XDG_CONFIG_HOME/dms/settings.json` exists, the matching DMS bar config is
 patched atomically with `jq` (a `.bak` copy is kept): `autoHide`,

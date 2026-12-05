@@ -3376,6 +3376,519 @@ static int panel_command(int argc, char **argv)
     return 2;
 }
 
+/* ---- patched DMS shell overlay ---- */
+
+static char *data_path(const char *name)
+{
+    const char *dir = getenv("DMS_COMPANION_DATA_DIR");
+    Buffer path = {0};
+
+    if (dir && *dir) {
+        buffer_puts(&path, dir);
+    } else {
+        const char *root = getenv("XDG_DATA_HOME");
+        if (root && *root) {
+            buffer_puts(&path, root);
+        } else {
+            const char *home = getenv("HOME");
+            buffer_puts(&path, home && *home ? home : ".");
+            buffer_puts(&path, "/.local/share");
+        }
+        buffer_puts(&path, "/dms-companion");
+    }
+    buffer_puts(&path, "/");
+    buffer_puts(&path, name);
+    return buffer_take(&path);
+}
+
+static char *xdg_data_path(const char *name)
+{
+    const char *root = getenv("XDG_DATA_HOME");
+    const char *home = getenv("HOME");
+    Buffer path = {0};
+
+    if (root && *root) {
+        buffer_puts(&path, root);
+    } else {
+        buffer_puts(&path, home && *home ? home : ".");
+        buffer_puts(&path, "/.local/share");
+    }
+    buffer_puts(&path, "/");
+    buffer_puts(&path, name);
+    return buffer_take(&path);
+}
+
+static char *dms_upstream_dir(void)
+{
+    const char *dir = getenv("DMS_UPSTREAM_DIR");
+    return strdup(dir && *dir ? dir : "/usr/share/quickshell/dms");
+}
+
+static char *shell_overlay_dir(void)
+{
+    return xdg_data_path("dms-shell/custom");
+}
+
+static bool fs_exists(const char *path)
+{
+    struct stat st;
+    return lstat(path, &st) == 0;
+}
+
+static bool fs_is_dir(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+/* Mirror an upstream tree into the overlay: missing entries become
+   symlinks, existing real dirs are recursed into, existing files/links
+   are kept (patched files stay real). */
+static int shell_overlay_sync(const char *up, const char *ov)
+{
+    DIR *d = opendir(up);
+    struct dirent *e;
+    int rc = 0;
+
+    if (!d) {
+        return -1;
+    }
+    while ((e = readdir(d)) != NULL) {
+        char upath[PATH_MAX];
+        char opath[PATH_MAX];
+        struct stat st;
+        struct stat ot;
+        bool oexists;
+
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) {
+            continue;
+        }
+        snprintf(upath, sizeof(upath), "%s/%s", up, e->d_name);
+        snprintf(opath, sizeof(opath), "%s/%s", ov, e->d_name);
+        if (lstat(upath, &st) != 0) {
+            continue;
+        }
+        oexists = lstat(opath, &ot) == 0;
+        if (S_ISDIR(st.st_mode) && !S_ISLNK(st.st_mode)) {
+            if (!oexists) {
+                if (symlink(upath, opath) != 0) {
+                    rc = -1;
+                }
+            } else if (S_ISDIR(ot.st_mode) && !S_ISLNK(ot.st_mode)) {
+                if (shell_overlay_sync(upath, opath) != 0) {
+                    rc = -1;
+                }
+            }
+        } else if (!oexists && symlink(upath, opath) != 0) {
+            rc = -1;
+        }
+    }
+    closedir(d);
+    return rc;
+}
+
+/* Make every ancestor directory of rel inside overlay a real directory,
+   replacing symlinks so patched files never write into /usr/share. */
+static int shell_ensure_real_parents(const char *overlay, const char *rel)
+{
+    char cur[PATH_MAX];
+    char tmp[PATH_MAX];
+    char *save = NULL;
+    char *tok;
+
+    snprintf(tmp, sizeof(tmp), "%s", rel);
+    {
+        char *slash = strrchr(tmp, '/');
+        if (!slash) {
+            return 0;
+        }
+        *slash = '\0';
+    }
+    snprintf(cur, sizeof(cur), "%s", overlay);
+    for (tok = strtok_r(tmp, "/", &save); tok; tok = strtok_r(NULL, "/", &save)) {
+        size_t len = strlen(cur);
+        struct stat st;
+
+        if (len + strlen(tok) + 2 >= sizeof(cur)) {
+            return -1;
+        }
+        snprintf(cur + len, sizeof(cur) - len, "/%s", tok);
+        if (lstat(cur, &st) != 0) {
+            if (mkdir(cur, 0755) != 0) {
+                return -1;
+            }
+        } else if (S_ISLNK(st.st_mode)) {
+            if (unlink(cur) != 0 || mkdir(cur, 0755) != 0) {
+                return -1;
+            }
+        } else if (!S_ISDIR(st.st_mode)) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* Extract the b/ path a patch writes to (first "+++ b/..." line). */
+static int shell_patch_target(const char *path, char *out, size_t outsz)
+{
+    FILE *f = fopen(path, "r");
+    char line[4096];
+    int found = 0;
+
+    if (!f) {
+        return -1;
+    }
+    while (fgets(line, sizeof(line), f) != NULL) {
+        if (strncmp(line, "+++ b/", 6) == 0) {
+            char *p = line + 6;
+            size_t n = strlen(p);
+
+            while (n > 0 && (p[n - 1] == '\n' || p[n - 1] == '\r' ||
+                             p[n - 1] == ' ' || p[n - 1] == '\t')) {
+                p[--n] = '\0';
+            }
+            snprintf(out, outsz, "%s", p);
+            found = 1;
+            break;
+        }
+    }
+    fclose(f);
+    return found ? 0 : -1;
+}
+
+static int shell_patch_state(const char *upstream, const char *overlay,
+                             const char *rel, char *state, size_t state_sz)
+{
+    char upfile[PATH_MAX];
+    char ovfile[PATH_MAX];
+    struct stat st;
+    bool same;
+
+    snprintf(upfile, sizeof(upfile), "%s/%s", upstream, rel);
+    snprintf(ovfile, sizeof(ovfile), "%s/%s", overlay, rel);
+    if (lstat(ovfile, &st) != 0) {
+        snprintf(state, state_sz, "missing");
+        return 0;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        snprintf(state, state_sz, "stock");
+        return 0;
+    }
+    {
+        const char *cmp_argv[] = {"cmp", "-s", upfile, ovfile, NULL};
+        Buffer out = {0};
+        Buffer err = {0};
+        int rc = run_command(cmp_argv, NULL, &out, &err);
+        buffer_free(&out);
+        buffer_free(&err);
+        same = rc == 0;
+    }
+    snprintf(state, state_sz, same ? "unpatched" : "patched");
+    return 0;
+}
+
+static int shell_collect_patches(const char *dir, char names[][256],
+                                 char targets[][PATH_MAX], int *count, int max)
+{
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    int n = 0;
+
+    if (!d) {
+        return -1;
+    }
+    while ((e = readdir(d)) != NULL && n < max) {
+        size_t len;
+        char path[PATH_MAX];
+        char target[PATH_MAX];
+
+        len = strlen(e->d_name);
+        if (len < 6 || strcmp(e->d_name + len - 6, ".patch") != 0) {
+            continue;
+        }
+        snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+        if (shell_patch_target(path, target, sizeof(target)) != 0 ||
+            !target[0] || strstr(target, "..") != NULL) {
+            continue;
+        }
+        snprintf(names[n], 256, "%.*s", (int)(len - 6), e->d_name);
+        snprintf(targets[n], PATH_MAX, "%s", target);
+        n++;
+    }
+    closedir(d);
+    *count = n;
+    return n > 0 ? 0 : -1;
+}
+
+static int shell_write_systemd_dropin(const char *overlay)
+{
+    char *dir = config_path("systemd/user/dms.service.d");
+    char path[PATH_MAX];
+    Buffer content = {0};
+
+    if (!dir) {
+        return -1;
+    }
+    mkdir_p(dir);
+    snprintf(path, sizeof(path), "%s/dms-companion-shell.conf", dir);
+    free(dir);
+    if (fs_exists(path)) {
+        return 0;
+    }
+    buffer_puts(&content, "[Service]\nEnvironment=DMS_SHELL_DIR=");
+    buffer_puts(&content, overlay);
+    buffer_puts(&content, "\n");
+    if (!write_state(path, content.data ? content.data : "")) {
+        buffer_free(&content);
+        return -1;
+    }
+    buffer_free(&content);
+    {
+        const char *argv[] = {"systemctl", "--user", "daemon-reload", NULL};
+        Buffer out = {0};
+        Buffer err = {0};
+        int cmd = run_command(argv, NULL, &out, &err);
+        buffer_free(&out);
+        buffer_free(&err);
+        if (cmd != 0) {
+            fprintf(stderr, "dms-companion: systemctl --user daemon-reload failed\n");
+            return -1;
+        }
+    }
+    return 0;
+}
+
+static int shell_restart_dms(void)
+{
+    const char *argv[] = {"systemctl", "--user", "try-restart", "dms.service", NULL};
+    Buffer out = {0};
+    Buffer err = {0};
+    int rc = run_command(argv, NULL, &out, &err);
+
+    buffer_free(&out);
+    buffer_free(&err);
+    return rc;
+}
+
+static int shell_print_status(void)
+{
+    char *upstream = dms_upstream_dir();
+    char *overlay = shell_overlay_dir();
+    char *patch_dir = data_path("shell");
+    static char names[32][256];
+    static char targets[32][PATH_MAX];
+    int count = 0;
+    int i;
+
+    printf("dms.shell.upstream=%s\n", upstream);
+    printf("dms.shell.upstream.present=%s\n", fs_is_dir(upstream) ? "true" : "false");
+    printf("dms.shell.overlay=%s\n", overlay);
+    printf("dms.shell.overlay.present=%s\n", fs_is_dir(overlay) ? "true" : "false");
+    if (shell_collect_patches(patch_dir, names, targets, &count, 32) == 0) {
+        for (i = 0; i < count; i++) {
+            char state[32];
+            shell_patch_state(upstream, overlay, targets[i], state, sizeof(state));
+            printf("dms.shell.%s=%s\n", names[i], state);
+        }
+    } else {
+        puts("dms.shell.patches=none");
+    }
+    {
+        const char *argv[] = {"systemctl", "--user", "show", "dms.service",
+                              "--property=Environment", NULL};
+        Buffer out = {0};
+        Buffer err = {0};
+        char *env;
+        run_command(argv, NULL, &out, &err);
+        buffer_free(&err);
+        env = out.data ? out.data : "";
+        printf("dms.shell.env=%s\n",
+               strstr(env, "DMS_SHELL_DIR=") ? "custom" : "stock");
+        buffer_free(&out);
+    }
+    free(upstream);
+    free(overlay);
+    free(patch_dir);
+    return 0;
+}
+
+static int shell_apply(void)
+{
+    char *upstream = dms_upstream_dir();
+    char *overlay = shell_overlay_dir();
+    char *patch_dir = data_path("shell");
+    static char names[32][256];
+    static char targets[32][PATH_MAX];
+    int count = 0;
+    int i;
+    int rc = 0;
+
+    if (!fs_is_dir(upstream)) {
+        fprintf(stderr, "dms-companion: DMS shell not found at %s\n", upstream);
+        free(upstream);
+        free(overlay);
+        free(patch_dir);
+        return 1;
+    }
+    if (shell_collect_patches(patch_dir, names, targets, &count, 32) != 0) {
+        fprintf(stderr, "dms-companion: no shell patches bundled under %s\n", patch_dir);
+        free(upstream);
+        free(overlay);
+        free(patch_dir);
+        return 1;
+    }
+    mkdir_p(overlay);
+    for (i = 0; i < count; i++) {
+        if (shell_ensure_real_parents(overlay, targets[i]) != 0) {
+            fprintf(stderr, "dms-companion: cannot prepare overlay path for %s\n", targets[i]);
+            rc = 1;
+        }
+    }
+    if (rc == 0 && shell_overlay_sync(upstream, overlay) != 0) {
+        fprintf(stderr, "dms-companion: failed to mirror %s into %s\n", upstream, overlay);
+        rc = 1;
+    }
+    for (i = 0; rc == 0 && i < count; i++) {
+        char upfile[PATH_MAX];
+        char ovfile[PATH_MAX];
+        char patchpath[PATH_MAX];
+        const char *argv[8];
+        Buffer out = {0};
+        Buffer err = {0};
+        int cmd;
+
+        snprintf(upfile, sizeof(upfile), "%s/%s", upstream, targets[i]);
+        snprintf(ovfile, sizeof(ovfile), "%s/%s", overlay, targets[i]);
+        snprintf(patchpath, sizeof(patchpath), "%s/%s.patch", patch_dir, names[i]);
+        if (!fs_is_dir(upstream) || access(upfile, R_OK) != 0) {
+            fprintf(stderr, "dms-companion: patch %s target missing upstream: %s\n",
+                    names[i], targets[i]);
+            rc = 1;
+            break;
+        }
+        unlink(ovfile);
+        {
+            const char *cp_argv[] = {"cp", "--", upfile, ovfile, NULL};
+            Buffer cout = {0};
+            Buffer cerr = {0};
+            cmd = run_command(cp_argv, NULL, &cout, &cerr);
+            buffer_free(&cout);
+            if (cmd != 0) {
+                fprintf(stderr, "dms-companion: cannot stage %s\n", targets[i]);
+                buffer_free(&cerr);
+                rc = 1;
+                break;
+            }
+            buffer_free(&cerr);
+        }
+        argv[0] = "patch";
+        argv[1] = "-d";
+        argv[2] = overlay;
+        argv[3] = "-p1";
+        argv[4] = "--forward";
+        argv[5] = "-i";
+        argv[6] = patchpath;
+        argv[7] = NULL;
+        cmd = run_command(argv, NULL, &out, &err);
+        if (cmd != 0) {
+            fprintf(stderr,
+                    "dms-companion: patch %s failed — upstream DMS changed; "
+                    "rebase the bundled patch\n", names[i]);
+            if (err.data && *err.data) {
+                fputs(err.data, stderr);
+            }
+            rc = 1;
+        } else {
+            printf("shell patch %s applied to %s\n", names[i], targets[i]);
+        }
+        buffer_free(&out);
+        buffer_free(&err);
+    }
+    if (rc == 0) {
+        if (shell_write_systemd_dropin(overlay) != 0) {
+            fprintf(stderr, "dms-companion: failed to write systemd drop-in\n");
+            rc = 1;
+        } else {
+            puts("shell overlay applied; DMS_SHELL_DIR drop-in ensured");
+            if (shell_restart_dms() == 0) {
+                puts("dms.service restarted (try-restart)");
+            } else {
+                puts("note: dms.service was not restarted; run: systemctl --user restart dms");
+            }
+        }
+    }
+    free(upstream);
+    free(overlay);
+    free(patch_dir);
+    return rc;
+}
+
+static int shell_restore(void)
+{
+    char *upstream = dms_upstream_dir();
+    char *overlay = shell_overlay_dir();
+    char *patch_dir = data_path("shell");
+    static char names[32][256];
+    static char targets[32][PATH_MAX];
+    int count = 0;
+    int i;
+    int rc = 0;
+
+    if (shell_collect_patches(patch_dir, names, targets, &count, 32) != 0) {
+        fprintf(stderr, "dms-companion: no shell patches bundled under %s\n", patch_dir);
+        free(upstream);
+        free(overlay);
+        free(patch_dir);
+        return 1;
+    }
+    for (i = 0; i < count; i++) {
+        char upfile[PATH_MAX];
+        char ovfile[PATH_MAX];
+
+        snprintf(upfile, sizeof(upfile), "%s/%s", upstream, targets[i]);
+        snprintf(ovfile, sizeof(ovfile), "%s/%s", overlay, targets[i]);
+        if (!fs_exists(ovfile)) {
+            continue;
+        }
+        unlink(ovfile);
+        if (symlink(upfile, ovfile) != 0) {
+            fprintf(stderr, "dms-companion: cannot restore %s\n", targets[i]);
+            rc = 1;
+        } else {
+            printf("shell patch %s reverted for %s\n", names[i], targets[i]);
+        }
+    }
+    if (rc == 0) {
+        puts("shell patches reverted; overlay entries are symlinks again");
+        if (shell_restart_dms() == 0) {
+            puts("dms.service restarted (try-restart)");
+        }
+    }
+    free(upstream);
+    free(overlay);
+    free(patch_dir);
+    return rc;
+}
+
+static int shell_command(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[2], "status") == 0) {
+        return shell_print_status();
+    }
+    if (argc == 3 && strcmp(argv[2], "apply") == 0) {
+        return shell_apply();
+    }
+    if (argc == 3 && strcmp(argv[2], "restore") == 0) {
+        return shell_restore();
+    }
+    if (argc == 2 || (argc == 3 && strcmp(argv[2], "help") == 0)) {
+        fputs("usage: dms-companion shell status|apply|restore\n", stderr);
+        return 2;
+    }
+    fputs("usage: dms-companion shell status|apply|restore\n", stderr);
+    return 2;
+}
+
 static void usage(FILE *stream)
 {
     fputs("dms-companion - desktop glue for Niri, DMS, Flatpak, LibreOffice and Bluetooth\n"
@@ -3422,6 +3935,10 @@ static void usage(FILE *stream)
           "                           Corner reveal zone size (24-1200 px)\n"
           "  panel reveal-ignore <ids|clear|status>\n"
           "                           App id substrings where hover reveal stays off\n"
+          "\n"
+          "  shell status               Show patched-shell overlay state\n"
+          "  shell apply                Rebuild the patched DMS shell overlay\n"
+          "  shell restore              Revert patched files to upstream symlinks\n"
           "\n"
           "Files:\n"
           "  Config: ~/.config/dms-companion/libreoffice-icons.conf\n"
@@ -3531,6 +4048,9 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "panel") == 0) {
         return panel_command(argc, argv);
+    }
+    if (strcmp(argv[1], "shell") == 0) {
+        return shell_command(argc, argv);
     }
     usage(stderr);
     return 2;

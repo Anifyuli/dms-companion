@@ -96,6 +96,7 @@ test-cli: $(BIN)
 	./tests/test_kvantum_cli.sh ./$(BIN)
 	./tests/test_papirus_cli.sh ./$(BIN)
 	./tests/test_panel_cli.sh ./$(BIN)
+	./tests/test_shell_cli.sh ./$(BIN)
 	./tests/test_completions.sh
 
 test: test-core test-cli
@@ -120,6 +121,9 @@ install: $(BIN)
 		$(DESTDIR)$(PREFIX)/lib/systemd/system-preset/50-dms-companion.preset
 	install -Dm644 man/dms-companion.1 \
 		$(DESTDIR)$(PREFIX)/share/man/man1/dms-companion.1
+	@for p in shell/*.patch; do \
+		install -Dm644 "$$p" "$(DESTDIR)$(PREFIX)/share/dms-companion/$$p"; \
+	done
 	install -Dm644 completions/dms-companion.bash \
 		$(DESTDIR)$(BASH_COMPLETION_DIR)/dms-companion
 	install -Dm644 completions/_dms-companion \

@@ -52,6 +52,7 @@ terakhir.
 | Terapkan perbaikan booting Bluetooth sekali | `dms-companion bluetooth root-fix` |
 | Periksa config autohide panel dan status bar DMS | `dms-companion panel status` |
 | Simpan dan terapkan ulang pengaturan panel | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` |
+| Periksa/bangun ulang overlay shell DMS yang dipatch | `dms-companion shell status\|apply\|restore` |
 
 ## Pelengkap shell
 
@@ -341,7 +342,19 @@ lalu menerapkannya. `reveal-corners on|off|status` dan `reveal-corner-size <px>`
 sama; keduanya baru berpengaruh pada shell DMS yang sudah dipatch mengenali
 field tersebut (DMS bawaan mengabaikannya). `reveal-ignore <ids|clear|status>`
 menulis `revealIgnoreApps`, daftar substring app id dipisah koma tempat bar
-disembunyikan selama aplikasi itu fokus (shell patch tetap diperlukan). Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
+disembunyikan selama aplikasi itu fokus (shell patch tetap diperlukan).
+
+### Overlay shell yang dipatch
+
+Fitur reveal sudut, abaikan per aplikasi, dan keycap polos memerlukan shell
+DMS yang dipatch. `dms-companion shell apply` membangun ulang overlay di
+`$XDG_DATA_HOME/dms-shell/custom`: file upstream di-symlink sementara target
+patch disegarkan dari `/usr/share/quickshell/dms` lalu dipatch. Perintah ini
+juga menulis drop-in `dms.service.d` untuk `DMS_SHELL_DIR` dan me-restart
+`dms.service`. `shell status` melaporkan status tiap patch; `shell restore`
+mengembalikan file patch menjadi symlink upstream. Jalankan `shell apply`
+lagi setelah DMS diperbarui — patch yang gagal berarti patch bawaannya perlu
+di-rebase. Jika `$XDG_CONFIG_HOME/dms/settings.json` ada, bar DMS yang
 cocok ditambal secara atomik dengan `jq` dan disimpan salinan `.bak`-nya, lalu
 menerima `autoHide`, `autoHideDelay`, dan `hideOnFullscreen`. Tanpa file itu, CLI
 memakai fallback `dms ipc call bar autoHide|manualHide`; `fullscreen` memakai

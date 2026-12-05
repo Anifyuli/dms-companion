@@ -51,6 +51,7 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Apply the one-time Bluetooth boot fix | `dms-companion bluetooth root-fix` |
 | Inspect panel autohide config and DMS bar status | `dms-companion panel status` |
 | Save and re-apply panel autohide settings | `dms-companion panel reload\|enable\|disable\|fullscreen\|delay\|target\|reveal-corners\|reveal-corner-size\|reveal-ignore` |
+| Inspect/rebuild the patched DMS shell overlay | `dms-companion shell status\|apply\|restore` |
 
 ## Shell completion
 
@@ -343,6 +344,18 @@ falls back to `dms ipc call bar autoHide|manualHide`; `fullscreen` uses
 Hover detection and reveal-on-hover during fullscreen stay in DMS/QuickShell and
 the layer shell. The companion does not poll the cursor, issue per-hover reveal
 commands, or override fullscreen from userspace.
+
+### Patched shell overlay
+
+Corner reveal, per-app reveal ignore, and the plain keycap style need a
+patched DMS shell. `dms-companion shell apply` rebuilds the overlay at
+`$XDG_DATA_HOME/dms-shell/custom`: upstream files are symlinked while the
+bundled patch targets are refreshed from `/usr/share/quickshell/dms` and
+patched. It also writes a `dms.service.d` drop-in for `DMS_SHELL_DIR` and
+try-restarts `dms.service`. `shell status` reports per-patch state;
+`shell restore` reverts patched files to upstream symlinks. Re-run
+`shell apply` after DMS updates — a failed patch means the bundled patch
+needs a rebase.
 
 ## GUI control plane and splash
 

@@ -70,6 +70,16 @@ Item {
             ActionRow {
                 style: page.style
                 tr: page.tr
+                title: page.tr.t("shellPatchTitle")
+                description: page.tr.t("shellPatchDesc")
+                glyphName: "rule"
+                valueKey: "dms.shell.patched"
+                command: ["shell", "apply"]
+            }
+
+            ActionRow {
+                style: page.style
+                tr: page.tr
                 title: page.tr.t("kittyTitle")
                 description: page.tr.t("kittyDesc")
                 glyphName: "kitty"
