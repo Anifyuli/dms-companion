@@ -331,7 +331,7 @@ Modes map to DMS fields:
 | `panel disable` | `false` | `false` |
 | `panel fullscreen` | `false` | `true` |
 
-`enable`, `disable`, `suppress on|off|toggle|status` writes `revealSuppressed`, a manual override that hides the bar until toggled back. `fullscreen`, `delay`, `target`, and `reload` save the config
+`enable`, `disable`, `suppress on|off|toggle|status` writes `revealSuppressed`, a manual override that fully hides the bar (no input, no hover reveal) until toggled back. `fullscreen`, `delay`, `target`, and `reload` save the config
 and apply it. `reveal-corners on|off|status` and `reveal-corner-size <px>` (24-1200) write
 `revealCornersOnly` and `revealCornerSize` into the same bar config; they only
 take effect on a DMS shell patched to honor those fields (stock DMS ignores

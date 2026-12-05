@@ -342,10 +342,12 @@ lalu menerapkannya. `reveal-corners on|off|status` dan `reveal-corner-size <px>`
 sama; keduanya baru berpengaruh pada shell DMS yang sudah dipatch mengenali
 field tersebut (DMS bawaan mengabaikannya). `reveal-ignore <ids|clear|status>`
 menulis `revealIgnoreApps`, daftar substring app id dipisah koma tempat bar
-bersembunyi otomatis selama aplikasi itu fokus — reveal hover tetap
-berfungsi (shell patch tetap diperlukan). `suppress on|off|toggle|status`
-menulis `revealSuppressed`, override manual yang menyembunyikan bar tanpa
-memedulikan aplikasi yang fokus — cocok untuk keybind saat VM fullscreen.
+hilang total (tanpa input) saat window yang cocok menutupi layar — mis. VM
+fullscreen; window biasa tetap menampilkan panel (shell patch tetap
+diperlukan). `suppress on|off|toggle|status`
+menulis `revealSuppressed`, override manual yang menyembunyikan bar sepenuhnya
+(tanpa input, tanpa hover reveal) tanpa memedulikan aplikasi yang fokus —
+cocok untuk keybind saat VM fullscreen.
 
 ### Overlay shell yang dipatch
 
