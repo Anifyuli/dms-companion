@@ -3729,16 +3729,44 @@ static int shell_write_systemd_dropin(const char *overlay)
 {
     char *dir = config_path("systemd/user/dms.service.d");
     char path[PATH_MAX];
+    char qmlpath[PATH_MAX];
     Buffer content = {0};
 
     if (!dir) {
+        return -1;
+    }
+    /* DMS 2.2+ ships an embedded shell (no /usr/share/quickshell/dms/shell.qml).
+       Pointing DMS_SHELL_DIR at an overlay without shell.qml makes dms.service
+       crash-loop. Guard to avoid breaking login. */
+    snprintf(qmlpath, sizeof(qmlpath), "%s/shell.qml", overlay);
+    if (!fs_exists(qmlpath)) {
+        char dropin[PATH_MAX];
+        snprintf(dropin, sizeof(dropin), "%s/dms-companion-shell.conf", dir);
+        if (fs_exists(dropin)) {
+            unlink(dropin);
+            fprintf(stderr,
+                    "dms-companion: removed stale DMS_SHELL_DIR drop-in (overlay has no shell.qml): %s\n",
+                    overlay);
+            {
+                const char *argv[] = {"systemctl", "--user", "daemon-reload", NULL};
+                Buffer out = {0}; Buffer err = {0};
+                run_command(argv, NULL, &out, &err);
+                buffer_free(&out); buffer_free(&err);
+            }
+        } else {
+            fprintf(stderr,
+                    "dms-companion: refusing to set DMS_SHELL_DIR: no shell.qml in %s\n",
+                    overlay);
+        }
+        free(dir);
         return -1;
     }
     mkdir_p(dir);
     snprintf(path, sizeof(path), "%s/dms-companion-shell.conf", dir);
     free(dir);
     if (fs_exists(path)) {
-        return 0;
+        /* Refresh existing drop-in to keep path current. */
+        unlink(path);
     }
     buffer_puts(&content, "[Service]\nEnvironment=DMS_SHELL_DIR=");
     buffer_puts(&content, overlay);
@@ -3789,6 +3817,11 @@ static int shell_print_status(void)
     printf("dms.shell.upstream.present=%s\n", fs_is_dir(upstream) ? "true" : "false");
     printf("dms.shell.overlay=%s\n", overlay);
     printf("dms.shell.overlay.present=%s\n", fs_is_dir(overlay) ? "true" : "false");
+    {
+        char qmlpath[PATH_MAX];
+        snprintf(qmlpath, sizeof(qmlpath), "%s/shell.qml", upstream);
+        printf("dms.shell.upstream.qml=%s\n", fs_exists(qmlpath) ? "true" : "false");
+    }
     if (shell_collect_all_patches(names, targets, files, &count, 32) == 0) {
         for (i = 0; i < count; i++) {
             char state[32];
@@ -3908,7 +3941,16 @@ static int shell_apply(void)
         buffer_free(&err);
     }
     if (rc == 0) {
-        if (shell_write_systemd_dropin(overlay) != 0) {
+        char qmlpath[PATH_MAX];
+        snprintf(qmlpath, sizeof(qmlpath), "%s/shell.qml", overlay);
+        if (!fs_exists(qmlpath)) {
+            fprintf(stderr,
+                    "dms-companion: overlay has no shell.qml (%s); "
+                    "this DMS version may use an embedded shell that cannot be patched. "
+                    "Skipping DMS_SHELL_DIR drop-in to avoid breaking dms.service\n",
+                    qmlpath);
+            rc = 1;
+        } else if (shell_write_systemd_dropin(overlay) != 0) {
             fprintf(stderr, "dms-companion: failed to write systemd drop-in\n");
             rc = 1;
         } else {

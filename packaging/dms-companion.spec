@@ -153,6 +153,11 @@ fi
 %endif
 
 %changelog
+* Sat Dec 19 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.7.9-1
+- Guard shell overlay apply against DMS 2.2+ embedded shells: refuse to write
+  DMS_SHELL_DIR drop-in when overlay/upstream has no shell.qml (prevents crash-loop)
+- shell status reports upstream shell.qml presence
+
 * Fri Dec 05 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.7.4-1
 - Package bundled DMS shell patches under share/dms-companion/shell
 - Rename shell overlay dir to dms-shell/companion and look up patches

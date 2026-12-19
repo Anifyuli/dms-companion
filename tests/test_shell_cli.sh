@@ -57,10 +57,21 @@ grep -q '^dms.shell.dbar-body=missing$' "$tmp/out"
 grep -q '^dms.shell.keyutils=missing$' "$tmp/out"
 grep -q '^dms.shell.env=companion$' "$tmp/out"
 
-run_shell apply >"$tmp/apply.out"
-grep -q 'dbar-body applied' "$tmp/apply.out"
-grep -q 'keyutils applied' "$tmp/apply.out"
-grep -q 'try-restart' "$tmp/apply.out"
+# DMS 2.2-style upstream: no shell.qml => apply must refuse to write drop-in
+run_shell apply >"$tmp/apply.out" 2>&1 && {
+    echo 'shell apply should fail when upstream has no shell.qml' >&2
+    exit 1
+}
+grep -q 'no shell.qml' "$tmp/apply.out"
+[ ! -f "$tmp/config/systemd/user/dms.service.d/dms-companion-shell.conf" ]
+
+# Legacy/file-based upstream: has shell.qml => apply works and writes drop-in
+printf 'qml shell
+' >"$tmp/upstream/shell.qml"
+run_shell apply >"$tmp/apply2.out"
+grep -q 'dbar-body applied' "$tmp/apply2.out"
+grep -q 'keyutils applied' "$tmp/apply2.out"
+grep -q 'try-restart' "$tmp/apply2.out"
 grep -q 'patched reveal block' "$overlay/Modules/DBar/DBarBody.qml"
 grep -q 'patched keycap block' "$overlay/Common/KeyUtils.js"
 [ -L "$overlay/Assets" ]
