@@ -13,8 +13,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/select.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -2449,7 +2451,7 @@ static void watch_libreoffice_icons(void)
     monitor_stop(pid, stream);
 }
 
-static int workspace_cycle(const char *direction)
+static int workspace_cycle_niri(const char *direction)
 {
     const char *output_cmd[] = {"niri", "msg", "--json", "focused-output", NULL};
     const char *name_filter[] = {"jq", "-r", ".name // empty", NULL};
@@ -2503,6 +2505,7 @@ static int workspace_cycle(const char *direction)
         list[count].idx = atoi(line);
         list[count].output = output;
         list[count].focused = strcmp(tab + 1, "true") == 0;
+        list[count].name = NULL;
         count++;
     }
 
@@ -2521,6 +2524,544 @@ done:
     buffer_free(&parsed_name);
     buffer_free(&parsed_list);
     return status;
+}
+
+static bool process_running(const char *name)
+{
+    const char *argv[] = {"ps", "-eo", "comm=", NULL};
+    Buffer output = {0};
+    bool found = false;
+
+    if (run_command(argv, NULL, &output, NULL) != 0 || !output.data) {
+        buffer_free(&output);
+        return false;
+    }
+    char *cursor = output.data;
+    const size_t len = strlen(name);
+    while (cursor && *cursor) {
+        char *end = strpbrk(cursor, "\r\n");
+        char *line;
+        char *tail;
+        if (end) {
+            *end = '\0';
+        }
+        line = cursor;
+        cursor = end ? end + 1 : NULL;
+        while (*line == ' ' || *line == '\t') {
+            line++;
+        }
+        tail = line + strlen(line);
+        while (tail > line && (tail[-1] == ' ' || tail[-1] == '\t' ||
+                               tail[-1] == '\r')) {
+            *--tail = '\0';
+        }
+        if (strlen(line) == len && strcmp(line, name) == 0) {
+            found = true;
+            break;
+        }
+    }
+    buffer_free(&output);
+    return found;
+}
+
+typedef enum {
+    DMS_COMP_NONE = 0,
+    DMS_COMP_NIRI,
+    DMS_COMP_HYPRLAND,
+    DMS_COMP_SWAY,
+    DMS_COMP_SCROLL,
+    DMS_COMP_MIRACLE,
+    DMS_COMP_MANGO
+} DmsCompositor;
+
+// Mirrors CompanionBridge::detectCompositor() in the GUI so the binds page
+// and `dms-companion workspace` agree on which compositor is in use.
+static DmsCompositor detect_compositor(void)
+{
+    if (getenv("NIRI_SOCKET")) {
+        return DMS_COMP_NIRI;
+    }
+    // Miracle WM exports SWAYSOCK/I3SOCK for i3/sway compatibility, so its
+    // own socket must be checked before the sway branch below.
+    if (getenv("MIRACLESOCK")) {
+        return DMS_COMP_MIRACLE;
+    }
+    if (getenv("MANGO_INSTANCE_SIGNATURE")) {
+        return DMS_COMP_MANGO;
+    }
+    if (getenv("HYPRLAND_INSTANCE_SIGNATURE")) {
+        return DMS_COMP_HYPRLAND;
+    }
+    if (getenv("SWAYSOCK") || getenv("I3SOCK")) {
+        if (process_running("miracle-wm")) {
+            return DMS_COMP_MIRACLE;
+        }
+        // Scroll is a sway fork sharing the sway IPC environment; the
+        // compositor process name is the only reliable way to tell them
+        // apart.
+        return process_running("scroll") ? DMS_COMP_SCROLL : DMS_COMP_SWAY;
+    }
+    static const struct {
+        const char *process;
+        DmsCompositor comp;
+    } kCompositors[] = {
+        {"niri", DMS_COMP_NIRI},       {"Hyprland", DMS_COMP_HYPRLAND},
+        {"hyprland", DMS_COMP_HYPRLAND}, {"sway", DMS_COMP_SWAY},
+        {"scroll", DMS_COMP_SCROLL},   {"miracle-wm", DMS_COMP_MIRACLE},
+        {"mango", DMS_COMP_MANGO},
+    };
+    const char *argv[] = {"ps", "-eo", "comm=", NULL};
+    Buffer output = {0};
+    DmsCompositor found = DMS_COMP_NONE;
+
+    if (run_command(argv, NULL, &output, NULL) == 0 && output.data) {
+        char *cursor = output.data;
+        while (cursor && *cursor && found == DMS_COMP_NONE) {
+            char *end = strpbrk(cursor, "\r\n");
+            char *line;
+            if (end) {
+                *end = '\0';
+            }
+            line = cursor;
+            cursor = end ? end + 1 : NULL;
+            while (*line == ' ' || *line == '\t') {
+                line++;
+            }
+            for (size_t i = 0; i < sizeof(kCompositors) / sizeof(kCompositors[0]); i++) {
+                if (strcmp(line, kCompositors[i].process) == 0) {
+                    found = kCompositors[i].comp;
+                    break;
+                }
+            }
+        }
+    }
+    buffer_free(&output);
+    return found;
+}
+
+// Same wrap-around rule as dms_workspace_target(), but returns the position
+// in the list so callers can reach name-based switch identifiers.
+static int workspace_cycle_index(const Workspace *list, size_t count,
+                                 const char *direction)
+{
+    size_t focused = count;
+
+    if (!list || count < 2 || !direction) {
+        return -1;
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (list[i].focused) {
+            focused = i;
+            break;
+        }
+    }
+    if (focused == count) {
+        return 0;
+    }
+    if (strcmp(direction, "next") == 0) {
+        return focused == count - 1 ? 0 : (int)focused + 1;
+    }
+    if (strcmp(direction, "prev") == 0) {
+        return focused == 0 ? (int)count - 1 : (int)focused - 1;
+    }
+    return -1;
+}
+
+// Parses jq rows of "<num>\t<name>\t<focused>" into Workspace entries; the
+// name pointer aliases the (mutable) buffer and must outlive the dispatch.
+static size_t parse_workspace_rows(char *data, Workspace *list, size_t capacity,
+                                   const char *output)
+{
+    size_t count = 0;
+    char *cursor = data;
+
+    while (cursor && *cursor && count < capacity) {
+        char *newline = strpbrk(cursor, "\r\n");
+        char *line = cursor;
+        char *tab1;
+        char *tab2;
+        if (newline) {
+            *newline = '\0';
+        }
+        cursor = newline ? newline + 1 : NULL;
+        tab1 = strchr(line, '\t');
+        if (!tab1) {
+            continue;
+        }
+        tab2 = strchr(tab1 + 1, '\t');
+        if (!tab2) {
+            continue;
+        }
+        *tab1 = '\0';
+        *tab2 = '\0';
+        list[count].idx = atoi(line);
+        list[count].name = tab1 + 1;
+        list[count].output = output;
+        list[count].focused = strcmp(tab2 + 1, "true") == 0;
+        count++;
+    }
+    return count;
+}
+
+static int workspace_cycle_hyprland(const char *direction)
+{
+    const char *mon_cmd[] = {"hyprctl", "-j", "monitors", NULL};
+    const char *mon_filter[] = {"jq", "-r",
+                                ".[] | select(.focused == true) | "
+                                "\"\\(.name)\\t\\(.id)\"",
+                                NULL};
+    const char *aw_cmd[] = {"hyprctl", "-j", "activeworkspace", NULL};
+    const char *ws_cmd[] = {"hyprctl", "-j", "workspaces", NULL};
+    Buffer raw = {0};
+    Buffer parsed = {0};
+    Buffer parsed_ws = {0};
+    Workspace list[MAX_WORKSPACES];
+    size_t count = 0;
+    char monitor[160] = "";
+    char monid[32] = "0";
+    char active[32] = "0";
+    char *cursor;
+    int target;
+    int status = 1;
+
+    if (run_command(mon_cmd, NULL, &raw, NULL) != 0 ||
+        run_command(mon_filter, raw.data, &parsed, NULL) != 0) {
+        goto done;
+    }
+    cursor = strpbrk(parsed.data ? parsed.data : "", "\r\n");
+    if (cursor) {
+        *cursor = '\0';
+    }
+    cursor = parsed.data ? strchr(parsed.data, '\t') : NULL;
+    if (!cursor) {
+        goto done;
+    }
+    *cursor = '\0';
+    snprintf(monitor, sizeof(monitor), "%s", parsed.data);
+    snprintf(monid, sizeof(monid), "%s", cursor + 1);
+    if (!*monitor) {
+        goto done;
+    }
+    buffer_free(&raw);
+    buffer_free(&parsed);
+
+    // activeworkspace has no monitorID; match on the monitor name only.
+    {
+        const char *name_only[] = {"jq", "-r", "--arg", "m", monitor,
+                                   ".[] | select(.monitor == $m) | .id // empty",
+                                   NULL};
+        if (run_command(aw_cmd, NULL, &raw, NULL) != 0 ||
+            run_command(name_only, raw.data, &parsed, NULL) != 0) {
+            goto done;
+        }
+    }
+    dms_parse_value(parsed.data, active, sizeof(active));
+    if (!*active || strspn(active, "0123456789") != strlen(active)) {
+        snprintf(active, sizeof(active), "0");
+    }
+    buffer_free(&raw);
+    buffer_free(&parsed);
+
+    {
+        const char *ws_filter[] = {"jq", "-r", "--arg", "m", monitor,
+                                   "--argjson", "mid", monid, "--argjson", "aid",
+                                   active,
+                                   "[.[] | select((((.monitor == $m) or "
+                                   "(.monitor == $mid) or (.monitorID == $mid)) "
+                                   "and (((.name // \"\") | startswith("
+                                   "\"special:\")) | not)))] | sort_by(.id) | "
+                                   ".[] | \"\\(.id)\\t\\(.name // \"\")\\t"
+                                   "\\(.id == $aid)\"",
+                                   NULL};
+        if (run_command(ws_cmd, NULL, &raw, NULL) != 0 ||
+            run_command(ws_filter, raw.data, &parsed_ws, NULL) != 0) {
+            goto done;
+        }
+    }
+    count = parse_workspace_rows(parsed_ws.data, list, MAX_WORKSPACES, monitor);
+    buffer_free(&raw);
+    buffer_free(&parsed_ws);
+
+    target = workspace_cycle_index(list, count, direction);
+    if (target < 0) {
+        status = 0;
+        goto done;
+    }
+    {
+        char arg[256];
+        const char *name = list[target].name;
+        const char *disp[5];
+        if (name && *name) {
+            snprintf(arg, sizeof(arg), "%s", name);
+        } else {
+            snprintf(arg, sizeof(arg), "%d", list[target].idx);
+        }
+        disp[0] = "hyprctl";
+        disp[1] = "dispatch";
+        disp[2] = "workspace";
+        disp[3] = arg;
+        disp[4] = NULL;
+        run_command(disp, NULL, NULL, NULL);
+    }
+    status = 0;
+
+done:
+    buffer_free(&raw);
+    buffer_free(&parsed);
+    buffer_free(&parsed_ws);
+    return status;
+}
+
+// sway, Scroll and Miracle WM all speak the i3/sway IPC: `-t get_outputs`
+// and `-t get_workspaces` return the same JSON shape, and the runtime
+// command is `workspace <name>`. Candidates are tried in order so a renamed
+// IPC helper on a fork still resolves.
+static int workspace_cycle_swaylike(const char *direction,
+                                    const char *const *candidates,
+                                    size_t candidate_count)
+{
+    const char *msg = NULL;
+    Buffer raw = {0};
+    Buffer parsed = {0};
+    Buffer parsed_ws = {0};
+    Workspace list[MAX_WORKSPACES];
+    size_t count = 0;
+    char output[160] = "";
+    int target;
+    int status = 1;
+
+    for (size_t i = 0; i < candidate_count && !msg; i++) {
+        const char *probe[] = {candidates[i], "-t", "get_outputs", NULL};
+        const char *pf[] = {"jq", "-r",
+                            ".[] | select(.focused == true) | .name // empty",
+                            NULL};
+        buffer_free(&raw);
+        buffer_free(&parsed);
+        if (run_command(probe, NULL, &raw, NULL) != 0 ||
+            run_command(pf, raw.data, &parsed, NULL) != 0) {
+            continue;
+        }
+        dms_parse_value(parsed.data, output, sizeof(output));
+        if (*output) {
+            msg = candidates[i];
+        }
+    }
+    if (!msg) {
+        goto done;
+    }
+    buffer_free(&raw);
+    buffer_free(&parsed);
+
+    {
+        const char *ws_cmd[] = {msg, "-t", "get_workspaces", NULL};
+        const char *ws_filter[] = {"jq", "-r", "--arg", "m", output,
+                                   "[.[] | select(.output == $m)] | "
+                                   "sort_by(.num // 0, .name // \"\") | "
+                                   ".[] | \"\\(.num // 0)\\t\\(.name // \"\")"
+                                   "\\t\\(.focused == true)\"",
+                                   NULL};
+        if (run_command(ws_cmd, NULL, &raw, NULL) != 0 ||
+            run_command(ws_filter, raw.data, &parsed_ws, NULL) != 0) {
+            goto done;
+        }
+    }
+    count = parse_workspace_rows(parsed_ws.data, list, MAX_WORKSPACES, output);
+    buffer_free(&raw);
+    buffer_free(&parsed_ws);
+
+    target = workspace_cycle_index(list, count, direction);
+    if (target < 0) {
+        status = 0;
+        goto done;
+    }
+    {
+        char command[600];
+        const char *name = list[target].name;
+        const char *disp[3];
+        if (name && *name) {
+            snprintf(command, sizeof(command), "workspace %s", name);
+        } else {
+            snprintf(command, sizeof(command), "workspace %d", list[target].idx);
+        }
+        disp[0] = msg;
+        disp[1] = command;
+        disp[2] = NULL;
+        run_command(disp, NULL, NULL, NULL);
+    }
+    status = 0;
+
+done:
+    buffer_free(&raw);
+    buffer_free(&parsed);
+    buffer_free(&parsed_ws);
+    return status;
+}
+
+// MangoWC exposes a JSON-over-Unix-socket IPC at $MANGO_INSTANCE_SIGNATURE:
+// one `watch <target>` verb streams newline-delimited snapshots, and each
+// non-watch `dispatch <cmd>` gets a reply then the connection closes.
+static int mango_rpc(const char *command, Buffer *output)
+{
+    const char *socket_path = getenv("MANGO_INSTANCE_SIGNATURE");
+    struct sockaddr_un addr;
+    char request[512];
+    int len;
+    int fd;
+    bool watch;
+    Buffer buf = {0};
+
+    if (!socket_path || !*socket_path || !output) {
+        return -1;
+    }
+    fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) {
+        return -1;
+    }
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    strncpy(addr.sun_path, socket_path, sizeof(addr.sun_path) - 1);
+    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        close(fd);
+        return -1;
+    }
+    len = snprintf(request, sizeof(request), "%s\n", command);
+    if (len <= 0 || len >= (int)sizeof(request) ||
+        send(fd, request, (size_t)len, 0) < 0) {
+        close(fd);
+        return -1;
+    }
+    watch = strncmp(command, "watch ", 6) == 0;
+    for (;;) {
+        fd_set rfds;
+        struct timeval tv;
+        char chunk[8192];
+        ssize_t n;
+
+        FD_ZERO(&rfds);
+        FD_SET(fd, &rfds);
+        tv.tv_sec = 2;
+        tv.tv_usec = 0;
+        if (select(fd + 1, &rfds, NULL, NULL, &tv) <= 0) {
+            break;
+        }
+        n = recv(fd, chunk, sizeof(chunk), 0);
+        if (n <= 0) {
+            break;
+        }
+        buffer_append(&buf, chunk, (size_t)n);
+        if (buf.len > (4u << 20)) {
+            break;
+        }
+        // The watch snapshot is a single JSON line; updates keep streaming
+        // after it, so stop as soon as the first line is complete.
+        if (watch && memchr(buf.data, '\n', buf.len)) {
+            break;
+        }
+    }
+    close(fd);
+    if (buf.len == 0) {
+        buffer_free(&buf);
+        return -1;
+    }
+    *output = buf;
+    return 0;
+}
+
+static int workspace_cycle_mango(const char *direction)
+{
+    const char *name_filter[] = {"jq", "-r",
+                                 ".monitors[] | select(.active == true) | "
+                                 ".name // empty",
+                                 NULL};
+    // Mango tags are 1-based; emit an empty name field so the shared row
+    // parser accepts "index\t\tis_active" shaped rows.
+    const char *tag_filter[] = {"jq", "-r",
+                                "[.monitors[] | select(.active == true) | "
+                                ".tags[]] | sort_by(.index) | .[] | "
+                                "\"\\(.index)\\t\\t\\(.is_active)\"",
+                                NULL};
+    Buffer raw = {0};
+    Buffer parsed = {0};
+    Buffer parsed_tags = {0};
+    Buffer reply = {0};
+    Workspace list[MAX_WORKSPACES];
+    size_t count = 0;
+    char output[160] = "";
+    char command[600];
+    int target;
+    int status = 1;
+
+    if (mango_rpc("watch all-monitors", &raw) != 0 ||
+        run_command(name_filter, raw.data, &parsed, NULL) != 0) {
+        goto done;
+    }
+    dms_parse_value(parsed.data, output, sizeof(output));
+    if (!*output) {
+        goto done;
+    }
+    if (run_command(tag_filter, raw.data, &parsed_tags, NULL) != 0) {
+        goto done;
+    }
+    count = parse_workspace_rows(parsed_tags.data, list, MAX_WORKSPACES, output);
+    buffer_free(&raw);
+    buffer_free(&parsed);
+    buffer_free(&parsed_tags);
+
+    target = workspace_cycle_index(list, count, direction);
+    if (target < 0) {
+        status = 0;
+        goto done;
+    }
+    snprintf(command, sizeof(command), "dispatch focusmon,%s", output);
+    if (mango_rpc(command, &reply) != 0) {
+        buffer_free(&reply);
+        goto done;
+    }
+    buffer_free(&reply);
+    snprintf(command, sizeof(command), "dispatch view,%d", list[target].idx);
+    if (mango_rpc(command, &reply) != 0) {
+        buffer_free(&reply);
+        goto done;
+    }
+    buffer_free(&reply);
+    status = 0;
+
+done:
+    buffer_free(&raw);
+    buffer_free(&parsed);
+    buffer_free(&parsed_tags);
+    buffer_free(&reply);
+    return status;
+}
+
+static int workspace_cycle(const char *direction)
+{
+    static const char *const kSway[] = {"swaymsg"};
+    static const char *const kScroll[] = {"swaymsg", "scrollmsg"};
+    static const char *const kMiracle[] = {"i3-msg", "miracle-msg", "swaymsg"};
+
+    if (!direction) {
+        return 1;
+    }
+    switch (detect_compositor()) {
+    case DMS_COMP_NIRI:
+        return workspace_cycle_niri(direction);
+    case DMS_COMP_HYPRLAND:
+        return workspace_cycle_hyprland(direction);
+    case DMS_COMP_SWAY:
+        return workspace_cycle_swaylike(direction, kSway,
+                                         sizeof(kSway) / sizeof(kSway[0]));
+    case DMS_COMP_SCROLL:
+        return workspace_cycle_swaylike(direction, kScroll,
+                                         sizeof(kScroll) / sizeof(kScroll[0]));
+    case DMS_COMP_MIRACLE:
+        return workspace_cycle_swaylike(direction, kMiracle,
+                                         sizeof(kMiracle) / sizeof(kMiracle[0]));
+    case DMS_COMP_MANGO:
+        return workspace_cycle_mango(direction);
+    default:
+        return 1;
+    }
 }
 
 static bool bt_adapter(char *out, size_t len)
@@ -2668,6 +3209,9 @@ static bool bt_apply_saved_path(const char *path)
     return applied;
 }
 
+static bool rfkill_has_tpacpi(void);
+static bool bt_rfkill_unblock(void);
+
 static int bluetooth_apply_saved(void)
 {
     char path[PATH_MAX] = "";
@@ -2694,6 +3238,10 @@ static int bluetooth_apply_saved(void)
         return 1;
     }
 
+    /* Firmware BT keys can leave the adapter soft-blocked at boot. */
+    if (rfkill_has_tpacpi()) {
+        bt_rfkill_unblock();
+    }
     if (!bt_wait_ready(adapter, sizeof(adapter))) {
         fputs("dms-companion: Bluetooth adapter was not ready\n", stderr);
         return 1;
@@ -2726,9 +3274,17 @@ static bool bt_power_to(const char *adapter, const char *desired, char *actual, 
     return false;
 }
 
+static bool bt_rfkill_unblock(void)
+{
+    const char *argv[] = {"rfkill", "unblock", "bluetooth", NULL};
+    return run_command(argv, NULL, NULL, NULL) == 0;
+}
+
 static bool bt_unblock_and_wait(char *adapter, size_t len)
 {
-    if (!pkexec_script(UNBLOCK_SCRIPT)) {
+    /* /dev/rfkill is usually writable by the session user; only fall back
+     * to pkexec on locked-down systems. */
+    if (!bt_rfkill_unblock() && !pkexec_script(UNBLOCK_SCRIPT)) {
         return false;
     }
     for (int i = 0; i < 15 && !stopped; i++) {
@@ -2800,6 +3356,125 @@ static int bluetooth_toggle(void)
     return 0;
 }
 
+static bool rfkill_has_tpacpi(void)
+{
+    const char *argv[] = {"rfkill", "list", "bluetooth", NULL};
+    Buffer output = {0};
+    bool found = false;
+
+    if (run_command(argv, NULL, &output, NULL) == 0 && output.data) {
+        found = strstr(output.data, "tpacpi") != NULL;
+    }
+    buffer_free(&output);
+    return found;
+}
+
+/* Hardware BT keys (e.g. ThinkPad Fn+F10) flip a rfkill switch in
+ * firmware, which would hide the adapter entirely. Undo the soft block
+ * so the adapter stays visible and Powered alone decides the radio,
+ * like the Bluetooth switch does on Windows. On machines where the key
+ * only emits an event, it falls back to plain toggle semantics. */
+static int bluetooth_key(void)
+{
+    char adapter[64] = "";
+    char actual[8] = "";
+    char *path;
+    char *saved;
+    const char *desired;
+    struct timespec settle = {0, 300000000};
+    struct timespec pause = {0, 100000000};
+
+    /* Let the EC toggle start landing, then keep undoing the soft block
+     * until the adapter shows up: the EC may apply its block slightly
+     * after we run, so a single unblock can lose the race. */
+    nanosleep(&settle, NULL);
+    bool tpacpi = rfkill_has_tpacpi();
+    for (int i = 0; i < 30 && !stopped; i++) {
+        if (bt_adapter(adapter, sizeof(adapter))) {
+            break;
+        }
+        if (tpacpi) {
+            bt_rfkill_unblock();
+        }
+        nanosleep(&pause, NULL);
+    }
+
+    path = state_path("bluetooth/power");
+    if (!bt_adapter(adapter, sizeof(adapter))) {
+        /* Adapter stayed hidden: the radio is genuinely off. Record it so
+         * the next boot does not power Bluetooth back on. */
+        if (tpacpi) {
+            write_state(path, "false");
+        }
+        free(path);
+        return 0;
+    }
+
+    /* The saved state is the source of truth: a rfkill block/unblock cycle
+     * destroys BlueZ's Powered flag, so it cannot be trusted right after
+     * the EC toggle. Fall back to Powered only when nothing was saved. */
+    saved = read_state(path);
+    if (strcmp(saved, "true") == 0) {
+        desired = "false";
+    } else if (strcmp(saved, "false") == 0) {
+        desired = "true";
+    } else {
+        char current[8] = "";
+        desired = bt_powered(adapter, current, sizeof(current)) &&
+                          strcmp(current, "true") == 0
+                      ? "false"
+                      : "true";
+    }
+    free(saved);
+
+    if (bt_power_to(adapter, desired, actual, sizeof(actual))) {
+        write_state(path, actual);
+        puts(actual);
+    } else if (!bt_adapter(adapter, sizeof(adapter)) && tpacpi) {
+        /* The EC blocked the radio while we were working: it is off. */
+        write_state(path, "false");
+    }
+    free(path);
+    return 0;
+}
+
+/* Install the XF86Bluetooth bind once so the machine's own BT key works
+ * out of the box. Only niri is wired today; other compositors can be
+ * added the same way later. */
+static void ensure_bluetooth_key_bind(void)
+{
+    const char *home = getenv("HOME");
+    char path[LINE_MAX_LEN];
+    char *text;
+    const char *argv_set[] = {"dms", "keybinds", "set", "niri", "XF86Bluetooth",
+                              "spawn dms-companion bluetooth key", "--desc",
+                              "Bluetooth key", NULL};
+    Buffer output = {0};
+
+    if (!home || !*home) {
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/.config/niri/dms/binds.kdl", home);
+    text = read_state(path);
+    bool ours = strstr(text, "bluetooth key") != NULL;
+    bool taken = strstr(text, "XF86Bluetooth") != NULL;
+    free(text);
+    if (ours) {
+        return;
+    }
+    if (taken) {
+        /* The keysym is bound to something else (e.g. an older manual
+         * bind): take it over so the hardware key keeps working. */
+        const char *argv_del[] = {"dms", "keybinds", "remove", "niri",
+                                  "XF86Bluetooth", NULL};
+        Buffer drop = {0};
+        run_command(argv_del, NULL, &drop, NULL);
+        buffer_free(&drop);
+    }
+    run_command(argv_set, NULL, &output, NULL);
+    buffer_free(&output);
+}
+
 static void watch_bluetooth(void)
 {
     char adapter[64] = "";
@@ -2816,14 +3491,28 @@ static void watch_bluetooth(void)
     char line[LINE_MAX_LEN];
     bool sleeping = false;
     bool restore_pending = false;
+    char iface_needle[LINE_MAX_LEN];
     time_t ignore_powered_until = 0;
 
+    ensure_bluetooth_key_bind();
+    /* Keep the adapter visible even when the firmware BT key soft-blocked
+     * it, so the DMS quick control never shows "no adapter". Keep
+     * unblocking while it is gone: a block can also land outside the
+     * `bluetooth key` retry window. */
+    bool tpacpi = rfkill_has_tpacpi();
+    int wait_i = 0;
     while (!stopped && !bt_adapter(adapter, sizeof(adapter))) {
+        if (tpacpi && ++wait_i % 5 == 0) {
+            bt_rfkill_unblock();
+        }
         sleep(1);
     }
     if (stopped) {
         return;
     }
+    /* Match the adapter's own object path exactly: a plain substring
+     * search would also hit '/org/bluez/hci0/dev_...' device paths. */
+    snprintf(iface_needle, sizeof(iface_needle), "'%s'", adapter);
 
     path = state_path("bluetooth/power");
     saved = read_state(path);
@@ -2876,7 +3565,16 @@ static void watch_bluetooth(void)
         if (maxfd < 0) {
             break;
         }
-        ready = select(maxfd + 1, &fds, NULL, NULL, NULL);
+        struct timeval timeout = {5, 0};
+        ready = select(maxfd + 1, &fds, NULL, NULL, &timeout);
+        if (ready == 0) {
+            /* Safety net: a single unblock can lose a race with the EC,
+             * leaving the adapter gone. Retry every few seconds. */
+            if (tpacpi && !bt_adapter(adapter, sizeof(adapter))) {
+                bt_rfkill_unblock();
+            }
+            continue;
+        }
         if (ready < 0) {
             if (errno == EINTR) {
                 continue;
@@ -2922,10 +3620,14 @@ static void watch_bluetooth(void)
         if (stream && FD_ISSET(fileno(stream), &fds)) {
             while (!stopped && fgets(line, sizeof(line), stream)) {
                 if ((strstr(line, "InterfacesAdded") || strstr(line, "InterfacesRemoved")) &&
-                    strstr(line, adapter)) {
+                    strstr(line, iface_needle)) {
                     ignore_powered_until = time(NULL) + BT_SETTLE_SECONDS;
                     if (strstr(line, "InterfacesAdded")) {
                         restore_pending = true;
+                    } else if (tpacpi) {
+                        /* The firmware BT key cut the radio: bring the
+                         * adapter back so it never stays gone. */
+                        bt_rfkill_unblock();
                     }
                     continue;
                 }
@@ -4055,6 +4757,7 @@ static void usage(FILE *stream)
           "\n"
           "  bluetooth apply-saved     Restore newest saved adapter power\n"
           "  bluetooth toggle          Toggle adapter power and save the result\n"
+          "  bluetooth key             Follow the machine's hardware BT key\n"
           "  bluetooth daemon          Watch adapter power and save user toggles\n"
           "  bluetooth root-fix        One-time root fix for rfkill and AutoEnable\n"
           "\n"
@@ -4163,6 +4866,9 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[2], "toggle") == 0) {
             return bluetooth_toggle();
+        }
+        if (strcmp(argv[2], "key") == 0) {
+            return bluetooth_key();
         }
         if (strcmp(argv[2], "root-fix") == 0) {
             return bluetooth_root_fix();

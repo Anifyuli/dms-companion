@@ -18,6 +18,7 @@ Item {
 
     Flickable {
         id: flick
+        objectName: "settingsFlick"
         anchors.fill: parent
         contentWidth: width
         contentHeight: column.implicitHeight + pane.verticalPadding * 2

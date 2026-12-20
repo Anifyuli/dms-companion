@@ -104,15 +104,13 @@ grep -q 'QStringLiteral("focusOrToggleWith")' "$root/gui/companionbridge.cpp"
 
 grep -q 'width: 32' "$root/gui/qml/DuxWindowButton.qml"
 grep -q 'radius: 16' "$root/gui/qml/DuxWindowButton.qml"
-grep -q 'padding: 0' "$root/gui/qml/DuxWindowButton.qml"
-grep -q 'size: 20' "$root/gui/qml/DuxWindowButton.qml"
-grep -q 'contentItem: Item {' "$root/gui/qml/DuxWindowButton.qml"
-if grep -q 'contentItem: DuxIcon' "$root/gui/qml/DuxWindowButton.qml"; then
+grep -q 'size: 16' "$root/gui/qml/DuxWindowButton.qml"
+# The glyph must keep its own box inside a fixed 32px circle; a Button
+# contentItem or a stretched Image would blur it.
+if grep -q 'contentItem' "$root/gui/qml/DuxWindowButton.qml"; then
     echo 'window glyph is stretched by Button contentItem sizing' >&2
     exit 1
 fi
-grep -q 'property bool muted' "$root/gui/qml/DuxWindowButton.qml"
-grep -q 'muted: true' "$root/gui/qml/Main.qml"
 if grep -q 'emphasized' "$root/gui/qml/DuxWindowButton.qml" \
               "$root/gui/qml/Main.qml"; then
     echo 'close button still uses the theme accent' >&2

@@ -7,11 +7,24 @@ Item {
 
     property var style
     property var tr
-    property var binds: companion.niriBinds
+    // The page follows whichever compositor the session runs. Provider ids
+    // stay internal — the UI never names a compositor.
+    property string provider: companion.activeCompositor || ""
+    property var binds: ({})
+    readonly property bool hasCompositor: provider.length > 0
+    readonly property bool writable: hasCompositor && binds.writable === true
+    // Cooldown is a niri binds.kdl concept; other providers have no cooldown
+    // field, so the row only appears for the default provider.
+    readonly property bool showCooldown: provider === "niri"
     property string nextDraft: ""
     property string prevDraft: ""
     property int cooldownDraft: -1
     property bool dirty: false
+
+    function reloadBinds() {
+        page.binds = page.hasCompositor
+                     ? companion.workspaceBinds(page.provider) : ({})
+    }
 
     function resetDrafts() {
         if (page.dirty) {
@@ -22,11 +35,23 @@ Item {
         page.cooldownDraft = Number(page.binds.cooldownMs || 150)
     }
 
-    Component.onCompleted: page.resetDrafts()
+    onProviderChanged: {
+        page.dirty = false
+        page.reloadBinds()
+        page.resetDrafts()
+    }
+
+    Component.onCompleted: {
+        page.reloadBinds()
+        page.resetDrafts()
+    }
 
     Connections {
         target: companion
-        onPrefsChanged: page.resetDrafts()
+        function onPrefsChanged() {
+            page.reloadBinds()
+            page.resetDrafts()
+        }
     }
 
     SettingsPane {
@@ -40,19 +65,40 @@ Item {
             hint: page.tr.t("bindsDesc")
         }
 
+        Label {
+            visible: !page.hasCompositor
+            Layout.fillWidth: true
+            text: page.tr.t("bindsNoCompositor")
+            font.family: page.style ? page.style.fontFamily : ""
+            font.pixelSize: 13
+            color: page.style ? page.style.onSurfaceVariant : "#777777"
+            wrapMode: Text.Wrap
+        }
+
+        Label {
+            visible: page.hasCompositor && String(page.binds.error || "").length > 0
+            Layout.fillWidth: true
+            text: String(page.binds.error || "")
+            font.family: page.style ? page.style.fontFamily : ""
+            font.pixelSize: 12
+            color: "#b3261e"
+            wrapMode: Text.Wrap
+        }
 
         SettingsGroup {
+            visible: page.hasCompositor
             Layout.fillWidth: true
             style: page.style
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("niriNext")
+                title: page.tr.t("wsNext")
                 glyphName: "chevron"
                 DuxKeyCapture {
                     id: nextBind
                     style: page.style
                     tr: page.tr
+                    readOnly: !page.writable
                     combo: page.nextDraft
                     onCaptured: {
                         page.nextDraft = sequence
@@ -63,12 +109,13 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("niriPrev")
+                title: page.tr.t("wsPrev")
                 glyphName: "back"
                 DuxKeyCapture {
                     id: prevBind
                     style: page.style
                     tr: page.tr
+                    readOnly: !page.writable
                     combo: page.prevDraft
                     onCaptured: {
                         page.prevDraft = sequence
@@ -81,6 +128,18 @@ Item {
                 Layout.fillWidth: true
                 Layout.margins: page.style ? page.style.rowPaddingH : 18
                 Layout.topMargin: 12
+                visible: !page.writable
+                text: page.tr.t("bindsReadOnly")
+                font.family: page.style ? page.style.fontFamily : ""
+                font.pixelSize: 12
+                color: page.style ? page.style.onSurfaceVariant : "#777777"
+                wrapMode: Text.Wrap
+            }
+
+            Label {
+                Layout.fillWidth: true
+                Layout.margins: page.style ? page.style.rowPaddingH : 18
+                Layout.topMargin: page.writable ? 12 : 4
                 text: page.tr.t("captureFootnote")
                 font.family: page.style ? page.style.fontFamily : ""
                 font.pixelSize: 12
@@ -90,13 +149,14 @@ Item {
         }
 
         SettingsGroup {
+            visible: page.hasCompositor && page.showCooldown
             Layout.fillWidth: true
             Layout.topMargin: page.style ? page.style.spacingL : 12
             style: page.style
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("niriCooldown")
+                title: page.tr.t("bindCooldown")
                 glyphName: "inputs"
                 DuxNumberStepper {
                     id: cooldownStepper
@@ -107,7 +167,7 @@ Item {
                     maximum: 5000
                     step: 50
                     suffix: " ms"
-                    enabled: !companion.busy
+                    enabled: !companion.busy && page.writable
                     onRequested: function(nextValue) {
                         page.cooldownDraft = nextValue
                         page.dirty = true
@@ -127,22 +187,37 @@ Item {
             }
         }
 
+        Label {
+            visible: page.hasCompositor
+            Layout.fillWidth: true
+            Layout.topMargin: page.style ? page.style.spacingL : 12
+            horizontalAlignment: Text.AlignHCenter
+            text: page.tr.t("bindsExperimental")
+            font.family: page.style ? page.style.fontFamily : ""
+            font.pixelSize: 11
+            color: page.style ? page.style.onSurfaceVariant : "#777777"
+            wrapMode: Text.Wrap
+        }
+
         ButtonBar {
+            visible: page.hasCompositor
             DuxButton {
                 style: page.style
                 accent: true
                 glyphName: "check"
                 text: page.tr.t("save")
-                enabled: !companion.busy && page.dirty
+                enabled: !companion.busy && page.dirty && page.writable
                 onClicked: {
                     let ok = true
                     if (page.nextDraft !== String(page.binds.next || "")) {
-                        ok = companion.setNiriBind("next", page.nextDraft) && ok
+                        ok = companion.setWorkspaceBind(page.provider, "next",
+                                                        page.nextDraft) && ok
                     }
                     if (page.prevDraft !== String(page.binds.prev || "")) {
-                        ok = companion.setNiriBind("prev", page.prevDraft) && ok
+                        ok = companion.setWorkspaceBind(page.provider, "prev",
+                                                        page.prevDraft) && ok
                     }
-                    if (page.cooldownDraft >= 0 &&
+                    if (page.showCooldown && page.cooldownDraft >= 0 &&
                         page.cooldownDraft !== Number(page.binds.cooldownMs || 150)) {
                         ok = companion.setNiriCooldown(page.cooldownDraft) && ok
                     }

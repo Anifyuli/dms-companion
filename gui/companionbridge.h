@@ -19,7 +19,8 @@ class CompanionBridge : public QObject
     Q_PROPERTY(QVariantMap splashInfo READ splashInfo NOTIFY splashInfoChanged)
     Q_PROPERTY(QVariantMap splashPrefs READ splashPrefs NOTIFY prefsChanged)
     Q_PROPERTY(QVariantMap guiShortcuts READ guiShortcuts NOTIFY prefsChanged)
-    Q_PROPERTY(QVariantMap niriBinds READ niriBinds NOTIFY prefsChanged)
+    Q_PROPERTY(QVariantList bindProviders READ bindProviders NOTIFY prefsChanged)
+    Q_PROPERTY(QString activeCompositor READ activeCompositor NOTIFY prefsChanged)
     Q_PROPERTY(QVariantMap panelPrefs READ panelPrefs NOTIFY prefsChanged)
     Q_PROPERTY(QString libreOfficeFamily READ libreOfficeFamily NOTIFY prefsChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
@@ -56,10 +57,13 @@ public:
     Q_INVOKABLE bool clearGuiShortcut(const QString &name);
     Q_INVOKABLE bool validateShortcuts();
 
-    QVariantMap niriBinds() const;
-    Q_INVOKABLE bool setNiriBind(const QString &command, const QString &combo);
     Q_INVOKABLE bool setNiriCooldown(int milliseconds);
-    Q_INVOKABLE QString niriBindsText() const;
+
+    QVariantList bindProviders() const;
+    QString activeCompositor() const { return m_activeCompositor; }
+    Q_INVOKABLE QVariantMap workspaceBinds(const QString &provider) const;
+    Q_INVOKABLE bool setWorkspaceBind(const QString &provider, const QString &command,
+                                      const QString &combo);
 
     QVariantMap panelPrefs() const;
     Q_INVOKABLE bool setPanelMode(const QString &mode);
@@ -134,6 +138,12 @@ private:
     QVariantMap readIni(const QString &path) const;
     bool writeIni(const QString &path, const QVariantMap &values) const;
     QString niriBindsPath() const;
+    QString detectCompositor() const;
+    QStringList compositorProcessNames() const;
+    bool compositorProcessIs(const QString &name) const;
+    QVariantMap providerWorkspaceBinds(const QString &provider) const;
+    bool providerSupportsBindWrite(const QString &provider) const;
+    QString workspaceBindAction(const QString &provider, const QString &command) const;
 
     QProcess m_command;
     QProcess m_detachedCommand;
@@ -149,6 +159,7 @@ private:
     QString m_busyCommand;
     QVariantMap m_status;
     QVariantMap m_theme;
+    QString m_activeCompositor;
     bool m_busy = false;
 };
 

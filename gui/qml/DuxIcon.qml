@@ -52,7 +52,9 @@ Item {
         case "clear":
         case "close":
         case "maximize":
+        case "fullscreen":
         case "restore":
+        case "fullscreen_exit":
         case "chevron":
         case "back":
         case "down":
@@ -66,6 +68,10 @@ Item {
         case "image":
         case "reset":
         case "add":
+            if (name === "fullscreen")
+                return "qrc:/assets/icons/maximize.svg"
+            if (name === "fullscreen_exit")
+                return "qrc:/assets/icons/fullscreen_exit.svg"
             return "qrc:/assets/icons/" + name + ".svg"
         default:
             return "qrc:/assets/icons/status.svg"

@@ -22,7 +22,7 @@ Item {
 
     Connections {
         target: companion
-        onPrefsChanged: page.resetDraft()
+        function onPrefsChanged() { page.resetDraft() }
     }
 
     function glyphFor(key) {

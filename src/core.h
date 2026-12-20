@@ -17,6 +17,9 @@ typedef struct {
     int idx;
     const char *output;
     bool focused;
+    // Optional switch identifier for compositors whose workspaces are named
+    // (hyprland, sway/i3). NULL means "switch by idx" (niri, mango tags).
+    const char *name;
 } Workspace;
 
 typedef enum {

@@ -7,6 +7,7 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -55,6 +56,13 @@ mode=$(timeout 3 dms ipc call theme getMode 2>/dev/null | tr -d '"[:space:]')
 printf 'mode=%s\n' "$mode"
 dms_version=$(timeout 3 dms version 2>/dev/null | head -n 1 | tr -d '\r')
 printf 'dms.version=%s\n' "$dms_version"
+rel_json="${XDG_CACHE_HOME:-$HOME/.cache}/dms/releases.json"
+dms_codename=
+if [ -f "$rel_json" ]; then
+  dms_codename=$(jq -r --arg v "${dms_version#dms v}" \
+    '.releases[]? | select(.version == $v) | .codename' "$rel_json" 2>/dev/null | head -n 1)
+fi
+printf 'dms.codename=%s\n' "$dms_codename"
 adapter=$(gdbus introspect --system --dest org.bluez --object-path /org/bluez --recurse \
           2>/dev/null | grep -o '/org/bluez/hci[0-9][0-9]*' | sort -V | head -n 1)
 power=
@@ -169,12 +177,12 @@ if [ -f "$file" ]; then
 fi
 jq -n -r --arg mode "$mode" --arg file "$file" --argjson settings "$settings" --argjson theme "$theme" '
   def lightDefaults: {
-    primary: "#6750a4", primaryText: "#ffffff", primaryContainer: "#eaddff",
-    secondary: "#7d5260", surfaceTint: "#dadec0", surface: "#f2e5bc", surfaceText: "#4f3829",
-    surfaceVariant: "#fbf1c7", surfaceVariantText: "#654735",
-    background: "#fbf1c7", backgroundText: "#4f3829", outline: "#7c6f64",
-    surfaceContainer: "#f4e8be", surfaceContainerHigh: "#eee0b7",
-    surfaceContainerHighest: "#ddccab"
+    primary: "#45707a", primaryText: "#f8f1de", primaryContainer: "#56828d",
+    secondary: "#a85a26", surfaceTint: "#e0d3ac", surface: "#f6ebc9", surfaceText: "#4f3829",
+    surfaceVariant: "#f3e7bd", surfaceVariantText: "#6d5136",
+    background: "#e9d9ae", backgroundText: "#4f3829", outline: "#a68f6b",
+    surfaceContainer: "#eee2b8", surfaceContainerHigh: "#e6d5a9",
+    surfaceContainerHighest: "#dcc693"
   };
   def darkDefaults: {
     primary: "#a9b665", primaryText: "#1b1b1b", primaryContainer: "#555c34",
@@ -217,6 +225,8 @@ jq -n -r --arg mode "$mode" --arg file "$file" --argjson settings "$settings" --
     "color.backgroundText=\($c.backgroundText // $d.backgroundText)",
     "color.outline=\($c.outline // $d.outline)",
     "color.surfaceContainer=\($c.surfaceContainer // $d.surfaceContainer)",
+    "color.surfaceContainerLow=\($c.surfaceContainerLow // "")",
+    "color.surfaceContainerLowest=\($c.surfaceContainerLowest // "")",
     "color.surfaceContainerHigh=\($c.surfaceContainerHigh // $d.surfaceContainerHigh)",
     "color.surfaceContainerHighest=\($c.surfaceContainerHighest // $d.surfaceContainerHighest)"
 ' </dev/null
@@ -330,7 +340,7 @@ bool runDmsJson(const QStringList &args, QJsonObject *result, QString *error)
 } // namespace
 
 CompanionBridge::CompanionBridge(QObject *parent)
-    : QObject(parent), m_theme(loadThemeCache())
+    : QObject(parent), m_theme(loadThemeCache()), m_activeCompositor(detectCompositor())
 {
     connect(&m_command, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
             &CompanionBridge::onCommandFinished);
@@ -641,52 +651,283 @@ QVariantMap CompanionBridge::guiShortcuts() const
     return shortcuts;
 }
 
-QVariantMap CompanionBridge::niriBinds() const
+QStringList CompanionBridge::compositorProcessNames() const
+{
+    QProcess process;
+    process.start(QStringLiteral("ps"),
+                  QStringList() << QStringLiteral("-eo") << QStringLiteral("comm="));
+    if (!process.waitForStarted(2000) || !process.waitForFinished(3000)) {
+        return {};
+    }
+    QStringList names;
+    const QStringList lines = QString::fromUtf8(process.readAllStandardOutput())
+                                  .split('\n', Qt::SkipEmptyParts);
+    for (const QString &line : lines) {
+        names.append(line.trimmed());
+    }
+    return names;
+}
+
+bool CompanionBridge::compositorProcessIs(const QString &name) const
+{
+    return compositorProcessNames().contains(name);
+}
+
+QString CompanionBridge::detectCompositor() const
+{
+    if (qEnvironmentVariableIsSet("NIRI_SOCKET")) {
+        return QStringLiteral("niri");
+    }
+    // Miracle WM also exports SWAYSOCK/I3SOCK for i3/sway compatibility, so
+    // its own socket must be checked before the sway branch below.
+    if (qEnvironmentVariableIsSet("MIRACLESOCK")) {
+        return QStringLiteral("miracle");
+    }
+    if (qEnvironmentVariableIsSet("MANGO_INSTANCE_SIGNATURE")) {
+        return QStringLiteral("mangowc");
+    }
+    if (qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE")) {
+        return QStringLiteral("hyprland");
+    }
+    if (qEnvironmentVariableIsSet("SWAYSOCK") || qEnvironmentVariableIsSet("I3SOCK")) {
+        // Scroll is a sway fork sharing the sway IPC environment; the
+        // compositor process name is the only reliable way to tell them
+        // apart.
+        return compositorProcessIs(QStringLiteral("scroll"))
+                   ? QStringLiteral("scroll")
+                   : QStringLiteral("sway");
+    }
+    // No compositor socket in the environment (e.g. the GUI was launched
+    // outside the session): fall back to the running compositor processes.
+    static const struct {
+        const char *process;
+        const char *id;
+    } kCompositors[] = {
+        {"niri", "niri"},           {"Hyprland", "hyprland"},
+        {"hyprland", "hyprland"},   {"sway", "sway"},
+        {"scroll", "scroll"},       {"miracle-wm", "miracle"},
+        {"mango", "mangowc"},
+    };
+    const QStringList names = compositorProcessNames();
+    for (const auto &entry : kCompositors) {
+        if (names.contains(QLatin1String(entry.process))) {
+            return QLatin1String(entry.id);
+        }
+    }
+    return QString();
+}
+
+bool CompanionBridge::providerSupportsBindWrite(const QString &provider) const
+{
+    // `dms keybinds set` only writes niri binds.kdl, the Hyprland Lua binds
+    // and the MangoWC binds.conf. Sway, Scroll and Miracle WM keep their
+    // keybinds in user-owned compositor configs, so they stay read-only.
+    return provider == QLatin1String("niri") ||
+           provider == QLatin1String("hyprland") ||
+           provider == QLatin1String("mangowc");
+}
+
+QString CompanionBridge::workspaceBindAction(const QString &provider,
+                                             const QString &command) const
+{
+    if (provider == QLatin1String("mangowc")) {
+        return QStringLiteral("spawn,dms-companion,workspace,") + command;
+    }
+    if (provider == QLatin1String("niri")) {
+        return QStringLiteral("spawn dms-companion workspace ") + command;
+    }
+    // Hyprland binds are Lua dispatchers; `exec ...` is normalized to
+    // hl.dsp.exec_cmd by `dms keybinds set`.
+    return QStringLiteral("exec dms-companion workspace ") + command;
+}
+
+QVariantList CompanionBridge::bindProviders() const
+{
+    static const struct {
+        const char *id;
+        const char *name;
+    } kProviders[] = {
+        {"niri", "Niri"},       {"sway", "Sway"},
+        {"hyprland", "Hyprland"}, {"mangowc", "MangoWC"},
+        {"scroll", "Scroll"},   {"miracle", "Miracle WM"},
+    };
+    QVariantList providers;
+    for (const auto &entry : kProviders) {
+        const QString id = QLatin1String(entry.id);
+        QVariantMap provider;
+        provider[QStringLiteral("id")] = id;
+        provider[QStringLiteral("name")] = QString::fromLatin1(entry.name);
+        provider[QStringLiteral("active")] = id == m_activeCompositor;
+        provider[QStringLiteral("writable")] = providerSupportsBindWrite(id);
+        providers.append(provider);
+    }
+    return providers;
+}
+
+namespace {
+
+bool isCompanionWorkspaceAction(const QString &action, const QString &command)
+{
+    // Matches the spawn action across providers: "spawn dms-companion
+    // workspace next" (niri/sway-style), "spawn,dms-companion,workspace,next"
+    // (mangowc) and hl.dsp.exec_cmd("dms-companion workspace next") (hyprland).
+    if (!action.contains(QStringLiteral("dms-companion")) ||
+        !action.contains(QStringLiteral("workspace"))) {
+        return false;
+    }
+    static const QRegularExpression nextPattern(QStringLiteral("\\bnext\\b"));
+    static const QRegularExpression prevPattern(QStringLiteral("\\bprev\\b"));
+    return (command == QLatin1String("next") ? nextPattern : prevPattern)
+        .match(action).hasMatch();
+}
+
+} // namespace
+
+QVariantMap CompanionBridge::providerWorkspaceBinds(const QString &provider) const
 {
     QVariantMap result;
-    result["next"] = QString();
-    result["prev"] = QString();
-    result["path"] = niriBindsPath();
-    result["cooldownMs"] = 150;
+    result[QStringLiteral("provider")] = provider;
+    result[QStringLiteral("next")] = QString();
+    result[QStringLiteral("prev")] = QString();
+    result[QStringLiteral("cooldownMs")] = 0;
+    result[QStringLiteral("writable")] = providerSupportsBindWrite(provider);
+    result[QStringLiteral("active")] = provider == m_activeCompositor;
+    result[QStringLiteral("error")] = QString();
 
-    QFile file(niriBindsPath());
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    QJsonObject document;
+    QString error;
+    if (!runDmsJson(QStringList() << QStringLiteral("keybinds")
+                                  << QStringLiteral("show") << provider,
+                      &document, &error)) {
+        result[QStringLiteral("error")] = error;
         return result;
     }
-    const QStringList lines = QString::fromUtf8(file.readAll()).split('\n');
-    static const QRegularExpression cooldownPattern(
-        QStringLiteral("cooldown-ms=(\\d+)"));
-    for (const QString &line : lines) {
-        if (!line.contains(QStringLiteral("dms-companion")) ||
-            !line.contains(QStringLiteral("workspace"))) {
-            continue;
+
+    // Providers may ship several aliases for the same action (Page keys,
+    // letter keys, wheel scroll). Keep every key in *Keys so a later save
+    // can collapse them, and pick a keyboard Page_* combo for display.
+    QStringList nextKeys;
+    QStringList prevKeys;
+    QString nextKey;
+    QString prevKey;
+    int nextScore = -1;
+    int prevScore = -1;
+    const auto score = [](const QString &key) {
+        if (key.contains(QLatin1String("Wheel"))) {
+            return 0;
         }
-        const int brace = line.indexOf('{');
-        if (brace <= 0) {
-            continue;
+        if (key.contains(QLatin1String("Page"))) {
+            return 2;
         }
-        const QString prefix = line.left(brace).trimmed();
-        const QString combo = prefix.section(' ', 0, 0);
-        const QRegularExpressionMatch cooldown = cooldownPattern.match(prefix);
-        if (cooldown.hasMatch()) {
-            result["cooldownMs"] = cooldown.captured(1).toInt();
-        }
-        if (line.contains(QStringLiteral("\"next\""))) {
-            result["next"] = combo;
-        } else if (line.contains(QStringLiteral("\"prev\""))) {
-            result["prev"] = combo;
+        return 1;
+    };
+
+    const QJsonObject groups = document.value(QStringLiteral("binds")).toObject();
+    for (auto groupIt = groups.constBegin(); groupIt != groups.constEnd(); ++groupIt) {
+        const QJsonArray binds = groupIt.value().toArray();
+        for (const QJsonValue &entry : binds) {
+            const QJsonObject bind = entry.toObject();
+            const QString action = bind.value(QStringLiteral("action")).toString();
+            const QString key = bind.value(QStringLiteral("key")).toString();
+            if (key.isEmpty()) {
+                continue;
+            }
+            const QJsonValue cooldownJson =
+                bind.value(QStringLiteral("cooldownMs"));
+            if (cooldownJson.isDouble() && cooldownJson.toInt() > 0) {
+                result[QStringLiteral("cooldownMs")] = cooldownJson.toInt();
+            }
+            if (isCompanionWorkspaceAction(action, QStringLiteral("next"))) {
+                nextKeys.append(key);
+                const int s = score(key);
+                if (s > nextScore) {
+                    nextScore = s;
+                    nextKey = key;
+                }
+            } else if (isCompanionWorkspaceAction(action, QStringLiteral("prev"))) {
+                prevKeys.append(key);
+                const int s = score(key);
+                if (s > prevScore) {
+                    prevScore = s;
+                    prevKey = key;
+                }
+            }
         }
     }
+    result[QStringLiteral("next")] = nextKey;
+    result[QStringLiteral("prev")] = prevKey;
+    result[QStringLiteral("nextKeys")] = nextKeys;
+    result[QStringLiteral("prevKeys")] = prevKeys;
     return result;
 }
 
-QString CompanionBridge::niriBindsText() const
+QVariantMap CompanionBridge::workspaceBinds(const QString &provider) const
 {
-    QFile file(niriBindsPath());
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return QString();
+    return providerWorkspaceBinds(provider);
+}
+
+bool CompanionBridge::setWorkspaceBind(const QString &provider, const QString &command,
+                                       const QString &combo)
+{
+    if (command != QStringLiteral("next") && command != QStringLiteral("prev")) {
+        return false;
     }
-    return QString::fromUtf8(file.readAll());
+    if (!providerSupportsBindWrite(provider)) {
+        appendLog(lt("compositorBindWriteUnsupported") + provider);
+        return false;
+    }
+    static const QRegularExpression comboPattern(
+        QStringLiteral("^[A-Za-z][A-Za-z0-9_]*(\\+[A-Za-z0-9_]+)*$"));
+    if (!comboPattern.match(combo).hasMatch()) {
+        appendLog(lt("invalidBind") + combo);
+        return false;
+    }
+
+    const QString action = workspaceBindAction(provider, command);
+    const QVariantMap current = providerWorkspaceBinds(provider);
+    const QStringList oldKeys =
+        current.value(command + QStringLiteral("Keys")).toStringList();
+
+    // The combo may already be bound (re-saving the same value); only write
+    // when it is not, then drop every other alias so one combo remains.
+    if (!oldKeys.contains(combo)) {
+        QStringList args{QStringLiteral("keybinds"), QStringLiteral("set"),
+                         provider, combo, action, QStringLiteral("--json")};
+        // Keep the existing cooldown on niri binds when rebinding.
+        const int cooldown = current.value(QStringLiteral("cooldownMs")).toInt();
+        if (provider == QLatin1String("niri") && cooldown > 0) {
+            args << QStringLiteral("--cooldown-ms") << QString::number(cooldown);
+        }
+        QJsonObject result;
+        QString error;
+        if (!runDmsJson(args, &result, &error)) {
+            appendLog(lt("dmsKeybindSetFailed") + error);
+            return false;
+        }
+        if (!result.value(QStringLiteral("success")).toBool()) {
+            const QString detail = result.value(QStringLiteral("error")).toString();
+            appendLog(lt("dmsKeybindSetFailed") +
+                      (detail.isEmpty() ? combo : detail));
+            return false;
+        }
+    }
+
+    for (const QString &oldKey : oldKeys) {
+        if (oldKey.isEmpty() || oldKey == combo) {
+            continue;
+        }
+        QJsonObject removed;
+        QString removeError;
+        runDmsJson(QStringList() << QStringLiteral("keybinds")
+                                 << QStringLiteral("remove") << provider
+                                 << oldKey << QStringLiteral("--json"),
+                   &removed, &removeError);
+    }
+
+    appendLog(lt("dmsKeybindSaved") + combo + QStringLiteral(" -> ") +
+              provider + QStringLiteral(" ") + command);
+    emit prefsChanged();
+    return true;
 }
 
 QVariantMap CompanionBridge::panelPrefs() const
@@ -966,6 +1207,14 @@ const LogText kLogTexts[] = {
      "keybinds de DMS válidos: niri", "DMS キーバインドは有効です: niri", "DMS 键位绑定有效：niri"},
     {"invalidNiriBind", "bind Niri tidak valid: ", "invalid Niri bind: ",
      "bind de Niri no válido: ", "無効な Niri バインド: ", "Niri 绑定无效："},
+    {"invalidBind", "keybind tidak valid: ", "invalid keybind: ",
+     "keybind no válido: ", "無効なキーバインド: ", "键位绑定无效："},
+    {"compositorBindWriteUnsupported",
+     "penulisan keybind compositor ini belum didukung: ",
+     "writing keybinds is not supported for this compositor: ",
+     "escritura de keybinds no compatible con este compositor: ",
+     "このコンポジターではキーバインドの書き込みは未対応です: ",
+     "此合成器暂不支持写入键位绑定："},
     {"bindsKdlNotFound", "binds.kdl tidak ditemukan: ", "binds.kdl not found: ",
      "binds.kdl no encontrado: ", "binds.kdl が見つかりません: ", "未找到 binds.kdl："},
     {"duplicateWorkspaceBind", "bind workspace duplikat: ", "duplicate workspace bind: ",
@@ -1924,7 +2173,7 @@ bool CompanionBridge::setGuiShortcut(const QString &name, const QString &sequenc
 
     const QString key = sequence.trimmed();
     static const QRegularExpression comboPattern(
-        QStringLiteral("^[A-Za-z][A-Za-z0-9_]*(\\+[A-Za-z0-9_]+)+$"));
+        QStringLiteral("^[A-Za-z][A-Za-z0-9_]*(\\+[A-Za-z0-9_]+)*$"));
     if (!comboPattern.match(key).hasMatch()) {
         appendLog(lt("invalidDmsShortcut") + key);
         return false;
@@ -2016,91 +2265,6 @@ bool CompanionBridge::validateShortcuts()
     appendLog(lt("dmsKeybindsValid"));
     emit prefsChanged();
     emit validationDone(true);
-    return true;
-}
-
-bool CompanionBridge::setNiriBind(const QString &command, const QString &combo)
-{
-    if (command != QStringLiteral("next") && command != QStringLiteral("prev")) {
-        return false;
-    }
-    static const QRegularExpression comboPattern(
-        QStringLiteral("^[A-Za-z][A-Za-z0-9_]*(\\+[A-Za-z0-9_]+)+$"));
-    if (!comboPattern.match(combo).hasMatch()) {
-        appendLog(lt("invalidNiriBind") + combo);
-        return false;
-    }
-
-    const QString path = niriBindsPath();
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        appendLog(lt("bindsKdlNotFound") + path);
-        return false;
-    }
-    QStringList lines = QString::fromUtf8(file.readAll()).split('\n');
-    const QString needle = QStringLiteral("\"workspace\"") + QStringLiteral(" \"") + command +
-                           QStringLiteral("\"");
-    int target = -1;
-    for (int i = 0; i < lines.size(); ++i) {
-        const QString &line = lines.at(i);
-        if (!line.contains(QStringLiteral("dms-companion")) || !line.contains(needle)) {
-            continue;
-        }
-        if (target >= 0) {
-            appendLog(lt("duplicateWorkspaceBind") + command);
-            return false;
-        }
-        target = i;
-    }
-    if (target < 0) {
-        appendLog(lt("noWorkspaceBind") + QStringLiteral(": ") + command);
-        return false;
-    }
-    for (int i = 0; i < lines.size(); ++i) {
-        if (i == target) {
-            continue;
-        }
-        const int brace = lines.at(i).indexOf('{');
-        if (brace > 0 && lines.at(i).left(brace).trimmed().section(' ', 0, 0) == combo) {
-            appendLog(lt("comboAlreadyUsed") + combo);
-            return false;
-        }
-    }
-
-    const int brace = lines.at(target).indexOf('{');
-    if (brace < 0) {
-        return false;
-    }
-    const QString oldPrefix = lines.at(target).left(brace).trimmed();
-    const int space = oldPrefix.indexOf(' ');
-    const QString attributes = space > 0 ? oldPrefix.mid(space).trimmed() : QString();
-    QString prefix = combo;
-    if (!attributes.isEmpty()) {
-        prefix += ' ' + attributes;
-    }
-    lines[target] = QStringLiteral("    ") + prefix + QStringLiteral(" ") +
-                    lines.at(target).mid(brace);
-
-    const QString backup = path + QStringLiteral(".bak");
-    QFile::remove(backup);
-    if (!QFile::copy(path, backup)) {
-        appendLog(lt("bindsBackupFailed"));
-        return false;
-    }
-    QSaveFile out(path);
-    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-        return false;
-    }
-    out.write(lines.join('\n').toUtf8());
-    out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup |
-                       QFileDevice::ReadOther);
-    if (!out.commit()) {
-        appendLog(lt("bindsWriteFailed"));
-        return false;
-    }
-    appendLog(lt("bindSaved") + combo + QStringLiteral(" -> ") +
-              command);
-    emit prefsChanged();
     return true;
 }
 

@@ -66,8 +66,29 @@ Item {
         case "bluez": return "BlueZ"
         case "flatpak": return "Flatpak"
         case "papirus": return "Papirus"
+        case "dms": return "DMS"
         }
         return key
+    }
+
+    function dmsVersionText() {
+        let value = String(page.status["dms.version"] || "")
+            .replace(/^dms\s*/i, "")
+        const codename = String(page.status["dms.codename"] || "")
+        return codename.length > 0 ? value + " · " + codename : value
+    }
+
+    function chipInstalled(key) {
+        return key === "dms"
+               ? String(page.status["dms.version"] || "").length > 0
+               : page.shortVersion(key).length > 0
+    }
+
+    function chipText(key) {
+        if (!page.chipInstalled(key)) {
+            return page.tr.t("notInstalled")
+        }
+        return key === "dms" ? page.dmsVersionText() : page.shortVersion(key)
     }
 
     SettingsPane {
@@ -231,19 +252,23 @@ Item {
                 Layout.margins: page.style ? page.style.rowPaddingH : 18
                 spacing: page.style ? page.style.spacingM : 8
 
+                // Pill satu per baris saat lebar group menyempit.
+                readonly property bool narrow: width > 0 && width < 480
+
                 Repeater {
-                    model: ["quickshell", "niri", "libreoffice", "kitty",
+                    model: ["dms", "quickshell", "niri", "libreoffice", "kitty",
                             "kvantum", "bluez", "flatpak", "papirus"]
 
                     Rectangle {
                         id: chip
                         required property string modelData
                         readonly property bool installed:
-                            page.shortVersion(modelData).length > 0
+                            page.chipInstalled(modelData)
 
                         radius: height / 2
                         height: 28
-                        width: chipLabel.width + 20
+                        width: chipFlow.narrow ? chipFlow.width
+                                               : chipLabel.width + 20
                         color: page.style
                                ? page.style.alpha(page.style.onSurface,
                                                   installed ? 0.08 : 0.04)
@@ -255,9 +280,7 @@ Item {
                             id: chipLabel
                             anchors.centerIn: parent
                             text: page.properName(modelData) + "  " +
-                                  (chip.installed
-                                   ? page.shortVersion(modelData)
-                                   : page.tr.t("notInstalled"))
+                                  page.chipText(modelData)
                             font.family: page.style ? page.style.fontFamily : ""
                             font.pixelSize: 12
                             color: chip.installed
@@ -266,7 +289,7 @@ Item {
                                    : (page.style ? page.style.onSurfaceVariant
                                                  : "#9a958f")
                             elide: Text.ElideRight
-                            width: Math.min(implicitWidth, 220, chipFlow.width - 20)
+                            width: Math.min(implicitWidth, chipFlow.width - 20)
                         }
                     }
                 }
@@ -316,7 +339,7 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("log")
+                title: ""
                 last: true
 
                 Row {
@@ -386,7 +409,7 @@ Item {
 
             SettingRow {
                 style: page.style
-                title: page.tr.t("daemonLog")
+                title: ""
                 last: true
 
                 Row {

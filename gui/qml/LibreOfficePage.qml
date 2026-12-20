@@ -17,7 +17,7 @@ Item {
 
     Connections {
         target: companion
-        onPrefsChanged: page.syncSavedFamily()
+        function onPrefsChanged() { page.syncSavedFamily() }
     }
 
     SettingsPane {

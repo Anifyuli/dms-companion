@@ -95,7 +95,8 @@ static void test_workspaces(void)
     const char *hdmi = "HDMI-A-1";
     const char *edp = "eDP-1";
     Workspace all[] = {
-        {3, hdmi, false}, {1, hdmi, true}, {2, hdmi, false}, {9, edp, true}};
+        {3, hdmi, false, NULL}, {1, hdmi, true, NULL},
+        {2, hdmi, false, NULL}, {9, edp, true, NULL}};
     Workspace selected[8];
     size_t count = dms_select_workspaces(all, 4, hdmi, selected, 8);
     int target = 0;
@@ -105,15 +106,16 @@ static void test_workspaces(void)
     CHECK(dms_workspace_target(selected, count, "next", &target) && target == 2);
     CHECK(dms_workspace_target(selected, count, "prev", &target) && target == 3);
 
-    Workspace sparse[] = {{1, hdmi, false}, {4, hdmi, true}, {7, hdmi, false}};
+    Workspace sparse[] = {{1, hdmi, false, NULL}, {4, hdmi, true, NULL},
+                          {7, hdmi, false, NULL}};
     CHECK(dms_workspace_target(sparse, 3, "next", &target) && target == 7);
     CHECK(dms_workspace_target(sparse, 3, "prev", &target) && target == 1);
 
-    Workspace one[] = {{1, hdmi, true}};
+    Workspace one[] = {{1, hdmi, true, NULL}};
     CHECK(!dms_workspace_target(one, 1, "next", &target));
     CHECK(!dms_workspace_target(one, 1, "bogus", &target));
 
-    Workspace unfocused[] = {{1, hdmi, false}, {2, hdmi, false}};
+    Workspace unfocused[] = {{1, hdmi, false, NULL}, {2, hdmi, false, NULL}};
     CHECK(dms_workspace_target(unfocused, 2, "next", &target) && target == 1);
 }
 

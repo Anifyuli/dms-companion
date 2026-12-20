@@ -35,13 +35,13 @@ Item {
 
     Connections {
         target: companion
-        onCommandFinished: {
+        function onCommandFinished(label, success, output) {
             if (label.startsWith("dms-companion panel")) {
                 page.pendingIndex = -1
                 page.refreshCombo()
             }
         }
-        onPrefsChanged: {
+        function onPrefsChanged() {
             if (page.pendingIndex < 0) {
                 page.refreshCombo()
             }

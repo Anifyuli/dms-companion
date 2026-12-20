@@ -2,6 +2,8 @@
     <qresource prefix="/qml">
         <file alias="Strings.qml">qml/Strings.qml</file>
         <file alias="DuxTheme.qml">qml/DuxTheme.qml</file>
+        <file alias="Hct.js">qml/Hct.js</file>
+        <file alias="DuxTonal.js">qml/DuxTonal.js</file>
         <file alias="DuxIcon.qml">qml/DuxIcon.qml</file>
         <file alias="DuxButton.qml">qml/DuxButton.qml</file>
         <file alias="DuxWindowButton.qml">qml/DuxWindowButton.qml</file>
@@ -35,6 +37,8 @@
         <file alias="dms-companion-gui.png">assets/dms-companion-gui-256.png</file>
         <file alias="dms-companion-gui.svg">assets/dms-companion-gui.svg</file>
         <file alias="dux.svg">assets/dux.svg</file>
+        <file alias="dux-logo-light.svg">assets/dux-logo-light.svg</file>
+        <file alias="dux-logo-dark.svg">assets/dux-logo-dark.svg</file>
         <file alias="icons/overview.svg">assets/icons/overview.svg</file>
         <file alias="icons/actions.svg">assets/icons/actions.svg</file>
         <file alias="icons/splash.svg">assets/icons/splash.svg</file>
@@ -70,6 +74,7 @@
         <file alias="icons/add.svg">assets/icons/add.svg</file>
         <file alias="icons/maximize.svg">assets/icons/maximize.svg</file>
         <file alias="icons/restore.svg">assets/icons/restore.svg</file>
+        <file alias="icons/fullscreen_exit.svg">assets/icons/fullscreen_exit.svg</file>
         <file alias="icons/close.svg">assets/icons/close.svg</file>
         <file alias="flags/id.svg">assets/flags/id.svg</file>
         <file alias="flags/gb.svg">assets/flags/gb.svg</file>

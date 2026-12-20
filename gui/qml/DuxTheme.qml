@@ -1,12 +1,51 @@
 import QtQuick
 import QtQml
 
+import "DuxTonal.js" as Tonal
+
 QtObject {
     id: theme
 
     property var source: ({})
 
     readonly property bool isLight: String(source.mode || "dark") === "light"
+
+    function colorChannels(value) {
+        const match = /^#([0-9a-fA-F]{6})$/.exec(String(value || ""))
+        if (!match)
+            return null
+        const hex = match[1]
+        return {
+            r: parseInt(hex.substring(0, 2), 16) / 255,
+            g: parseInt(hex.substring(2, 4), 16) / 255,
+            b: parseInt(hex.substring(4, 6), 16) / 255,
+            a: 1
+        }
+    }
+
+    function blendColors(first, second, ratio) {
+        return {
+            r: first.r * (1 - ratio) + second.r * ratio,
+            g: first.g * (1 - ratio) + second.g * ratio,
+            b: first.b * (1 - ratio) + second.b * ratio,
+            a: 1
+        }
+    }
+
+    // DMS Theme.qml derives host/card/chip surfaces from the raw palette
+    // through Tonal.surfaceLadder; mirror that so cards sit a tone below the
+    // window host exactly like Dux Settings.
+    readonly property var surfaceRoles: {
+        const surface = colorChannels(source.surface)
+        const container = colorChannels(source.surfaceContainer)
+        const high = colorChannels(source.surfaceContainerHigh)
+        const highest = colorChannels(source.surfaceContainerHighest)
+        if (!surface || !container || !high || !highest)
+            return null
+        const low = colorChannels(source.surfaceContainerLow) ||
+                    blendColors(surface, container, 0.667)
+        return Tonal.surfaceLadder(surface, low, container, high, highest)
+    }
 
     // Dux Settings metrics.
     readonly property real sidebarWidth: 336
@@ -61,25 +100,33 @@ QtObject {
     readonly property color white: "#ffffff"
 
     // Accent and surfaces come from live DMS config; fallbacks keep the Dux shape.
-    property color rawPrimary: source.primary || (isLight ? "#6750a4" : "#d0bcff")
+    property color rawPrimary: source.primary || (isLight ? "#45707a" : "#d0bcff")
     property color primary: rawPrimary
-    property color primaryText: source.primaryText || (isLight ? "#ffffff" : "#1b1b1b")
-    property color primaryContainer: source.primaryContainer || (isLight ? "#eaddff" : "#4f378b")
-    property color secondary: source.secondary || (isLight ? "#7d5260" : "#cfc4e1")
+    property color primaryText: source.primaryText || (isLight ? "#f8f1de" : "#1b1b1b")
+    property color primaryContainer: source.primaryContainer || (isLight ? "#56828d" : "#4f378b")
+    property color secondary: source.secondary || (isLight ? "#a85a26" : "#cfc4e1")
 
-    readonly property color hostSurface: source.background || (isLight ? "#fbf1c7" : "#141218")
-    readonly property color paneSurface: source.surface || (isLight ? "#f2e5bc" : "#1b191e")
-    readonly property color cardSurface: source.surfaceContainer || (isLight ? "#f4e8be" : "#211f24")
-    readonly property color chipSurface: source.surfaceContainerHigh || (isLight ? "#eee0b7" : "#2b292f")
-    readonly property color chipSurfaceNested: source.surfaceContainerHighest || (isLight ? "#ddccab" : "#36343a")
-    property color surfaceTint: source.surfaceTint || chipSurfaceNested
+    // DMS surface ladder: host floats over the desktop, cards sit inside it,
+    // chips inside cards. Falls back to the raw theme roles when the palette
+    // is incomplete.
+    readonly property color hostSurface: surfaceRoles ? surfaceRoles.host
+        : (source.background || (isLight ? "#e9d9ae" : "#141218"))
+    readonly property color paneSurface: surfaceRoles ? surfaceRoles.host
+        : (source.surface || (isLight ? "#f6ebc9" : "#1b191e"))
+    readonly property color cardSurface: surfaceRoles ? surfaceRoles.card
+        : (source.surfaceContainer || (isLight ? "#eee2b8" : "#211f24"))
+    readonly property color chipSurface: surfaceRoles ? surfaceRoles.chip
+        : (source.surfaceContainerHigh || (isLight ? "#e6d5a9" : "#2b292f"))
+    readonly property color chipSurfaceNested: surfaceRoles ? surfaceRoles.nested
+        : (source.surfaceContainerHighest || (isLight ? "#dcc693" : "#36343a"))
+    property color surfaceTint: source.surfaceTint || (isLight ? "#e0d3ac" : chipSurfaceNested)
     property color secondaryContainer: source.secondaryContainer || surfaceTint
     readonly property color onSecondaryContainer: readableOn(secondaryContainer)
-    readonly property color recessSurface: source.surfaceVariant || (isLight ? "#fbf1c7" : "#0f0e11")
+    readonly property color recessSurface: source.surfaceVariant || (isLight ? "#f3e7bd" : "#0f0e11")
 
     readonly property color onSurface: source.surfaceText || (isLight ? "#4f3829" : "#e6e0e9")
-    readonly property color onSurfaceVariant: source.surfaceVariantText || (isLight ? "#654735" : "#cac4cf")
-    readonly property color outline: source.outline || (isLight ? "#7c6f64" : "#49454f")
+    readonly property color onSurfaceVariant: source.surfaceVariantText || (isLight ? "#6d5136" : "#cac4cf")
+    readonly property color outline: source.outline || (isLight ? "#a68f6b" : "#49454f")
 
     readonly property color paneColor: paneSurface
     readonly property color sidebarColor: hostSurface
@@ -91,8 +138,14 @@ QtObject {
     readonly property color disabledSurface: alpha(onSurface, 0.10)
     readonly property color disabledText: alpha(onSurface, 0.38)
 
-    readonly property color selectedContainer: alpha(primary, 0.18)
-    readonly property color selectedPill: chipSurfaceNested
+    // DMS marks the selected row with an opaque accent-tinted container
+    // (Theme.selectedContainer), not a darker surface drop — on light themes
+    // the nested chip tone sits BELOW the card and reads as "inactive". The
+    // accent is pre-lightened so the tint stays a pastel lift, not a mud.
+    readonly property color selectedContainer: isLight
+        ? mixColor(cardSurface, mixColor(primary, white, 0.55), 0.5)
+        : mixColor(cardSurface, primary, 0.22)
+    readonly property color selectedPill: selectedContainer
     readonly property color selectedText: primary
     readonly property color hoverColor: alpha(onSurface, 0.08)
     readonly property color pressColor: alpha(onSurface, 0.12)
@@ -103,6 +156,12 @@ QtObject {
 
     function alpha(colorValue, amount) {
         return Qt.rgba(colorValue.r, colorValue.g, colorValue.b, amount)
+    }
+
+    function mixColor(first, second, ratio) {
+        return Qt.rgba(first.r * (1 - ratio) + second.r * ratio,
+                       first.g * (1 - ratio) + second.g * ratio,
+                       first.b * (1 - ratio) + second.b * ratio, 1)
     }
 
     function channelLuminance(channel) {
@@ -125,14 +184,22 @@ QtObject {
         switch (group) {
         case "workspace": return primary
         case "appearance": return secondary
-        case "input": return "#8ab4f8"
-        case "integrations": return "#81c995"
-        case "about": return "#e8c07d"
+        case "input": return "#a9c6e4"
+        case "integrations": return "#b7dcc6"
+        case "about": return "#e2cfa4"
         default: return primary
         }
     }
 
     function groupCircle(group) {
         return alpha(groupAccent(group), 0.18)
+    }
+
+    // Sidebar icons stay colorful like DMS Settings: each page carries its
+    // own tone; on light themes it is pulled toward onSurface so the hue
+    // stays readable instead of washing out.
+    function iconTone(tone, group) {
+        const base = tone.a > 0 ? tone : groupAccent(group)
+        return mixColor(base, onSurface, isLight ? 0.3 : 0.12)
     }
 }

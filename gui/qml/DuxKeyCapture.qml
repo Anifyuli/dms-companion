@@ -12,6 +12,9 @@ Rectangle {
     property string combo: ""
     property bool recording: false
     property bool allowClear: false
+    // Compositor binds the GUI cannot write (read-only providers) show the
+    // current combo but refuse to start a new recording.
+    property bool readOnly: false
     readonly property bool empty: combo === ""
 
     signal captured(string sequence)
@@ -20,6 +23,7 @@ Rectangle {
     Layout.fillWidth: true
     Layout.preferredWidth: capture.empty ? 160 : 260
     implicitHeight: capture.style ? capture.style.searchHeight : 48
+    opacity: capture.readOnly ? 0.55 : 1.0
     radius: capture.style ? capture.style.radiusM : 12
     color: capture.recording
            ? (capture.style ? capture.style.selectedContainer : "#36343a")
@@ -37,6 +41,9 @@ Rectangle {
     Keys.enabled: true
 
     function beginRecording() {
+        if (capture.readOnly) {
+            return
+        }
         capture.recording = true
         capture.forceActiveFocus()
     }
@@ -47,6 +54,9 @@ Rectangle {
         }
         if (key >= Qt.Key_0 && key <= Qt.Key_9) {
             return String.fromCharCode(key)
+        }
+        if (key >= Qt.Key_F1 && key <= Qt.Key_F12) {
+            return "F" + (key - Qt.Key_F1 + 1)
         }
         switch (key) {
         case Qt.Key_PageUp: return "Page_Up"
@@ -73,7 +83,7 @@ Rectangle {
             event.accepted = true
             return
         }
-        if (!capture.recording &&
+        if (!capture.recording && !capture.readOnly &&
             (event.key === Qt.Key_Return || event.key === Qt.Key_Space)) {
             capture.beginRecording()
             event.accepted = true
@@ -101,7 +111,7 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         z: 0
-        enabled: !companion.busy && !capture.recording
+        enabled: !capture.readOnly && !companion.busy && !capture.recording
         cursorShape: Qt.PointingHandCursor
         onClicked: capture.beginRecording()
     }

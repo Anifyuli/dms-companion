@@ -11,6 +11,8 @@ Item {
     property string glyphName: ""
     property bool last: false
     property bool hovered: rowArea.containsMouse
+    // Sidebar search spotlight: Main.qml sets this to flash the matched row.
+    property bool searchFlash: false
     // Smallest width the title/description column is allowed to get while the
     // controls sit beside it. Below that the controls move under the text.
     property real minTextWidth: 160
@@ -120,6 +122,32 @@ Item {
         height: 1
         visible: !row.last
         color: row.style ? row.style.dividerColor : "#49454f"
+    }
+
+    Rectangle {
+        id: flash
+        anchors.fill: parent
+        radius: row.style ? row.style.radiusXS : 4
+        color: row.style ? row.style.alpha(row.style.primary, 0.25)
+                         : "#ffffff33"
+        opacity: row.searchFlash ? 1 : 0
+        visible: opacity > 0
+        z: 10
+
+        Behavior on opacity {
+            NumberAnimation { duration: 250 }
+        }
+    }
+
+    Timer {
+        id: flashTimer
+        interval: 1800
+        onTriggered: row.searchFlash = false
+    }
+
+    onSearchFlashChanged: {
+        if (searchFlash)
+            flashTimer.restart()
     }
 
     MouseArea {

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -7,27 +8,16 @@ ApplicationWindow {
 
     readonly property bool smokeActive: typeof smokeMode !== "undefined" ? smokeMode : false
     visible: !smokeActive
-    // The window is shown as soon as QML loads, before the scene has
-    // presented its first themed frame — that produced a visible dark
-    // flash. Keep the window transparent for a couple of frames, then
-    // fade in so the first visible pixels are already themed.
-    opacity: smokeActive ? 1 : 0
-    Behavior on opacity {
-        NumberAnimation { duration: 120 }
-    }
-    Timer {
-        interval: 80
-        running: !win.smokeActive
-        onTriggered: win.opacity = 1
-    }
-    readonly property var primaryScreen:
-        Qt.application.screens.length > 0 ? Qt.application.screens[0] : null
+    readonly property var primaryGeometry:
+        (Qt.application.screens.length > 0 &&
+         Qt.application.screens[0].availableGeometry)
+            ? Qt.application.screens[0].availableGeometry : null
     // The default 1100x940 does not fit small laptop panels (e.g. 1366x768);
     // clamp to the available screen geometry so nothing is cut off.
-    width: Math.min(1100, primaryScreen
-                         ? primaryScreen.availableGeometry.width - 16 : 1100)
-    height: Math.min(940, primaryScreen
-                          ? primaryScreen.availableGeometry.height - 16 : 940)
+    width: Math.min(1100, primaryGeometry
+                         ? primaryGeometry.width - 16 : 1100)
+    height: Math.min(940, primaryGeometry
+                          ? primaryGeometry.height - 16 : 940)
     minimumWidth: 480
     minimumHeight: 360
     flags: Qt.FramelessWindowHint
@@ -37,6 +27,7 @@ ApplicationWindow {
     property var tr: Strings {}
     property QtObject style: DuxTheme { source: companion.dmsTheme }
     property int currentPage: 0
+    property var searchOptions: []
     property var pageKeys: ["overview", "actions", "splashTitle", "panelTitle", "shortcutsTitle", "bindsTitle", "loTitle", "status"]
     // Icon-only sidebar below 900px: the 336px text sidebar left under 500px
     // for the page at 820px.
@@ -66,7 +57,12 @@ ApplicationWindow {
             style: win.style
             tr: win.tr
             currentIndex: win.currentPage
-            onSelected: win.currentPage = index
+            optionProvider: function() { return win.searchOptions }
+            onSelected: function(index) { win.currentPage = index }
+            onOptionActivated: function(result) {
+                win.revealSearchOption(result)
+                nav.clearSearch()
+            }
         }
 
         Rectangle {
@@ -132,7 +128,8 @@ ApplicationWindow {
                             style: win.style
                             // Only the language code when the header is tight.
                             compactDisplay: headerArea.width < 560
-                            model: ["ID  Bahasa Indonesia", "EN  English",
+                            popupMinWidth: 240
+                            model: ["ID  Indonesia", "EN  English",
                                     "ES  Español", "JP  日本語", "CN  中文"]
                             property var values: ["id", "en", "es", "ja", "zh"]
                             implicitWidth: languageCombo.compactDisplay ? 96 : 190
@@ -148,12 +145,12 @@ ApplicationWindow {
                         anchors.right: parent.right
                         anchors.rightMargin: headerArea.inset
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: headerArea.inset
+                        spacing: 0
                         z: 1
 
                         DuxWindowButton {
                             style: win.style
-                            glyphName: windowControls.maximized ? "restore" : "maximize"
+                            glyphName: windowControls.maximized ? "fullscreen_exit" : "fullscreen"
                             Accessible.name: win.tr.t(windowControls.maximized ? "restore" : "maximize")
                             onClicked: windowControls.toggleMaximize()
                         }
@@ -161,7 +158,6 @@ ApplicationWindow {
                         DuxWindowButton {
                             style: win.style
                             glyphName: "close"
-                            muted: true
                             Accessible.name: win.tr.t("closeWindow")
                             onClicked: win.close()
                         }
@@ -332,7 +328,60 @@ ApplicationWindow {
 
     onCurrentPageChanged: companion.refresh()
 
-    Component.onCompleted: companion.refresh()
+    function findDescendant(item, predicate) {
+        if (!item)
+            return null
+        if (predicate(item))
+            return item
+        const kids = item.childItems || []
+        for (let i = 0; i < kids.length; ++i) {
+            const found = findDescendant(kids[i], predicate)
+            if (found)
+                return found
+        }
+        return null
+    }
+
+    // Every SettingRow exposes `title` + `searchFlash`; walking the live page
+    // tree keeps the index in sync with the active language automatically.
+    function collectSearchOptions() {
+        const out = []
+        const walk = function(item, page) {
+            if (!item)
+                return
+            if (typeof item.title === "string" && item.title.length > 0 &&
+                item.searchFlash !== undefined) {
+                out.push({ page: page, item: item })
+            }
+            const kids = item.childItems || []
+            for (let i = 0; i < kids.length; ++i)
+                walk(kids[i], page)
+        }
+        const pages = stack.children
+        for (let p = 0; p < pages.length; ++p)
+            walk(pages[p], p)
+        return out
+    }
+
+    function revealSearchOption(option) {
+        if (!option || !option.item)
+            return
+        win.currentPage = option.page
+        const pageItem = stack.children[option.page]
+        const flick = findDescendant(pageItem,
+            function(item) { return item.objectName === "settingsFlick" })
+        if (!flick)
+            return
+        const pos = option.item.mapToItem(flick.contentItem, 0, 0)
+        const maxY = Math.max(0, flick.contentHeight - flick.height)
+        flick.contentY = Math.max(0, Math.min(maxY, pos.y - 32))
+        option.item.searchFlash = true
+    }
+
+    Component.onCompleted: {
+        companion.refresh()
+        win.searchOptions = collectSearchOptions()
+    }
 
     Binding {
         target: companion

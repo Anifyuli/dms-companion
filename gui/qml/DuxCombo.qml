@@ -15,6 +15,8 @@ Item {
     property string editText: ""
     // Show only the first word of the current entry ("EN  English" -> "EN").
     property bool compactDisplay: false
+    // Minimum popup width so long entries are not clipped.
+    property real popupMinWidth: 0
 
     readonly property bool hasIcon: icons.length > 0 &&
                                    currentIndex >= 0 && currentIndex < icons.length
@@ -150,7 +152,8 @@ Item {
         id: popup
         y: combo.height + 4
         // Never narrower than the entries; right aligned if wider than the combo.
-        width: Math.max(combo.width, combo.compactDisplay ? 190 : 0)
+        width: Math.max(combo.width, combo.compactDisplay ? 190 : 0,
+                        combo.popupMinWidth)
         x: Math.min(0, combo.width - popup.width)
         height: Math.min(Math.max(list.contentHeight, combo.style ? combo.style.searchHeight : 48)
                          + popup.padding * 2, 288)
@@ -167,6 +170,8 @@ Item {
 
             delegate: ItemDelegate {
                 width: list.width
+                implicitHeight: 36
+                padding: 0
                 highlighted: ListView.isCurrentItem
 
                 background: Rectangle {
@@ -176,11 +181,12 @@ Item {
                            : "transparent"
                 }
 
-                contentItem: Row {
-                    spacing: 8
-
+                contentItem: Item {
                     Image {
+                        id: entryIcon
                         visible: index >= 0 && index < combo.icons.length
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         width: 24
                         height: 16
@@ -191,6 +197,10 @@ Item {
                     }
 
                     Text {
+                        anchors.left: entryIcon.visible ? entryIcon.right : parent.left
+                        anchors.leftMargin: entryIcon.visible ? 8 : 12
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData
                         font.family: combo.style ? combo.style.fontFamily : ""
