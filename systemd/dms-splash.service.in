@@ -2,13 +2,14 @@
 Description=DMS Companion splash (host-guarded)
 Documentation=https://github.com/Anifyuli/dms-companion
 ConditionHost=@DMS_SPLASH_HOST@
+# Hold dms.service start until splash exits (oneshot), so panel doesn't flash first.
 Before=dms.service
 After=graphical-session-pre.target
 
 [Service]
-Type=simple
+Type=oneshot
 ExecStart=/usr/bin/quickshell -p /usr/share/dms-companion/splash/shell.qml
-Restart=no
+TimeoutStartSec=30s
 
 [Install]
 WantedBy=graphical-session.target

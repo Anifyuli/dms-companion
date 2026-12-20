@@ -62,6 +62,10 @@ Item {
                     style: page.style
                     title: page.shortcutLabel(modelData)
                     glyphName: page.glyphFor(modelData)
+                    tone: modelData === "open" ? "#d66ba0"
+                          : modelData === "refresh" ? "#43a866"
+                          : modelData === "apply" ? "#d9a83c"
+                          : "#5b8def"
                     last: index === page.shortcutKeys.length - 1
                     DuxKeyCapture {
                         style: page.style

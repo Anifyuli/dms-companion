@@ -13,9 +13,15 @@ Item {
     property bool hovered: rowArea.containsMouse
     // Sidebar search spotlight: Main.qml sets this to flash the matched row.
     property bool searchFlash: false
+    // Per-row accent tone (DMS Settings style). Empty/transparent falls back
+    // to the neutral group circle.
+    property color tone: "transparent"
+    property string group: ""
     // Smallest width the title/description column is allowed to get while the
     // controls sit beside it. Below that the controls move under the text.
     property real minTextWidth: 160
+    // Some detail rows should keep value beside label and wrap instead.
+    property bool canStack: true
     signal clicked()
     default property alias content: trailing.data
 
@@ -27,7 +33,7 @@ Item {
     // Side by side only when text, controls and padding all fit. Otherwise the
     // text column was squeezed to a few characters per line and buttons or
     // fields were clipped at the window edge.
-    readonly property bool stacked: row.width > 0 && trailing.implicitWidth > 0 &&
+    readonly property bool stacked: row.canStack && row.width > 0 && trailing.implicitWidth > 0 &&
         row.padH * 2 + row.iconBlock + row.minTextWidth + row.gap + trailing.implicitWidth
         > row.width
 
@@ -60,13 +66,22 @@ Item {
             Layout.preferredHeight: row.style ? row.style.iconCircleSize : 36
             Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
             radius: width / 2
-            color: row.style ? row.style.groupCircle("") : "#36343a"
+            readonly property color resolvedTone: row.style
+                ? row.style.iconTone(row.tone, row.group) : "#cac4cf"
+            readonly property bool hasTone: row.tone.a > 0 || row.group.length > 0
+            color: row.style
+                   ? (hasTone ? row.style.alpha(resolvedTone, 0.14)
+                              : row.style.groupCircle(row.group))
+                   : "#36343a"
 
             DuxIcon {
                 anchors.centerIn: parent
                 name: row.glyphName
                 size: row.style ? row.style.iconSize : 20
-                color: row.style ? row.style.onSurfaceVariant : "#cac4cf"
+                color: row.style
+                       ? (parent.hasTone ? parent.resolvedTone
+                                         : row.style.onSurfaceVariant)
+                       : "#cac4cf"
             }
         }
 

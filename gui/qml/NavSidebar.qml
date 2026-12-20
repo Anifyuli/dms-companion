@@ -78,7 +78,8 @@ Item {
                 titleKey: page.titleKey,
                 hintKey: page.hintKey,
                 glyph: page.glyph,
-                group: page.group
+                group: page.group,
+                tone: page.tone
             })
         }
         return result

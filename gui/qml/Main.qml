@@ -57,7 +57,7 @@ ApplicationWindow {
             style: win.style
             tr: win.tr
             currentIndex: win.currentPage
-            optionProvider: function() { return win.searchOptions }
+            optionProvider: function() { return win.collectSearchOptions() }
             onSelected: function(index) { win.currentPage = index }
             onOptionActivated: function(result) {
                 win.revealSearchOption(result)
@@ -380,7 +380,6 @@ ApplicationWindow {
 
     Component.onCompleted: {
         companion.refresh()
-        win.searchOptions = collectSearchOptions()
     }
 
     Binding {

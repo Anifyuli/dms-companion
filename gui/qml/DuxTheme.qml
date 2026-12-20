@@ -136,7 +136,8 @@ QtObject {
 
     readonly property color outlineVariant: alpha(outline, 0.5)
     readonly property color disabledSurface: alpha(onSurface, 0.10)
-    readonly property color disabledText: alpha(onSurface, 0.38)
+    // Keep disabled readable (icon silhouettes were too faint at 0.38).
+    readonly property color disabledText: alpha(onSurface, 0.60)
 
     // DMS marks the selected row with an opaque accent-tinted container
     // (Theme.selectedContainer), not a darker surface drop — on light themes

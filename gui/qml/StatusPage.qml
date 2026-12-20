@@ -117,6 +117,7 @@ Item {
                 title: page.tr.t("modIcons")
                 subtitle: page.moduleUnit("icons")
                 glyphName: "status"
+                tone: "#5b8def"
                 running: page.isRunning("icons")
                 stateLabel: page.stateText("icons")
                 enabledLabel: page.enabledText("icons")
@@ -127,6 +128,7 @@ Item {
                 title: page.tr.t("modLoIcons")
                 subtitle: page.moduleUnit("libreoffice-icons")
                 glyphName: "status"
+                tone: "#d9703f"
                 running: page.isRunning("libreoffice-icons")
                 stateLabel: page.stateText("libreoffice-icons")
                 enabledLabel: page.enabledText("libreoffice-icons")
@@ -137,6 +139,7 @@ Item {
                 title: page.tr.t("modKitty")
                 subtitle: page.moduleUnit("kitty")
                 glyphName: "status"
+                tone: "#3fa8a0"
                 running: page.isRunning("kitty")
                 stateLabel: page.stateText("kitty")
                 enabledLabel: page.enabledText("kitty")
@@ -147,6 +150,7 @@ Item {
                 title: page.tr.t("modKvantum")
                 subtitle: page.moduleUnit("kvantum")
                 glyphName: "status"
+                tone: "#d66ba0"
                 running: page.isRunning("kvantum")
                 stateLabel: page.stateText("kvantum")
                 enabledLabel: page.enabledText("kvantum")
@@ -157,6 +161,7 @@ Item {
                 title: page.tr.t("modBtService")
                 subtitle: page.moduleUnit("bluetooth")
                 glyphName: "status"
+                tone: "#5b8def"
                 running: page.isRunning("bluetooth")
                 stateLabel: page.stateText("bluetooth")
                 enabledLabel: page.enabledText("bluetooth")
@@ -178,6 +183,7 @@ Item {
                 style: page.style
                 title: "dms.service"
                 glyphName: "status"
+                tone: "#43a866"
                 running: page.unitRunning("dms")
                 stateLabel: page.unitRunning("dms")
                              ? page.tr.t("active") : page.tr.t("inactive")
@@ -188,6 +194,7 @@ Item {
                 style: page.style
                 title: "dms-splash.service"
                 glyphName: "status"
+                tone: "#9a6dd0"
                 running: page.unitRunning("dms-splash")
                 stateLabel: page.unitRunning("dms-splash")
                              ? page.tr.t("active") : page.tr.t("inactive")
@@ -198,6 +205,7 @@ Item {
                 style: page.style
                 title: "niri.service"
                 glyphName: "status"
+                tone: "#d9a83c"
                 running: page.unitRunning("niri")
                 stateLabel: page.unitRunning("niri")
                              ? page.tr.t("active") : page.tr.t("inactive")
@@ -208,6 +216,7 @@ Item {
                 style: page.style
                 title: "bluetooth.service"
                 glyphName: "status"
+                tone: "#5b8def"
                 running: page.unitRunning("bluetooth")
                 stateLabel: page.unitRunning("bluetooth")
                              ? page.tr.t("active") : page.tr.t("inactive")
@@ -218,6 +227,7 @@ Item {
                 style: page.style
                 title: "dms-battery-threshold.service"
                 glyphName: "status"
+                tone: "#43a866"
                 running: page.unitRunning("dms-battery-threshold")
                 stateLabel: page.unitRunning("dms-battery-threshold")
                              ? page.tr.t("active") : page.tr.t("inactive")
@@ -228,6 +238,7 @@ Item {
                 style: page.style
                 title: "dms-companion-bluetooth-early.service"
                 glyphName: "status"
+                tone: "#3fa8a0"
                 running: page.unitRunning("dms-companion-bluetooth-early")
                 stateLabel: page.unitRunning("dms-companion-bluetooth-early")
                              ? page.tr.t("active") : page.tr.t("inactive")
@@ -314,7 +325,9 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: page.style ? page.style.radiusS : 8
-                    color: page.style ? page.style.controlNestedColor : "#1e1e24"
+                    color: page.style ? page.style.recessSurface : "#1e1e24"
+                    border.width: 1
+                    border.color: page.style ? page.style.alpha(page.style.outline, 0.35) : "#49454f"
                 }
 
                 Flickable {
@@ -383,7 +396,9 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: page.style ? page.style.radiusS : 8
-                    color: page.style ? page.style.controlNestedColor : "#1e1e24"
+                    color: page.style ? page.style.recessSurface : "#1e1e24"
+                    border.width: 1
+                    border.color: page.style ? page.style.alpha(page.style.outline, 0.35) : "#49454f"
                 }
 
                 Flickable {

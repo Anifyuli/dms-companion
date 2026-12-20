@@ -61,6 +61,7 @@
         <file alias="icons/clear.svg">assets/icons/clear.svg</file>
         <file alias="icons/chevron.svg">assets/icons/chevron.svg</file>
         <file alias="icons/back.svg">assets/icons/back.svg</file>
+        <file alias="icons/forward.svg">assets/icons/forward.svg</file>
         <file alias="icons/down.svg">assets/icons/down.svg</file>
         <file alias="icons/check.svg">assets/icons/check.svg</file>
         <file alias="icons/content_copy.svg">assets/icons/content_copy.svg</file>

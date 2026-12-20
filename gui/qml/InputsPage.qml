@@ -93,7 +93,8 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("wsNext")
-                glyphName: "chevron"
+                glyphName: "forward"
+                tone: "#43a866"
                 DuxKeyCapture {
                     id: nextBind
                     style: page.style
@@ -111,6 +112,7 @@ Item {
                 style: page.style
                 title: page.tr.t("wsPrev")
                 glyphName: "back"
+                tone: "#5b8def"
                 DuxKeyCapture {
                     id: prevBind
                     style: page.style
@@ -157,7 +159,8 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("bindCooldown")
-                glyphName: "inputs"
+                glyphName: "schedule"
+                tone: "#d9a83c"
                 DuxNumberStepper {
                     id: cooldownStepper
                     style: page.style

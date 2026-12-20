@@ -12,6 +12,8 @@ Item {
     property string statusKey: ""
     property string valueKey: ""
     property string glyphName: "actions"
+    property color tone: "transparent"
+    property string group: ""
     property var command: []
     property var toggleCommand: []
     property string daemonUnit: ""
@@ -70,6 +72,8 @@ Item {
         title: action.title
         subtitle: action.description
         glyphName: action.glyphName
+        tone: action.tone
+        group: action.group
         last: action.last
 
         // Status badges and buttons are two groups; the whole thing wraps

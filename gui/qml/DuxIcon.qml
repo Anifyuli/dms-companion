@@ -57,6 +57,7 @@ Item {
         case "fullscreen_exit":
         case "chevron":
         case "back":
+        case "forward":
         case "down":
         case "check":
         case "content_copy":

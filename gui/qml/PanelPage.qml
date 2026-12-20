@@ -68,6 +68,7 @@ Item {
                 style: page.style
                 title: page.tr.t("panelMode")
                 glyphName: "panel"
+                tone: "#3fa8a0"
                 DuxCombo {
                     id: panelMode
                     Layout.preferredWidth: 220
@@ -91,6 +92,8 @@ Item {
                 style: page.style
                 title: page.tr.t("panelCornerReveal")
                 subtitle: page.tr.t("panelCornerRevealHint")
+                glyphName: "panel"
+                tone: "#3fa8a0"
                 DuxSwitch {
                     id: cornerSwitch
                     style: page.style
@@ -106,6 +109,8 @@ Item {
                 style: page.style
                 title: page.tr.t("panelCornerSize")
                 subtitle: page.tr.t("panelCornerSizeHint")
+                glyphName: "schedule"
+                tone: "#d9a83c"
                 DuxNumberStepper {
                     id: cornerSizeStepper
                     style: page.style
@@ -129,6 +134,8 @@ Item {
                 style: page.style
                 title: page.tr.t("panelRevealIgnore")
                 subtitle: page.tr.t("panelRevealIgnoreHint")
+                glyphName: "rule"
+                tone: "#d9703f"
                 DuxField {
                     id: revealIgnoreField
                     Layout.preferredWidth: 260
@@ -143,6 +150,8 @@ Item {
                 style: page.style
                 title: page.tr.t("panelSuppress")
                 subtitle: page.tr.t("panelSuppressHint")
+                glyphName: "status"
+                tone: "#8d9bb5"
                 DuxSwitch {
                     id: suppressSwitch
                     style: page.style
@@ -157,6 +166,8 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("revealDelay")
+                glyphName: "schedule"
+                tone: "#d9a83c"
                 DuxField {
                     id: delayField
                     Layout.preferredWidth: 180
@@ -170,6 +181,8 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("barSelector")
+                glyphName: "panel"
+                tone: "#3fa8a0"
                 DuxCombo {
                     id: panelSelector
                     Layout.preferredWidth: 180
@@ -183,6 +196,8 @@ Item {
             SettingRow {
                 style: page.style
                 title: page.tr.t("barValue")
+                glyphName: "text_fields"
+                tone: "#5b8def"
                 last: true
                 DuxField {
                     id: panelValue

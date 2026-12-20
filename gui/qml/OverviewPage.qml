@@ -98,6 +98,7 @@ Item {
                 style: page.style
                 title: page.tr.t("systemTheme")
                 glyphName: "palette"
+                tone: "#9a6dd0"
                 onClicked: companion.openDmsSettingsWith("personalization")
                 ValueLabel {
                     style: page.style
@@ -110,6 +111,7 @@ Item {
                 title: page.tr.t("bluetooth")
                 subtitle: page.bluezText()
                 glyphName: "bluetooth"
+                tone: "#5b8def"
                 onClicked: page.pageRequested(1)
                 ValueLabel {
                     style: page.style
@@ -121,6 +123,7 @@ Item {
                 style: page.style
                 title: page.tr.t("dmsVersion")
                 glyphName: "version"
+                tone: "#3fa8a0"
                 onClicked: companion.openDmsSettingsWith("about")
                 ValueLabel {
                     style: page.style
@@ -132,6 +135,7 @@ Item {
                 style: page.style
                 title: page.tr.t("autohide")
                 glyphName: "panel"
+                tone: "#43a866"
                 onClicked: page.pageRequested(3)
                 ValueLabel {
                     style: page.style
@@ -146,6 +150,7 @@ Item {
                           ? "LibreOffice " + page.shortVersion("libreoffice")
                           : page.tr.t("notInstalled")
                 glyphName: "libreoffice"
+                tone: "#d9703f"
                 last: true
                 onClicked: page.pageRequested(6)
                 ValueLabel {

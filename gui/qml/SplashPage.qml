@@ -136,6 +136,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashEnabled")
                 glyphName: "check"
+                tone: "#43a866"
 
                 DuxSwitch {
                     style: page.style
@@ -150,6 +151,7 @@ Item {
                 style: page.style
                 title: page.tr.t("theme")
                 glyphName: "palette"
+                tone: "#9a6dd0"
 
                 DuxCombo {
                     id: splashTheme
@@ -171,6 +173,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashLayout")
                 glyphName: "overview"
+                tone: "#d66ba0"
 
                 DuxCombo {
                     id: splashLayout
@@ -194,6 +197,7 @@ Item {
                 style: page.style
                 title: page.tr.t("accent")
                 glyphName: "palette"
+                tone: "#9a6dd0"
 
                 DuxField {
                     id: accentField
@@ -208,6 +212,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashBrand")
                 glyphName: "text_fields"
+                tone: "#3fa8a0"
 
                 DuxField {
                     id: titleField
@@ -222,6 +227,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashSecondary")
                 glyphName: "text_fields"
+                tone: "#3fa8a0"
                 visible: !page.isBrand
 
                 DuxField {
@@ -237,6 +243,7 @@ Item {
                 style: page.style
                 title: page.tr.t("duration")
                 glyphName: "schedule"
+                tone: "#d9a83c"
 
                 DuxNumberStepper {
                     style: page.style
@@ -255,6 +262,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashLogoPath")
                 glyphName: "splash"
+                tone: "#9a6dd0"
 
                 DuxField {
                     id: logoField
@@ -269,6 +277,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashLogoPick")
                 glyphName: "splash"
+                tone: "#9a6dd0"
                 visible: (page.prefs.logoDistro || "") !== "" ||
                          (page.prefs.logoDux || "") !== ""
 
@@ -299,6 +308,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashFont")
                 glyphName: "text_fields"
+                tone: "#3fa8a0"
 
                 DuxField {
                     id: fontField
@@ -313,6 +323,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashBackground")
                 glyphName: "palette"
+                tone: "#9a6dd0"
 
                 DuxField {
                     id: bgColorField
@@ -327,6 +338,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashTextColor")
                 glyphName: "palette"
+                tone: "#9a6dd0"
 
                 DuxField {
                     id: textColorField
@@ -341,6 +353,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashIndicator")
                 glyphName: "refresh"
+                tone: "#43a866"
                 visible: !page.isBrand && !page.isBottom
 
                 DuxCombo {
@@ -365,6 +378,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashIndicatorColor")
                 glyphName: "palette"
+                tone: "#9a6dd0"
 
                 DuxField {
                     id: indicatorColorField
@@ -379,6 +393,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashSpinnerStyle")
                 glyphName: "refresh"
+                tone: "#43a866"
                 visible: page.isBrand ||
                          (!page.isBottom &&
                           String(page.draft.indicator || "") === "spinner")
@@ -406,6 +421,7 @@ Item {
                 title: page.tr.t("splashLogoSize")
                 subtitle: page.tr.t("logoSizeAuto")
                 glyphName: "splash"
+                tone: "#9a6dd0"
 
                 DuxNumberStepper {
                     style: page.style
@@ -425,6 +441,7 @@ Item {
                 title: page.tr.t("splashDuxLogoSize")
                 subtitle: page.tr.t("logoSizeAuto")
                 glyphName: "splash"
+                tone: "#9a6dd0"
                 visible: page.isBrand
 
                 DuxNumberStepper {
@@ -444,6 +461,7 @@ Item {
                 style: page.style
                 title: page.tr.t("splashShowVersion")
                 glyphName: "version"
+                tone: "#8d9bb5"
                 last: true
 
                 DuxSwitch {
@@ -483,67 +501,72 @@ Item {
                 style: page.style
 
                 SettingRow {
+                    canStack: false
                     style: page.style
                     title: page.tr.t("splashSource")
                     subtitle: page.info.configName || ""
                     glyphName: "splash"
+                    tone: "#9a6dd0"
                     Label {
                         Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
                         text: page.info.path || ""
                         font.pixelSize: 12
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
-                        elide: Text.ElideMiddle
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 420
+                        wrapMode: Text.WrapAnywhere
                         horizontalAlignment: Text.AlignRight
                     }
                 }
 
                 SettingRow {
+                    canStack: false
                     style: page.style
                     title: page.tr.t("splashBrand")
                     glyphName: "status"
+                    tone: "#8d9bb5"
                     Label {
                         Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
                         text: page.info.brand || "-"
                         font.pixelSize: 13
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 420
+                        wrapMode: Text.Wrap
                         horizontalAlignment: Text.AlignRight
-                        elide: Text.ElideMiddle
                     }
                 }
 
                 SettingRow {
+                    canStack: false
+                    id: activeLogoRow
                     style: page.style
                     title: page.tr.t("splashActiveLogo")
                     glyphName: "splash"
+                    tone: "#9a6dd0"
                     Label {
                         Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
                         text: page.info.logo || "-"
                         font.pixelSize: 11
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
                         elide: Text.ElideMiddle
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 420
-                        horizontalAlignment: Text.AlignRight
+                        horizontalAlignment: activeLogoRow.stacked ? Text.AlignLeft : Text.AlignRight
                     }
                 }
 
                 SettingRow {
+                    canStack: false
                     style: page.style
                     title: page.tr.t("splashFooterLogo")
                     glyphName: "splash"
+                    tone: "#9a6dd0"
                     last: true
                     Label {
                         Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
                         text: page.info.footerLogo || "-"
                         font.pixelSize: 11
                         color: page.style ? page.style.onSurfaceVariant : "#777777"
-                        elide: Text.ElideMiddle
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 420
+                        wrapMode: Text.WrapAnywhere
                         horizontalAlignment: Text.AlignRight
                     }
                 }
@@ -557,6 +580,7 @@ Item {
                     style: page.style
                     title: page.tr.t("splashBackground")
                     glyphName: "palette"
+                    tone: "#9a6dd0"
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
@@ -584,6 +608,7 @@ Item {
                     style: page.style
                     title: page.tr.t("splashActiveText")
                     glyphName: "text_fields"
+                    tone: "#3fa8a0"
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
@@ -611,6 +636,7 @@ Item {
                     style: page.style
                     title: page.tr.t("splashActiveFont")
                     glyphName: "text_fields"
+                    tone: "#3fa8a0"
                     Label {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
@@ -628,6 +654,7 @@ Item {
                     title: page.tr.t("splashSpinner")
                     subtitle: [page.info.spinnerTrack, page.info.spinnerActive].filter(Boolean).join(" → ")
                     glyphName: "refresh"
+                    tone: "#43a866"
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
@@ -655,6 +682,7 @@ Item {
                     style: page.style
                     title: page.tr.t("splashTimeout")
                     glyphName: "schedule"
+                    tone: "#d9a83c"
                     Label {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
@@ -671,6 +699,7 @@ Item {
                     style: page.style
                     title: page.tr.t("splashExitOnReady")
                     glyphName: "check"
+                    tone: "#43a866"
                     Label {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
@@ -687,6 +716,7 @@ Item {
                     style: page.style
                     title: page.tr.t("splashVersionCmd")
                     glyphName: "version"
+                    tone: "#8d9bb5"
                     last: true
                     Label {
                         Layout.fillWidth: true

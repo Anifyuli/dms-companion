@@ -40,6 +40,7 @@ Item {
                 style: page.style
                 title: page.tr.t("family")
                 glyphName: "libreoffice"
+                tone: "#d9703f"
 
                 DuxCombo {
                     id: loFamily
@@ -64,6 +65,7 @@ Item {
                 title: page.tr.t("syncSystemTheme")
                 subtitle: page.tr.t("syncSystemThemeDesc")
                 glyphName: "palette"
+                tone: "#9a6dd0"
                 last: true
 
                 DuxSwitch {
