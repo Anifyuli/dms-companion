@@ -6,7 +6,7 @@
 %{!?dms_splash_host:%global dms_splash_host !*}
 
 Name:           dms-companion
-Version: 0.7.2
+Version: 0.8.1
 Release:        1%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty, Kvantum and Papirus
 
@@ -153,6 +153,14 @@ fi
 %endif
 
 %changelog
+* Sun Dec 20 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.1-1
+- GUI: colorize sidebar/page icons per DMS Settings tones (fix missing sidebar tone pass-through)
+- GUI: colorize Overview/Actions/Panel/Splash/Shortcuts/Binds/LibreOffice/Status rows
+- GUI: reduce Actions Refresh-to-subtitle gap; wrap splash detail values (no stacked drop)
+- GUI: make disabled button icon/label visible (disabledText alpha)
+- GUI: command/daemon log box contrast; prev/next workspace icons consistent; cooldown uses schedule icon
+- Splash: wait for splash exit before starting dms.service (Type=oneshot) to avoid panel flash
+
 * Sun Dec 20 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.0-1
 - Add bluetooth key: adaptive hardware-key handler that follows EC rfkill
   toggles (ThinkPad Fn+F10) and keeps the adapter visible like Windows
