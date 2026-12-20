@@ -153,6 +153,14 @@ fi
 %endif
 
 %changelog
+* Sat Dec 20 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.0-1
+- Add bluetooth key: adaptive hardware-key handler that follows EC rfkill
+  toggles (ThinkPad Fn+F10) and keeps the adapter visible like Windows
+- Unblock Bluetooth rfkill without pkexec; escalate only as fallback
+- Self-heal Bluetooth daemon: retry unblock while the adapter is absent
+- Colorful per-page sidebar icons in the GUI
+- GUI polish: combo/field/key-capture controls, DUX logo, window buttons
+
 * Sat Dec 19 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.7.9-1
 - Guard shell overlay apply against DMS 2.2+ embedded shells: refuse to write
   DMS_SHELL_DIR drop-in when overlay/upstream has no shell.qml (prevents crash-loop)
