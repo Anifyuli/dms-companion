@@ -43,6 +43,13 @@ chmod +x "$tmp/gdbus"
 cat >"$tmp/rfkill" <<EOF
 #!/bin/sh
 printf '%s\n' "\$*" >>"$tmp/rfkill.calls"
+if [ "\$1" = "unblock" ]; then
+    # rfkill unblock works unprivileged on a normal session; RFKILL_DENY
+    # simulates a locked-down system where it must fail.
+    if [ "\$RFKILL_DENY" = 1 ]; then exit 1; fi
+    : >"$tmp/unblocked"
+    exit 0
+fi
 if [ "\$SOFT_BLOCK" = 1 ] && [ ! -e "$tmp/unblocked" ]; then
     printf '0: hci0: Bluetooth\n\tSoft blocked: yes\n\tHard blocked: no\n'
 else
@@ -61,7 +68,7 @@ chmod +x "$tmp/pkexec"
 
 run() {
     XDG_STATE_HOME="$tmp/state" PATH="$tmp:$PATH" \
-        SET_FAIL="$1" SOFT_BLOCK="$2" "$bin" bluetooth toggle
+        SET_FAIL="$1" SOFT_BLOCK="$2" RFKILL_DENY="${3:-0}" "$bin" bluetooth toggle
 }
 
 # Power off through BlueZ with rfkill clear: no pkexec, verified false saved.
@@ -93,10 +100,20 @@ if out=$(run 1 0 2>/dev/null); then
 fi
 test ! -e "$tmp/state/bluetooth/power"
 
-# A real rfkill soft block still escalates to pkexec before setting power.
+# A real rfkill soft block is cleared by the unprivileged unblock first;
+# pkexec only fires when rfkill itself refuses.
 reset
 printf '<false>\n' >"$tmp/power"
 out=$(run 0 1)
+test "$out" = true
+test ! -e "$tmp/pkexec.calls"
+grep -q 'unblock bluetooth' "$tmp/rfkill.calls"
+grep -q 'Properties.Set org.bluez.Adapter1 Powered <true>' "$tmp/gdbus.calls"
+test "$(cat "$tmp/state/bluetooth/power")" = true
+
+reset
+printf '<false>\n' >"$tmp/power"
+out=$(run 0 1 1)
 test "$out" = true
 test -e "$tmp/pkexec.calls"
 grep -q 'Properties.Set org.bluez.Adapter1 Powered <true>' "$tmp/gdbus.calls"

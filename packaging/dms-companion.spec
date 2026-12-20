@@ -153,7 +153,7 @@ fi
 %endif
 
 %changelog
-* Sat Dec 20 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.0-1
+* Sun Dec 20 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.0-1
 - Add bluetooth key: adaptive hardware-key handler that follows EC rfkill
   toggles (ThinkPad Fn+F10) and keeps the adapter visible like Windows
 - Unblock Bluetooth rfkill without pkexec; escalate only as fallback
@@ -166,7 +166,7 @@ fi
   DMS_SHELL_DIR drop-in when overlay/upstream has no shell.qml (prevents crash-loop)
 - shell status reports upstream shell.qml presence
 
-* Fri Dec 05 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.7.4-1
+* Sat Dec 05 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.7.4-1
 - Package bundled DMS shell patches under share/dms-companion/shell
 - Rename shell overlay dir to dms-shell/companion and look up patches
   in both the user data dir and the system share dir
