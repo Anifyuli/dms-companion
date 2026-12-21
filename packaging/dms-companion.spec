@@ -6,7 +6,7 @@
 %{!?dms_splash_host:%global dms_splash_host !*}
 
 Name:           dms-companion
-Version: 0.8.2
+Version: 0.8.4
 Release:        1%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty, Kvantum and Papirus
 
@@ -153,6 +153,15 @@ fi
 %endif
 
 %changelog
+* Mon Dec 21 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.4-1
+- Fix Debian native package version for OBS (no revision suffix)
+- Add root dms-companion.spec for OBS scmsync RPM builds
+- Improve Qt6 moc/rcc discovery for Debian/Ubuntu builds
+
+* Mon Dec 21 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.3-1
+- Gate revealIgnoreApps panel suppression behind the Hide Panel (autohide) option
+- Add Debian packaging for OBS builds
+
 * Mon Dec 21 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.2-1
 - Resolve DMS 2.2 embedded shell under XDG_RUNTIME_DIR/dms-shell and re-point stale overlay symlinks
 - Rebase keyutils shell patch for split glyph maps

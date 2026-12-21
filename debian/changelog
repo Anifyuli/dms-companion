@@ -1,4 +1,12 @@
-dms-companion (0.8.3-1) unstable; urgency=medium
+dms-companion (0.8.4) unstable; urgency=medium
+
+  * Fix Debian native package version for OBS builds (no Debian revision)
+  * Add root dms-companion.spec for OBS/scmsync RPM metadata discovery
+  * Improve Qt6 moc/rcc discovery for Debian/Ubuntu build environments
+
+ -- Anifyuliansyah <anifyuli007@outlook.co.id>  Mon, 21 Dec 2026 12:00:00 +0700
+
+dms-companion (0.8.3) unstable; urgency=medium
 
   * Gate revealIgnoreApps panel suppression behind the Hide Panel
     (autohide) option; ignored apps no longer hide the bar when autohide
