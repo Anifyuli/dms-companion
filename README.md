@@ -1,12 +1,17 @@
 # dms-companion
 
-`dms-companion` is a small C program that fills the gaps around a Niri + DMS
-desktop: wrap-around workspace cycling, Flatpak icon-theme synchronization on
+`dms-companion` is a small C program that fills the gaps around a DMS
+desktop: compositor-aware workspace cycling with wrap-around, Flatpak
+icon-theme synchronization on
 light/dark switches, Papirus icon recoloring from the DMS palette,
 configurable LibreOffice icon and theme sync, Kitty color reloads when DMS
 rewrites its theme files, Kvantum theme switching on light/dark changes,
 Bluetooth adapter power-state persistence, and headless panel autohide
 configuration.
+
+Workspace cycling auto-detects the session compositor and speaks its native
+IPC: Niri (tested), plus Hyprland, Sway, Scroll, Miracle WM and MangoWC
+(implemented but untested).
 
 It ships as one C executable, six optional systemd user daemons, and one systemd
 system oneshot. An optional separate Qt 6 / QML Material binary,
@@ -26,7 +31,8 @@ the old scripts does not reset your theme or Bluetooth state.
 
 DMS already drives most desktop settings, but eight behaviors needed glue:
 
-- Niri has no native wrap-around for `focus-workspace-down/up`.
+- Supported compositors have no native wrap-around for workspace cycling, and
+  DMS does not provide one either.
 - Flatpak apps keep their own GSettings database, so host icon-theme changes
   from DMS never reach them.
 - Papirus icons ship in fixed colors, so they do not follow the DMS
@@ -47,7 +53,7 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 
 | Feature | Command | Daemon |
 | --- | --- | --- |
-| Cycle workspaces on the focused output, with wrap-around | `dms-companion workspace next\|prev` | no |
+| Cycle workspaces on the focused output, with wrap-around (Niri, Hyprland, Sway, Scroll, Miracle WM, MangoWC) | `dms-companion workspace next\|prev` | no |
 | Apply one icon theme inside every installed Flatpak app | `dms-companion flatpak-icons apply` | no |
 | Mirror DMS light/dark icon themes into Flatpak apps | `dms-companion flatpak-icons daemon` | `dms-companion-icons.service` |
 | Recolor Papirus icons from the current DMS palette | `dms-companion papirus-icons apply` | no |
@@ -71,14 +77,15 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 Runtime dependencies:
 
 - `glib2` for `gdbus`
-- `jq` for reading Niri's JSON output
+- `jq` for parsing compositor IPC JSON (Niri, Hyprland, sway-like IPC, Mango)
 - `coreutils` for `timeout`
 - `polkit` for `pkexec`
 
 Optional integrations:
 
 - `dms` — reads `theme getMode` and `settings get iconThemeDark|Light`
-- `niri` — workspace commands
+- a supported compositor for `workspace next|prev` — Niri (tested), or
+  Hyprland, Sway, Scroll, Miracle WM and MangoWC (implemented, untested)
 - `flatpak` — applies the icon theme inside each app
 - `papirus-icon-theme` — source `Papirus-Dark` and `Papirus-Light` themes used
   by DMS and by the palette-driven folder generator
@@ -180,8 +187,11 @@ the source tree.
 
 ### Desktop setup
 
-1. Replace legacy script paths in `~/.config/niri/dms/binds.kdl` with
-   `dms-companion workspace next|prev`.
+1. Replace legacy script paths in your compositor binds with
+   `dms-companion workspace next|prev` — e.g. in `~/.config/niri/dms/binds.kdl`
+   for Niri, or through the GUI Inputs page, which writes Niri, Hyprland and
+   MangoWC binds via `dms keybinds` (Sway, Scroll and Miracle WM stay
+   read-only there).
 2. Enable `dms-companion-icons.service`,
    `dms-companion-papirus-icons.service`, `dms-companion-kvantum.service`, and
    `dms-companion-bluetooth.service` as described in
@@ -213,11 +223,23 @@ dms-companion shell status|apply|restore
 
 ### `workspace next|prev`
 
-Reads `niri msg --json focused-output`, collects workspaces for that output,
-and focuses the next/previous index. At the end of the list it wraps to the
-first index, and vice versa. Single-workspace outputs are a no-op.
+Cycles workspaces on the focused output with wrap-around; single-workspace
+outputs are a no-op. The compositor is auto-detected from its session socket
+(`NIRI_SOCKET`, `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`/`I3SOCK`,
+`MIRACLESOCK`, `MANGO_INSTANCE_SIGNATURE`) or, when no socket is exported,
+from the running compositor process:
 
-Bind it in `~/.config/niri/dms/binds.kdl`:
+| Compositor | IPC used | Status |
+| --- | --- | --- |
+| Niri | `niri msg --json` | tested |
+| Hyprland | `hyprctl -j` + `jq` | implemented, untested |
+| Sway | `swaymsg -t get_*` + `jq` | implemented, untested |
+| Scroll | `swaymsg`/`scrollmsg` + `jq` | implemented, untested |
+| Miracle WM | `i3-msg`/`miracle-msg`/`swaymsg` + `jq` | implemented, untested |
+| MangoWC | Mango IPC socket + `jq` | implemented, untested |
+
+Bind it in `~/.config/niri/dms/binds.kdl` (or the equivalent bind in your
+compositor's config):
 
 ```kdl
 Mod+Page_Down { spawn "dms-companion" "workspace" "next"; }
@@ -484,9 +506,13 @@ Japanese, Chinese) and provides:
   without rewriting the shell source, and can copy values from the detected
   splash;
 - a **Panel** page for autohide mode, reveal delay, target selector, corner reveal, and per-app reveal ignore;
-- **Shortcuts** and **Inputs** pages that edit DMS Niri keybinds
-  (`open`, `refresh`, `apply`, `bluetooth`) and workspace binds in
-  `~/.config/niri/dms/binds.kdl`, with a `.bak` copy and validation;
+- **Shortcuts** and **Inputs** pages that edit DMS keybinds
+  (`open`, `refresh`, `apply`, `bluetooth`) and per-compositor workspace binds
+  with a `.bak` copy and validation. The Inputs page detects the session
+  compositor and lists all supported providers — Niri, Sway, Hyprland,
+  MangoWC, Scroll and Miracle WM — marking the active one; bind writing is
+  available for Niri, Hyprland and MangoWC through `dms keybinds`, while
+  Sway, Scroll and Miracle WM are shown read-only;
 - a **LibreOffice** page for the icon family plus the daemon service toggle;
 - a **Status** page with live service states, installed-component versions,
   and a persistent command log (`~/.local/state/dms-companion-gui/commands.log`)
@@ -509,7 +535,8 @@ The GUI:
 - edits `open`, `refresh`, `apply`, and `bluetooth` shortcuts as DMS Niri
   keybinds through `dms keybinds set niri` (no GUI-only shortcut file);
 - uses frameless DMS-style window controls with maximize/restore and close;
-- edits Niri workspace binds in `~/.config/niri/dms/binds.kdl`, with a `.bak`
+- edits workspace binds through `dms keybinds` for the detected compositor
+  (Niri `binds.kdl`, Hyprland Lua binds, MangoWC `binds.conf`), with a `.bak`
   copy and validation;
 - edits the LibreOffice icon family and runs headless `dms-companion` commands;
 - toggles panel autohide, reveal delay, target, and reveal rules through `dms-companion panel`;
@@ -518,8 +545,8 @@ The GUI:
   the launcher icon to the active DMS accent color under
   `~/.local/share/icons/hicolor/`.
 
-The desktop launcher is named `Companion` only. Niri remains the source of truth
-for workspace binds. The GUI never writes
+The desktop launcher is named `Companion` only. The compositor remains the
+source of truth for workspace binds. The GUI never writes
 `kvantum.kvconfig` or companion state files, and never replaces DMS's own
 hover/reveal renderer. The installed GUI package ships a borderless launcher
 icon adapted from the Dux Shell mark; at runtime the GUI writes accent-tinted

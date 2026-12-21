@@ -1,7 +1,10 @@
 # Panduan penggunaan (Bahasa Indonesia)
 
-`dms-companion` adalah satu program C yang dipakai bersama DMS pada sesi Niri.
-Program ini menangani delapan hal kecil yang belum dicakup DMS atau Niri:
+`dms-companion` adalah satu program C yang dipakai bersama DMS pada sesi
+kompositor yang didukung. Workspace cycling mendeteksi otomatis Niri (teruji),
+Hyprland, Sway, Scroll, Miracle WM, dan MangoWC (sudah diimplementasikan tapi
+belum teruji). Program ini menangani delapan hal kecil yang belum dicakup DMS
+atau kompositor:
 workspace wrap-around, sinkronisasi ikon Flatpak, pewarnaan ulang ikon folder
 Papirus dari palet DMS, sinkronisasi ikon dan tema LibreOffice yang bisa dipilih
 familinya, reload warna Kitty, pengalihan tema Kvantum, persisten daya
@@ -24,7 +27,8 @@ $ sudo dnf install dms-companion
 Di EPEL 10, pasang `epel-release` terlebih dahulu. Proyek menerbitkan paket
 `x86_64` dan `aarch64` untuk Fedora 43, 44, 45, dan EPEL 10.
 
-Setelah instalasi, tambahkan keybind Niri di bawah, aktifkan daemon user, lalu
+Setelah instalasi, tambahkan bind workspace untuk kompositor Anda (contoh Niri
+di bawah), aktifkan daemon user, lalu
 restart sekali agar unit Bluetooth sebelum greeter menerapkan state daya
 terakhir.
 
@@ -382,7 +386,9 @@ menyediakan tujuh halaman:
 - **Splash** — editor splash seperti dijelaskan di atas;
 - **Panel** — mode autohide, jeda reveal, target, dan posisi bar;
 - **Shortcuts** — empat keybind Niri DMS;
-- **Inputs** — bind workspace Niri dan cooldown;
+- **Inputs** — bind workspace per kompositor (Niri, Sway, Hyprland, MangoWC,
+  Scroll, Miracle WM; penulisan lewat `dms keybinds` untuk Niri, Hyprland, dan
+  MangoWC) dan cooldown;
 - **LibreOffice** — family ikon dan toggle daemon;
 - **Status** — status service langsung, versi komponen terpasang (Quickshell,
   Niri, Kitty, Kvantum, BlueZ, Flatpak, LibreOffice), dan log perintah
@@ -410,9 +416,9 @@ GUI. Shell splash aktif dibaca dari
 `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf`; shell yang sudah ada tidak
 ditulis ulang. Jika shell atau unit user-nya belum ada, GUI menyalin splash dari
 paket, membuat `~/.config/systemd/user/dms-splash.service`, lalu
-mengaktifkannya. Bind workspace Niri tetap menjadi sumber kebenaran di
-`~/.config/niri/dms/binds.kdl`; GUI membuat salinan `.bak` saat menyimpan lalu
-memvalidasi file.
+mengaktifkannya. Bind workspace tetap menjadi sumber kebenaran di config
+kompositor masing-masing (`~/.config/niri/dms/binds.kdl` untuk Niri); GUI
+membuat salinan `.bak` saat menyimpan lalu memvalidasi file.
 
 Paket GUI mensyaratkan DMS dan Quickshell. Nama paket beda antar repo, jadi spec
 RPM memakai `dms_provider=dms` dan `quickshell_provider=quickshell` sebagai
@@ -506,7 +512,7 @@ Instalasi atau uninstall tidak menimpa file config apa pun.
 
 | Gejala | Yang dicek |
 | --- | --- |
-| Workspace tidak berpindah | `niri msg --json focused-output`, `niri msg --json workspaces`, dan ketersediaan `jq` |
+| Workspace tidak berpindah | Deteksi kompositor (`NIRI_SOCKET`, `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`/`I3SOCK`, `MIRACLESOCK`, `MANGO_INSTANCE_SIGNATURE`, atau proses yang berjalan), tool IPC yang cocok (`niri`, `hyprctl`, `swaymsg`/`scrollmsg`/`i3-msg`/`miracle-msg`), dan ketersediaan `jq` |
 | Ikon Flatpak tidak berubah | Theme DMS bukan `"System Default"`; hasil `flatpak list --app`; log daemon |
 | Ikon berubah di host tapi tidak di satu app | App dipasang setelah sinkron terakhir; jalankan `flatpak-icons apply` |
 | Folder Papirus tetap memakai warna lama | `dms-companion-papirus-icons.service` aktif; `~/.local/share/icons/Papirus-Dark-DMS/index.theme` dan tema light pasangannya ada; `dms-companion papirus-icons apply` selesai tanpa error |

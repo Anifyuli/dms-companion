@@ -1,7 +1,9 @@
 # Usage guide (English)
 
-`dms-companion` is a single C executable used alongside DMS on a Niri session.
-It handles eight small jobs that DMS or Niri do not cover by themselves:
+`dms-companion` is a single C executable used alongside DMS on a supported
+compositor session. Workspace cycling auto-detects Niri (tested), Hyprland,
+Sway, Scroll, Miracle WM and MangoWC (implemented but untested). It handles
+eight small jobs that DMS or the compositor do not cover by themselves:
 workspace wrap-around, Flatpak icon-theme mirroring, Papirus folder-icon
 recoloring from the DMS palette, configurable LibreOffice icon and theme sync,
 Kitty color reloads, Kvantum theme switching, Bluetooth power-state persistence,
@@ -24,7 +26,8 @@ $ sudo dnf install dms-companion
 On EPEL 10, install `epel-release` first. The project publishes `x86_64` and
 `aarch64` packages for Fedora 43, 44, 45 and EPEL 10.
 
-After install, add the Niri binds below, enable the user daemons, and reboot
+After install, add workspace binds for your compositor (the Niri example is
+below), enable the user daemons, and reboot
 once so the pre-greeter Bluetooth unit applies the saved power state.
 
 ## Command map
@@ -371,7 +374,9 @@ seven pages:
 - **Splash** — the splash editor described above;
 - **Panel** — autohide mode, reveal delay, target selector, corner reveal, and per-app reveal ignore;
 - **Shortcuts** — the four DMS Niri keybinds;
-- **Inputs** — Niri workspace binds and cooldown;
+- **Inputs** — per-compositor workspace binds (Niri, Sway, Hyprland, MangoWC,
+  Scroll, Miracle WM; writes via `dms keybinds` for Niri, Hyprland and
+  MangoWC) and cooldown;
 - **LibreOffice** — icon family and daemon toggle;
 - **Status** — live service states, installed-component versions (Quickshell,
   Niri, Kitty, Kvantum, BlueZ, Flatpak, LibreOffice), and a persistent command
@@ -397,9 +402,9 @@ and `spawn dms-companion bluetooth toggle`. There is no GUI-only
 `$XDG_CONFIG_HOME/dms-companion-gui/prefs.conf`; an existing shell is not
 rewritten. If the shell or its user unit is missing, the GUI copies the
 packaged splash into place, creates `~/.config/systemd/user/dms-splash.service`,
-and enables it. Niri workspace binds stay the source of truth in
-`~/.config/niri/dms/binds.kdl`; the GUI saves a `.bak` copy and validates the
-file.
+and enables it. Workspace binds stay the source of truth in the compositor's
+own config (`~/.config/niri/dms/binds.kdl` for Niri); the GUI saves a `.bak`
+copy and validates the file.
 
 The GUI packages require DMS and Quickshell. Package names differ across repos,
 so the spec defaults to `dms_provider=dms` and
@@ -490,7 +495,7 @@ No config files are rewritten by installation or removal.
 
 | Symptom | Check |
 | --- | --- |
-| Workspace cycling does nothing | `niri msg --json focused-output`, `niri msg --json workspaces`, and `jq` availability |
+| Workspace cycling does nothing | Compositor detection (`NIRI_SOCKET`, `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`/`I3SOCK`, `MIRACLESOCK`, `MANGO_INSTANCE_SIGNATURE` or the running process), the matching IPC tool (`niri`, `hyprctl`, `swaymsg`/`scrollmsg`/`i3-msg`/`miracle-msg`), and `jq` availability |
 | Flatpak icons never change | DMS theme value not `"System Default"`; `flatpak list --app` output; daemon logs |
 | Icons change on host but not in one app | That app was installed after the last sync; run `flatpak-icons apply` |
 | Papirus folders keep their old colors | `dms-companion-papirus-icons.service` enabled; `~/.local/share/icons/Papirus-Dark-DMS/index.theme` and the matching light theme exist; `dms-companion papirus-icons apply` completes without errors |
