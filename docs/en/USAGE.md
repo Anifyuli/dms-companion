@@ -500,6 +500,31 @@ blocks. The early systemd unit still restores saved power at boot, so
 auto-enabling the adapter would only override an off preference after resume.
 Only run it if the adapter is blocked again after reboot.
 
+## Migrating from the legacy scripts
+
+Replace the absolute paths in compositor binds and drop-in units:
+
+| Old script in `~/.local/bin` | Replacement |
+| --- | --- |
+| `niri-cycle-workspace.sh` | `dms-companion workspace next\|prev` |
+| `papirus-flatpak.sh` | `dms-companion flatpak-icons apply` |
+| `dms-flatpak-icons.sh` | `dms-companion flatpak-icons daemon` |
+| Papirus icon palette sync daemon | `dms-companion papirus-icons daemon` |
+| `sync-kvantum-mode.sh` + `dms-kvantum-mode.path` | `dms-companion kvantum daemon` |
+| `bluetooth-state.sh` | `dms-companion bluetooth daemon` |
+| `bluetooth-toggle.sh` | `dms-companion bluetooth toggle` |
+| `bluetooth-root-fix.sh` | `dms-companion bluetooth root-fix` |
+
+Then disable the old services:
+
+```sh
+$ systemctl --user disable --now dms-flatpak-icons.service bluetooth-state.service dms-kvantum-mode.path
+```
+
+Installation does not edit your compositor or DMS config and does not delete
+the old scripts. Rollback is a bind-path change plus re-enabling the old
+units.
+
 ## State files and rollback
 
 | File | Purpose |

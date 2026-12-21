@@ -518,6 +518,31 @@ membersihkan blokir rfkill tersimpan. Unit systemd awal tetap memulihkan daya
 tersimpan saat boot, jadi auto-enable hanya akan menimpa preferensi mati setelah
 resume. Jalankan hanya jika adapter kembali terblokir setelah reboot.
 
+## Migrasi dari skrip lama
+
+Ganti path absolut pada bind kompositor dan unit drop-in:
+
+| Skrip lama di `~/.local/bin` | Pengganti |
+| --- | --- |
+| `niri-cycle-workspace.sh` | `dms-companion workspace next\|prev` |
+| `papirus-flatpak.sh` | `dms-companion flatpak-icons apply` |
+| `dms-flatpak-icons.sh` | `dms-companion flatpak-icons daemon` |
+| Daemon sinkron palet ikon Papirus | `dms-companion papirus-icons daemon` |
+| `sync-kvantum-mode.sh` + `dms-kvantum-mode.path` | `dms-companion kvantum daemon` |
+| `bluetooth-state.sh` | `dms-companion bluetooth daemon` |
+| `bluetooth-toggle.sh` | `dms-companion bluetooth toggle` |
+| `bluetooth-root-fix.sh` | `dms-companion bluetooth root-fix` |
+
+Lalu nonaktifkan service lama:
+
+```sh
+$ systemctl --user disable --now dms-flatpak-icons.service bluetooth-state.service dms-kvantum-mode.path
+```
+
+Instalasi tidak mengubah config kompositor atau DMS dan tidak menghapus skrip
+lama. Rollback berarti mengembalikan path bind lalu mengaktifkan kembali unit
+lama.
+
 ## File state dan rollback
 
 | File | Fungsi |
