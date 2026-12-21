@@ -1,6 +1,7 @@
 #!/bin/sh
 # Integration smoke test: LibreOffice icon style follows DMS mode and config.
 set -eu
+set -x
 
 bin=$1
 tmp=$(mktemp -d)
