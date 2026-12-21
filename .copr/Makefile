@@ -13,5 +13,5 @@ srpm:
 	cp /tmp/dms-companion-$(VERSION).tar.gz rpmbuild/SOURCES/
 	sed 's/^Version:.*/Version:        $(VERSION)/' $(spec) \
 	    > rpmbuild/SPECS/dms-companion.spec
-	rpmbuild -D"dms_tarball_source=1" -D"_topdir $(CURDIR)/rpmbuild" -D"_srcrpmdir $(outdir)" \
+	rpmbuild -D"dms_tarball_source 1" -D"_topdir $(CURDIR)/rpmbuild" -D"_srcrpmdir $(outdir)" \
 	    -bs rpmbuild/SPECS/dms-companion.spec
