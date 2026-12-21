@@ -22,8 +22,11 @@ headless and have no Qt dependency. Existing state files are reused, so
 switching from the old scripts does not reset your theme or Bluetooth state.
 
 <p align="center">
-  <img src="docs/assets/gui.png" alt="Dux Modular Shell Companion GUI" width="720" />
+  <img src="docs/assets/gui-windowed.png" alt="Dux Modular Shell Companion GUI — windowed" width="330" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/gui.png" alt="Dux Modular Shell Companion GUI — maximized" width="620" />
 </p>
+<p align="center"><sub>Windowed &nbsp;·&nbsp; Maximized</sub></p>
 
 ## Why it exists
 
