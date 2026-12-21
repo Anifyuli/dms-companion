@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+# Enable the pre-greeter Bluetooth restore unit for the system.
+if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ]; then
+    if command -v deb-systemd-helper >/dev/null 2>&1; then
+        deb-systemd-helper enable dms-companion-bluetooth-early.service >/dev/null || true
+    fi
+    # Enable the user daemons for every user via the global user manager.
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --global enable \
+            dms-companion-icons.service \
+            dms-companion-libreoffice-icons.service \
+            dms-companion-bluetooth.service \
+            dms-companion-kitty.service \
+            dms-companion-kvantum.service \
+            dms-companion-papirus-icons.service >/dev/null 2>&1 || true
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

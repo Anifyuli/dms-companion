@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	$(MAKE) gui
+
+override_dh_auto_install:
+	$(MAKE) install DESTDIR=$(CURDIR)/debian/tmp PREFIX=/usr
+	$(MAKE) install-gui DESTDIR=$(CURDIR)/debian/tmp PREFIX=/usr
+	$(MAKE) install-splash DESTDIR=$(CURDIR)/debian/tmp PREFIX=/usr DMS_SPLASH_HOST='!*'
+
+override_dh_installsystemd:
+	dh_installsystemd --no-enable

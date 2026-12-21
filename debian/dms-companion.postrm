@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ]; then
+    if command -v deb-systemd-helper >/dev/null 2>&1; then
+        deb-systemd-helper purge dms-companion-bluetooth-early.service >/dev/null || true
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --global disable \
+            dms-companion-icons.service \
+            dms-companion-libreoffice-icons.service \
+            dms-companion-bluetooth.service \
+            dms-companion-kitty.service \
+            dms-companion-kvantum.service \
+            dms-companion-papirus-icons.service >/dev/null 2>&1 || true
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

@@ -1,0 +1,55 @@
+Source: dms-companion
+Section: utils
+Priority: optional
+Maintainer: Anifyuliansyah <anifyuli007@outlook.co.id>
+Build-Depends: debhelper-compat (= 13),
+               gcc,
+               g++,
+               make,
+               jq,
+               systemd,
+               init-system-helpers,
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-tools-dev,
+               libqt6opengl6-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: dms-companion
+Architecture: linux-any
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+         coreutils,
+         jq,
+         policykit-1,
+         systemd
+Description: C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice,
+ Kitty, Kvantum and Papirus
+ A small C program that adds the missing glue around DMS on Niri:
+ wrap-around workspace cycling, Flatpak icon theme sync on light/dark
+ switches, Papirus folder icon recoloring from the DMS palette, LibreOffice
+ icon and appearance sync with a selectable family, Kitty color reloads
+ when DMS rewrites its theme files, Kvantum theme switching that follows
+ the DMS light/dark mode, and Bluetooth power state persistence. Ships as
+ one CLI plus six systemd user daemons and one system unit that restores
+ Bluetooth power before the greeter starts.
+
+Package: dms-companion-gui
+Architecture: linux-any
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+         dms-companion (= ${binary:Version})
+Description: Qt/QML Material control plane for dms-companion
+ A separate Qt/QML Material control plane for previewing splash settings,
+ editing DMS and Niri keybinds, and driving headless dms-companion
+ commands. It never writes Kvantum or companion state files directly.
+
+Package: dms-companion-gui-splash
+Architecture: linux-any
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+         dms-companion-gui (= ${binary:Version})
+Description: Host-guarded Quickshell splash
+ Quickshell splash and user unit. The unit uses a hostname condition so it
+ only starts on matching machines and never renders elsewhere.

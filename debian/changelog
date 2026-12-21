@@ -1,0 +1,10 @@
+dms-companion (0.8.2-1) unstable; urgency=medium
+
+  * Resolve the DMS 2.2 embedded shell under XDG_RUNTIME_DIR/dms-shell and
+    re-point stale overlay symlinks after DMS updates
+  * Rebase the keyutils shell patch for the split glyph maps
+  * bluetooth key: adaptive hardware-key handler following EC rfkill toggles
+  * Unprivileged rfkill unblock with pkexec only as fallback
+  * Colorful per-page sidebar icons in the GUI
+
+ -- Anifyuliansyah <anifyuli007@outlook.co.id>  Mon, 21 Dec 2026 09:30:00 +0700

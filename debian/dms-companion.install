@@ -1,0 +1,16 @@
+usr/bin/dms-companion
+usr/lib/systemd/user/dms-companion-icons.service
+usr/lib/systemd/user/dms-companion-libreoffice-icons.service
+usr/lib/systemd/user/dms-companion-bluetooth.service
+usr/lib/systemd/user/dms-companion-kitty.service
+usr/lib/systemd/user/dms-companion-kvantum.service
+usr/lib/systemd/user/dms-companion-papirus-icons.service
+usr/lib/systemd/system/dms-companion-bluetooth-early.service
+usr/lib/systemd/system-preset/50-dms-companion.preset
+usr/share/man/man1/dms-companion.1
+usr/share/bash-completion/completions/dms-companion
+usr/share/zsh/site-functions/_dms-companion
+usr/share/fish/vendor_completions.d/dms-companion.fish
+usr/share/dms-companion/shell/
+usr/share/doc/dms-companion/
+usr/share/licenses/dms-companion/
