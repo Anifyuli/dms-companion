@@ -21,6 +21,10 @@ and edits the LibreOffice icon family. The CLI, daemons, and state stay
 headless and have no Qt dependency. Existing state files are reused, so
 switching from the old scripts does not reset your theme or Bluetooth state.
 
+<p align="center">
+  <img src="docs/assets/gui.png" alt="Dux Modular Shell Companion GUI" width="720" />
+</p>
+
 ## Why it exists
 
 DMS already drives most desktop settings, but eight behaviors needed glue:
@@ -105,7 +109,7 @@ Commands use `$` for a normal-user shell; root actions go through `sudo`.
 
 <p>
   <img src="https://cdn.simpleicons.org/fedora/51A2DA" alt="Fedora" height="28" />
-  <img src="https://cdn.simpleicons.org/epel/AAAAAA" alt="EPEL" height="28" />
+  <img src="https://docs.fedoraproject.org/en-US/epel/_images/epel-logo.svg" alt="EPEL" height="28" />
 </p>
 
 ```sh

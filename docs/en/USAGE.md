@@ -19,7 +19,7 @@ Commands use `$` for a normal-user shell; root actions go through `sudo`.
 
 <p>
   <img src="https://cdn.simpleicons.org/fedora/51A2DA" alt="Fedora" height="24" />
-  <img src="https://cdn.simpleicons.org/epel/AAAAAA" alt="EPEL" height="24" />
+  <img src="https://docs.fedoraproject.org/en-US/epel/_images/epel-logo.svg" alt="EPEL" height="24" />
   <img src="https://cdn.simpleicons.org/opensuse/73BA25" alt="openSUSE" height="24" />
   <img src="https://cdn.simpleicons.org/debian/A81D33" alt="Debian" height="24" />
   <img src="https://cdn.simpleicons.org/ubuntu/E95420" alt="Ubuntu" height="24" />
