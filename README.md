@@ -107,16 +107,23 @@ Commands use `$` for a normal-user shell; root actions go through `sudo`.
 
 ### Fedora / EPEL 10 (Copr)
 
+<p>
+  <img src="https://cdn.simpleicons.org/fedora/51A2DA" alt="Fedora" height="28" />
+  <img src="https://cdn.simpleicons.org/epel/AAAAAA" alt="EPEL" height="28" />
+</p>
+
 ```sh
 $ sudo dnf install 'dnf-command(copr)'
 $ sudo dnf copr enable anifyuliansyah/dms-companion
 $ sudo dnf install dms-companion
 ```
 
-On EPEL 10, install `epel-release` first. Copr publishes `x86_64` and
-`aarch64` packages for Fedora 43, 44, 45 and EPEL 10.
+Compatible with **Fedora 43, 44, 45** and **EPEL 10** on `x86_64` and
+`aarch64`. On EPEL 10, install `epel-release` first.
 
 ### openSUSE (OBS)
+
+<p><img src="https://cdn.simpleicons.org/opensuse/73BA25" alt="openSUSE" height="28" /></p>
 
 ```sh
 $ sudo zypper ar -f \
@@ -125,10 +132,17 @@ $ sudo zypper --gpg-auto-import-keys refresh
 $ sudo zypper install dms-companion
 ```
 
-Repositories are published for openSUSE Tumbleweed, Slowroll and Leap 16.1 —
+Compatible with **openSUSE Tumbleweed**, **Slowroll**, and **Leap 16.1** —
 swap `openSUSE_Tumbleweed` in the URL for `openSUSE_Slowroll` or `16.1`.
+Tumbleweed and Slowroll publish `x86_64` packages; Leap 16.1 publishes both
+`x86_64` and `aarch64`.
 
 ### Debian / Ubuntu (OBS)
+
+<p>
+  <img src="https://cdn.simpleicons.org/debian/A81D33" alt="Debian" height="28" />
+  <img src="https://cdn.simpleicons.org/ubuntu/E95420" alt="Ubuntu" height="28" />
+</p>
 
 ```sh
 $ sudo install -d /etc/apt/keyrings
@@ -140,9 +154,17 @@ $ sudo apt update
 $ sudo apt install dms-companion
 ```
 
-Repositories are published for Debian 13, Debian Testing, Debian Unstable,
-xUbuntu 26.04 and xUbuntu 26.10 — swap `Debian_13` in both URLs for the
-matching repository name.
+Compatible with **Debian 13, Debian Testing, Debian Unstable** and
+**xUbuntu 26.04 / 26.10** on `amd64` — swap `Debian_13` in both URLs for the
+matching repository name. Other Debian/Ubuntu releases can build the package
+from source or request a new OBS repository.
+
+### Other distributions
+
+<p><img src="https://cdn.simpleicons.org/archlinux/1793D1" alt="Arch Linux" height="28" /></p>
+
+Arch Linux users can build with the [PKGBUILD](packaging/PKGBUILD) (see
+[Packaging](#packaging)); any other distro can build from source below.
 
 ### Build from source
 
