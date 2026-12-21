@@ -12,7 +12,8 @@ Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitt
 
 License:        MIT
 URL:            https://github.com/Anifyuli/dms-companion
-Source0:        %{name}-%{version}.tar.gz
+# No Source0: OBS _service feeds a scmsync checkout; rpm would fail verifying
+# a tarball that is never downloaded. Tarball builds use the root spec.
 
 BuildRequires:  gcc
 BuildRequires:  make
