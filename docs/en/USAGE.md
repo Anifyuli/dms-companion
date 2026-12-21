@@ -15,7 +15,17 @@ For the project overview, packaging commands, and safety notes, see the
 
 Commands use `$` for a normal-user shell; root actions go through `sudo`.
 
-## Install from Copr
+## Install
+
+<p>
+  <img src="https://cdn.simpleicons.org/fedora/51A2DA" alt="Fedora" height="24" />
+  <img src="https://cdn.simpleicons.org/epel/AAAAAA" alt="EPEL" height="24" />
+  <img src="https://cdn.simpleicons.org/opensuse/73BA25" alt="openSUSE" height="24" />
+  <img src="https://cdn.simpleicons.org/debian/A81D33" alt="Debian" height="24" />
+  <img src="https://cdn.simpleicons.org/ubuntu/E95420" alt="Ubuntu" height="24" />
+</p>
+
+**Fedora / EPEL 10 (Copr)** — Fedora 43/44/45 and EPEL 10, `x86_64`/`aarch64`:
 
 ```sh
 $ sudo dnf install 'dnf-command(copr)'
@@ -23,8 +33,33 @@ $ sudo dnf copr enable anifyuliansyah/dms-companion
 $ sudo dnf install dms-companion
 ```
 
-On EPEL 10, install `epel-release` first. The project publishes `x86_64` and
-`aarch64` packages for Fedora 43, 44, 45 and EPEL 10.
+On EPEL 10, install `epel-release` first.
+
+**openSUSE (OBS)** — Tumbleweed, Slowroll, Leap 16.1:
+
+```sh
+$ sudo zypper ar -f \
+    https://download.opensuse.org/repositories/home:/shukaku/openSUSE_Tumbleweed/home:shukaku.repo
+$ sudo zypper --gpg-auto-import-keys refresh
+$ sudo zypper install dms-companion
+```
+
+Swap `openSUSE_Tumbleweed` for `openSUSE_Slowroll` or `16.1` as needed.
+
+**Debian / Ubuntu (OBS)** — Debian 13/Testing/Unstable, xUbuntu 26.04/26.10,
+`amd64`:
+
+```sh
+$ sudo install -d /etc/apt/keyrings
+$ curl -fsSL "https://download.opensuse.org/repositories/home:/shukaku/Debian_13/Release.key" \
+    | gpg --dearmor | sudo tee /etc/apt/keyrings/home_shukaku.gpg > /dev/null
+$ echo "deb [signed-by=/etc/apt/keyrings/home_shukaku.gpg arch=amd64] https://download.opensuse.org/repositories/home:/shukaku/Debian_13/ ./" \
+    | sudo tee /etc/apt/sources.list.d/home-shukaku.list
+$ sudo apt update
+$ sudo apt install dms-companion
+```
+
+Swap `Debian_13` for the matching repository name.
 
 After install, add workspace binds for your compositor (the Niri example is
 below), enable the user daemons, and reboot
