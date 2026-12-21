@@ -12,7 +12,12 @@ Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitt
 
 License:        MIT
 URL:            https://github.com/Anifyuli/dms-companion
+# Source0 is only declared for tarball builds (Copr passes -Ddms_tarball_source).
+# OBS scmsync feeds loose sources, where a declared-but-missing tarball fails
+# rpm's source verification; %prep falls back to copying SOURCES files.
+%if 0%{?dms_tarball_source}
 Source0:        %{name}-%{version}.tar.gz
+%endif
 
 BuildRequires:  gcc
 BuildRequires:  make
