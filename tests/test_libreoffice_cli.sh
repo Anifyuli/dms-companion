@@ -59,6 +59,7 @@ org.freedesktop.portal.Desktop.SettingChanged 'org.gnome.desktop.interface', 'co
 EOF
 
 export HOME="$tmp/home"
+export XDG_CONFIG_HOME="$tmp/home/.config"
 export XDG_STATE_HOME="$tmp/state"
 export PATH="$tmp/bin:$PATH"
 export DMS_TEST_MODE_FILE="$tmp/mode"
