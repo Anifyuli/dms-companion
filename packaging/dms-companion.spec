@@ -149,6 +149,7 @@ fi
 
 %files
 %license %{_datadir}/licenses/%{name}/LICENSE
+%dir %{_datadir}/licenses/%{name}
 %{_bindir}/dms-companion
 %{_userunitdir}/dms-companion-icons.service
 %{_userunitdir}/dms-companion-libreoffice-icons.service
@@ -162,7 +163,10 @@ fi
 %{_datadir}/bash-completion/completions/%{name}
 %{_datadir}/zsh/site-functions/_%{name}
 %{_datadir}/fish/vendor_completions.d/%{name}.fish
+%dir %{_datadir}/fish
+%dir %{_datadir}/fish/vendor_completions.d
 %{_datadir}/doc/%{name}/
+%dir %{_datadir}/dms-companion
 %{_datadir}/dms-companion/shell/
 
 %if %{with gui}
@@ -172,13 +176,22 @@ fi
 %license %{_datadir}/licenses/dms-companion-gui/PAPIRUS-LICENSE.txt
 %license %{_datadir}/licenses/dms-companion-gui/DASHBOARD-LICENSE.txt
 %license %{_datadir}/licenses/dms-companion-gui/SIMPLEICONS-KITTY-LICENSE.txt
+%dir %{_datadir}/licenses/dms-companion-gui
 %{_bindir}/dms-companion-gui
 %{_datadir}/applications/dms-companion-gui.desktop
+%dir %{_datadir}/icons/hicolor
+%dir %{_datadir}/icons/hicolor/256x256
+%dir %{_datadir}/icons/hicolor/256x256/apps
+%dir %{_datadir}/icons/hicolor/512x512
+%dir %{_datadir}/icons/hicolor/512x512/apps
+%dir %{_datadir}/icons/hicolor/scalable
+%dir %{_datadir}/icons/hicolor/scalable/apps
 %{_datadir}/icons/hicolor/256x256/apps/dms-companion-gui.png
 %{_datadir}/icons/hicolor/512x512/apps/dms-companion-gui.png
 %{_datadir}/icons/hicolor/scalable/apps/dms-companion-gui.svg
 
 %files -n dms-companion-gui-splash
+%dir %{_datadir}/dms-companion/splash
 %{_datadir}/dms-companion/splash/shell.qml
 %{_userunitdir}/dms-splash.service
 %endif
