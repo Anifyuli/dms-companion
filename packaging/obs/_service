@@ -13,11 +13,9 @@
     <param name="compression">xz</param>
   </service>
   <service name="set_version" mode="buildtime"/>
-  <service name="extract_file" mode="buildtime">
-    <param name="archive">*.tar.xz</param>
-    <param name="files">*/packaging/dms-companion.spec</param>
-    <param name="outfilename">dms-companion.spec</param>
-  </service>
+  <!-- No spec extract_file: the root dms-companion.spec is already the
+       scmsync variant OBS needs, and extracting packaging/dms-companion.spec
+       (the tarball variant) to the same outfilename collides with it. -->
   <service name="extract_file" mode="buildtime">
     <param name="archive">*.tar.xz</param>
     <param name="files">*/debian/*</param>

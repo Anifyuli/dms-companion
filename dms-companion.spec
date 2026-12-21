@@ -12,10 +12,9 @@ Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitt
 
 License:        MIT
 URL:            https://github.com/Anifyuli/dms-companion
-# Tarball builds only (Copr make_srpm, local rpmbuild). OBS uses
-# packaging/dms-companion.spec instead, which has no Source0 because scmsync
-# feeds loose sources.
-Source0:        %{name}-%{version}.tar.gz
+# OBS scmsync spec: sources arrive as loose files in SOURCES, so there is no
+# Source0 tarball. OBS auto-detects this root-level spec; tarball builds
+# (Copr, local rpmbuild) use packaging/dms-companion.spec instead.
 
 BuildRequires:  gcc
 BuildRequires:  make
@@ -84,11 +83,17 @@ six systemd user daemons and one system unit that restores Bluetooth power
 before the greeter starts.
 
 %prep
-# This spec is tarball-only. %{SOURCE0} expands differently depending on
-# build context (absolute path locally, basename from SRPM), so reference the
-# tarball by name inside SOURCES instead.
+# OBS scmsync layout: loose source files sit in SOURCES next to obs metadata;
+# copy everything except spec/obs files into the build dir.
 %setup -q -T -c -n %{name}-%{version}
-tar -xzf "%{_sourcedir}/%{name}-%{version}.tar.gz" --strip-components=1
+shopt -s dotglob nullglob
+for f in "%{_sourcedir}"/*; do
+  base="$(basename "$f")"
+  case "$base" in
+    *.spec|*.obscpio|*.obsinfo|_scmsync.obsinfo) ;;
+    *) cp -a "$f" . ;;
+  esac
+done
 
 %build
 %make_build
