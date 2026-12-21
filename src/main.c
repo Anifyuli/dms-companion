@@ -4178,7 +4178,49 @@ static char *xdg_data_path(const char *name)
 static char *dms_upstream_dir(void)
 {
     const char *dir = getenv("DMS_UPSTREAM_DIR");
-    return strdup(dir && *dir ? dir : "/usr/share/quickshell/dms");
+    char base[PATH_MAX];
+    DIR *d;
+    struct dirent *e;
+    char best[PATH_MAX] = "";
+    time_t best_mtime = 0;
+
+    if (dir && *dir) {
+        return strdup(dir);
+    }
+    /* DMS 2.2+ extracts its shell to $XDG_RUNTIME_DIR/dms-shell/<hash>; the
+       hash changes every update, so resolve the newest dir holding a real
+       shell.qml instead of trusting the stale /usr/share path. */
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    if (rt && *rt) {
+        snprintf(base, sizeof(base), "%s/dms-shell", rt);
+    } else {
+        snprintf(base, sizeof(base), "/run/user/%ld/dms-shell", (long)getuid());
+    }
+    d = opendir(base);
+    if (d) {
+        while ((e = readdir(d)) != NULL) {
+            char cand[PATH_MAX];
+            char qml[PATH_MAX];
+            struct stat st;
+            if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) {
+                continue;
+            }
+            snprintf(cand, sizeof(cand), "%s/%s", base, e->d_name);
+            snprintf(qml, sizeof(qml), "%s/shell.qml", cand);
+            if (stat(qml, &st) != 0) {
+                continue;
+            }
+            if (best[0] == '\0' || st.st_mtime > best_mtime) {
+                snprintf(best, sizeof(best), "%s", cand);
+                best_mtime = st.st_mtime;
+            }
+        }
+        closedir(d);
+    }
+    if (best[0]) {
+        return strdup(best);
+    }
+    return strdup("/usr/share/quickshell/dms");
 }
 
 static char *shell_overlay_dir(void)
@@ -4226,6 +4268,25 @@ static int shell_overlay_sync(const char *up, const char *ov)
             continue;
         }
         oexists = lstat(opath, &ot) == 0;
+        /* Mirror links point into the upstream tree; when upstream moves
+           (e.g. the dms-shell hash dir changes on update) they dangle.
+           Re-point any symlink that does not already target upath. */
+        if (oexists && S_ISLNK(ot.st_mode)) {
+            char lbuf[PATH_MAX];
+            ssize_t n = readlink(opath, lbuf, sizeof(lbuf) - 1);
+            bool repoint = true;
+            if (n > 0) {
+                lbuf[n] = '\0';
+                repoint = strcmp(lbuf, upath) != 0;
+            }
+            if (repoint) {
+                if (unlink(opath) != 0) {
+                    rc = -1;
+                    continue;
+                }
+                oexists = false;
+            }
+        }
         if (S_ISDIR(st.st_mode) && !S_ISLNK(st.st_mode)) {
             if (!oexists) {
                 if (symlink(upath, opath) != 0) {
