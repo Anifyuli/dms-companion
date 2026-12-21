@@ -109,6 +109,34 @@ $ sudo dnf install dms-companion
 On EPEL 10, install `epel-release` first. Copr publishes `x86_64` and
 `aarch64` packages for Fedora 43, 44, 45 and EPEL 10.
 
+### openSUSE (OBS)
+
+```sh
+$ sudo zypper ar -f \
+    https://download.opensuse.org/repositories/home:/shukaku/openSUSE_Tumbleweed/home:shukaku.repo
+$ sudo zypper --gpg-auto-import-keys refresh
+$ sudo zypper install dms-companion
+```
+
+Repositories are published for openSUSE Tumbleweed, Slowroll and Leap 16.1 —
+swap `openSUSE_Tumbleweed` in the URL for `openSUSE_Slowroll` or `16.1`.
+
+### Debian / Ubuntu (OBS)
+
+```sh
+$ sudo install -d /etc/apt/keyrings
+$ curl -fsSL "https://download.opensuse.org/repositories/home:/shukaku/Debian_13/Release.key" \
+    | gpg --dearmor | sudo tee /etc/apt/keyrings/home_shukaku.gpg > /dev/null
+$ echo "deb [signed-by=/etc/apt/keyrings/home_shukaku.gpg arch=amd64] https://download.opensuse.org/repositories/home:/shukaku/Debian_13/ ./" \
+    | sudo tee /etc/apt/sources.list.d/home-shukaku.list
+$ sudo apt update
+$ sudo apt install dms-companion
+```
+
+Repositories are published for Debian 13, Debian Testing, Debian Unstable,
+xUbuntu 26.04 and xUbuntu 26.10 — swap `Debian_13` in both URLs for the
+matching repository name.
+
 ### Build from source
 
 ```sh
