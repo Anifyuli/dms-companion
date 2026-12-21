@@ -1,3 +1,15 @@
+dms-companion (0.8.5) unstable; urgency=medium
+
+  * Add greeter daemon that auto-syncs the dms-greeter per-user theme
+    slot on DMS theme, wallpaper, and avatar changes
+  * Fix OBS scmsync builds: conditional Source0, openSUSE filelist
+    lint directories, and Qt6 devel package names
+  * Rework README into an overview with distro logos, GUI screenshots,
+    and links to the full usage guides
+  * Document multi-compositor workspace cycling support
+
+ -- Anifyuliansyah <anifyuli007@outlook.co.id>  Mon, 21 Dec 2026 17:00:00 +0700
+
 dms-companion (0.8.4) unstable; urgency=medium
 
   * Fix Debian native package version for OBS builds (no Debian revision)
