@@ -260,9 +260,10 @@ Arch users build all three packages with `makepkg -si` next to
 `packaging/PKGBUILD` (`sha256sums` is `SKIP` for local builds — set the real
 hash before publishing to the AUR).
 
-OBS builds the same spec from a git checkout (`packaging/obs/_service`);
-`Source0` is only declared for tarball builds via `-Ddms_tarball_source`,
-which `.copr/Makefile` passes automatically.
+OBS builds from a git checkout (`packaging/obs/_service`) using
+`packaging/dms-companion.spec`, the scmsync variant without `Source0`; the
+root `dms-companion.spec` is the tarball variant used by Copr and local
+`rpmbuild`.
 
 Published artifacts:
 
