@@ -14,13 +14,15 @@ GUI_MOC := $(GUI_BUILD)/moc_companionbridge.cpp
 GUI_QRC := $(GUI_BUILD)/qml.qrc.cpp
 GUI_QML := $(wildcard gui/qml/*.qml)
 GUI_ASSETS := gui/assets/dms-companion-gui-256.png gui/assets/dms-companion-gui-512.png gui/assets/dms-companion-gui.svg $(wildcard gui/assets/icons/*.svg) $(wildcard gui/assets/flags/*.svg)
+QT6_LIBEXECS := $(shell qtpaths6 --qt-query QT_HOST_LIBEXECS 2>/dev/null || qmake6 -query QT_HOST_LIBEXECS 2>/dev/null || qmake-qt6 -query QT_HOST_LIBEXECS 2>/dev/null)
+QT6_CORE_LIBEXECDIR := $(shell $(PKG_CONFIG) --variable=libexecdir Qt6Core 2>/dev/null)
 MOC ?= $(shell command -v moc-qt6 moc 2>/dev/null | head -n1)
 RCC ?= $(shell command -v rcc-qt6 rcc 2>/dev/null | head -n1)
-ifeq ($(MOC),)
-MOC := $(firstword $(wildcard /usr/lib/qt6/libexec/moc /usr/lib64/qt6/libexec/moc /usr/lib/*/qt6/libexec/moc))
+ifeq ($(strip $(MOC)),)
+MOC := $(firstword $(wildcard $(QT6_LIBEXECS)/moc $(QT6_CORE_LIBEXECDIR)/moc /usr/lib64/qt6/libexec/moc /usr/lib/qt6/libexec/moc /usr/lib64/qt6/bin/moc /usr/lib/qt6/bin/moc /usr/libexec/qt6/moc /usr/lib/*/qt6/libexec/moc /usr/lib/*/qt6/bin/moc /usr/bin/moc-qt6 /usr/bin/moc))
 endif
-ifeq ($(RCC),)
-RCC := $(firstword $(wildcard /usr/lib/qt6/libexec/rcc /usr/lib64/qt6/libexec/rcc /usr/lib/*/qt6/libexec/rcc))
+ifeq ($(strip $(RCC)),)
+RCC := $(firstword $(wildcard $(QT6_LIBEXECS)/rcc $(QT6_CORE_LIBEXECDIR)/rcc /usr/lib64/qt6/libexec/rcc /usr/lib/qt6/libexec/rcc /usr/lib64/qt6/bin/rcc /usr/lib/qt6/bin/rcc /usr/libexec/qt6/rcc /usr/lib/*/qt6/libexec/rcc /usr/lib/*/qt6/bin/rcc /usr/bin/rcc-qt6 /usr/bin/rcc))
 endif
 PKG_CONFIG ?= pkg-config
 GUI_QT_MODULES ?= Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6Network
@@ -65,10 +67,12 @@ gui: $(GUI_BIN)
 
 $(GUI_MOC): gui/companionbridge.h
 	@mkdir -p $(GUI_BUILD)
+	@test -n "$(strip $(MOC))" || { echo "moc not found (install Qt6 tools / set MOC=...)" >&2; exit 1; }
 	$(MOC) -o $@ $<
 
 $(GUI_QRC): gui/qml.qrc $(GUI_QML) $(GUI_ASSETS)
 	@mkdir -p $(GUI_BUILD)
+	@test -n "$(strip $(RCC))" || { echo "rcc not found (install Qt6 tools / set RCC=...)" >&2; exit 1; }
 	$(RCC) -o $@ $<
 
 $(GUI_BIN): gui/main.cpp gui/companionbridge.cpp gui/companionbridge.h $(GUI_MOC) $(GUI_QRC)
