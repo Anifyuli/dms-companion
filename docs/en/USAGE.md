@@ -83,6 +83,8 @@ once so the pre-greeter Bluetooth unit applies the saved power state.
 | Run the Kitty config watcher | `dms-companion kitty daemon` |
 | Select the Kvantum theme matching DMS mode now | `dms-companion kvantum apply` |
 | Run the Kvantum theme watcher | `dms-companion kvantum daemon` |
+| Refresh your dms-greeter theme slot once | `dms-companion greeter sync` |
+| Run the greeter theme watcher | `dms-companion greeter daemon` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` |
 | Toggle Bluetooth power and save it | `dms-companion bluetooth toggle` |
 | Run the Bluetooth state watcher | `dms-companion bluetooth daemon` |
@@ -151,6 +153,7 @@ $ systemctl --user enable --now dms-companion-papirus-icons.service
 $ systemctl --user enable --now dms-companion-libreoffice-icons.service
 $ systemctl --user enable --now dms-companion-kitty.service
 $ systemctl --user enable --now dms-companion-kvantum.service
+$ systemctl --user enable --now dms-companion-greeter.service
 $ systemctl --user enable --now dms-companion-bluetooth.service
 ```
 
@@ -162,20 +165,22 @@ $ systemctl --user status dms-companion-papirus-icons.service
 $ systemctl --user status dms-companion-libreoffice-icons.service
 $ systemctl --user status dms-companion-kitty.service
 $ systemctl --user status dms-companion-kvantum.service
+$ systemctl --user status dms-companion-greeter.service
 $ systemctl --user status dms-companion-bluetooth.service
 $ journalctl --user -u dms-companion-icons.service -f
 $ journalctl --user -u dms-companion-papirus-icons.service -f
 $ journalctl --user -u dms-companion-libreoffice-icons.service -f
 $ journalctl --user -u dms-companion-kitty.service -f
 $ journalctl --user -u dms-companion-kvantum.service -f
+$ journalctl --user -u dms-companion-greeter.service -f
 $ journalctl --user -u dms-companion-bluetooth.service -f
 ```
 
 `dms-companion-icons.service`, `dms-companion-papirus-icons.service`,
-`dms-companion-libreoffice-icons.service`, `dms-companion-kitty.service`, and
-`dms-companion-kvantum.service` restart always.
-`dms-companion-bluetooth.service` restarts only on failure. All six are
-`WantedBy=default.target`.
+`dms-companion-libreoffice-icons.service`, `dms-companion-kitty.service`,
+`dms-companion-kvantum.service`, and `dms-companion-greeter.service` restart
+always. `dms-companion-bluetooth.service` restarts only on failure. All seven
+are `WantedBy=default.target`.
 
 ## How icon synchronization works
 
@@ -330,6 +335,29 @@ contrast in both modes.
 The two theme directories must already exist. This command does not install
 theme assets. Qt applications read the new selection on launch; reopen Kvantum
 Manager if it was already running.
+
+## Greeter theme sync
+
+`dms-greeter` (dux-greeter) keeps its own cache under
+`/var/cache/dms-greeter/`. The per-user slot `users/<username>/` is what the
+greeter actually themes from when you pick your account, and `dms-greeter sync`
+links it to your live DMS state — but only when run. `dms-companion greeter`
+keeps that slot fresh automatically:
+
+- `greeter sync` runs `dms-greeter sync --profile` once. It needs no root
+  privileges when you are in the `greeter` group.
+- `greeter daemon` (the `dms-companion-greeter.service` user unit) checks the
+  theme inputs every two seconds — `settings.json`, `session.json`,
+  `dms-colors.json`, the configured `customThemeFile`, the video wallpaper
+  frame directory, and profile image candidates — and re-runs the profile sync
+  when any of them changes. Theme, wallpaper, and avatar changes reach the
+  login screen without manual syncs.
+
+This only refreshes your per-user slot. The one-time administrator
+`dms-greeter sync` (or `install`) still has to run first to create the cache,
+greetd config, ACLs, and PAM — and again after system-level changes such as
+`authselect` or `dms-greeter --auth`-style PAM updates. If `dms-greeter` is
+not installed, the daemon stays idle and starts syncing once it appears.
 
 ## Splash data
 

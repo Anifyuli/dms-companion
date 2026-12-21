@@ -34,6 +34,10 @@ dms-companion \- DMS companion utilities for Niri, Flatpak, Papirus and Qt theme
 .I apply|daemon
 .br
 .B dms-companion
+.B greeter
+.I sync|daemon
+.br
+.B dms-companion
 .B panel
 .I status|reload|enable|disable|fullscreen|delay|target
 .SH DESCRIPTION
@@ -223,6 +227,35 @@ file once per second. On a rewrite it re-resolves the mode through DMS IPC or
 the color-scheme fallback and updates the config only when the theme changed.
 DMS remains the color authority; the companion only switches between matching
 light and dark SVG themes so buttons keep contrast in both modes.
+.TP
+.B greeter sync
+Run
+.B "dms-greeter sync --profile"
+once to refresh the per-user greeter theme slot under
+.IR /var/cache/dms-greeter/users/ .
+It needs no root privileges when the user is in the
+.B greeter
+group. Requires
+.B dms-greeter
+(dux-greeter) to be installed and configured first.
+.TP
+.B greeter daemon
+Check the DMS theme inputs every two seconds
+.RI ( settings.json ,
+.IR session.json ,
+.IR dms-colors.json ,
+the configured
+.IR customThemeFile ,
+wallpaper frame directory, and profile image candidates)
+and run
+.B "dms-greeter sync --profile"
+when any of them changes, so the login screen follows theme, wallpaper,
+and avatar changes without manual syncs. The full
+.B "dms-greeter sync"
+.PA ( including greetd, PAM, and ACL setup)
+still has to be run by an administrator once, and again after system-level
+changes such as
+.BR authselect .
 .TP
 .B panel status
 Print saved panel values and query the selected DMS bar with

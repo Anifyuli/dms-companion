@@ -17,6 +17,7 @@ _dms_companion() {
                 'bluetooth:Apply, toggle, watch, or fix Bluetooth power'
                 'kitty:Apply or watch Kitty config reloads'
                 'kvantum:Apply or watch Kvantum theme selection'
+                'greeter:Sync dms-greeter theme slot'
                 'panel:Inspect and apply panel autohide config'
                 'shell:Manage the patched DMS shell overlay'
                 '--help:Show command help'
@@ -58,6 +59,11 @@ _dms_companion() {
                     _values 'action' \
                         'apply[Select Kvantum theme for current DMS mode]' \
                         'daemon[Watch DMS colors and switch Kvantum theme]'
+                    ;;
+                greeter)
+                    _values 'action' \
+                        'sync[Refresh greeter theme slot once]' \
+                        'daemon[Watch DMS theme files and resync]'
                     ;;
                 panel)
                     _values 'action' \

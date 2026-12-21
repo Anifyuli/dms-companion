@@ -12,7 +12,8 @@ if [ "$1" = "remove" ] || [ "$1" = "deconfigure" ]; then
             dms-companion-bluetooth.service \
             dms-companion-kitty.service \
             dms-companion-kvantum.service \
-            dms-companion-papirus-icons.service >/dev/null 2>&1 || true
+            dms-companion-papirus-icons.service \
+            dms-companion-greeter.service >/dev/null 2>&1 || true
     fi
 fi
 

@@ -122,18 +122,18 @@ fi
 %endif
 
 %post
-%systemd_user_post dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service
+%systemd_user_post dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service dms-companion-greeter.service
 %systemd_post dms-companion-bluetooth-early.service
 if [ $1 -ge 2 ] && [ -x %{_bindir}/systemctl ]; then
     %{_bindir}/systemctl preset dms-companion-bluetooth-early.service >/dev/null 2>&1 || :
 fi
 
 %preun
-%systemd_user_preun dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service
+%systemd_user_preun dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service dms-companion-greeter.service
 %systemd_preun dms-companion-bluetooth-early.service
 
 %postun
-%systemd_user_postun_with_restart dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service
+%systemd_user_postun_with_restart dms-companion-icons.service dms-companion-libreoffice-icons.service dms-companion-bluetooth.service dms-companion-kitty.service dms-companion-kvantum.service dms-companion-papirus-icons.service dms-companion-greeter.service
 %systemd_postun dms-companion-bluetooth-early.service
 
 %if %{with gui}
@@ -157,6 +157,7 @@ fi
 %{_userunitdir}/dms-companion-kitty.service
 %{_userunitdir}/dms-companion-kvantum.service
 %{_userunitdir}/dms-companion-papirus-icons.service
+%{_userunitdir}/dms-companion-greeter.service
 %{_unitdir}/dms-companion-bluetooth-early.service
 %{_presetdir}/50-dms-companion.preset
 %{_mandir}/man1/dms-companion.1*

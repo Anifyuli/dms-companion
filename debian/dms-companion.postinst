@@ -14,7 +14,8 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
             dms-companion-bluetooth.service \
             dms-companion-kitty.service \
             dms-companion-kvantum.service \
-            dms-companion-papirus-icons.service >/dev/null 2>&1 || true
+            dms-companion-papirus-icons.service \
+            dms-companion-greeter.service >/dev/null 2>&1 || true
     fi
 fi
 

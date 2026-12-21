@@ -63,6 +63,8 @@ DMS already drives most desktop settings, but eight behaviors needed glue:
 | Reload Kitty config when DMS rewrites its colors | `dms-companion kitty daemon` | `dms-companion-kitty.service` |
 | Select the Kvantum theme matching the current DMS mode | `dms-companion kvantum apply` | no |
 | Switch Kvantum themes when DMS changes light/dark mode | `dms-companion kvantum daemon` | `dms-companion-kvantum.service` |
+| Refresh the dms-greeter per-user theme slot | `dms-companion greeter sync` | no |
+| Keep the greeter theme slot in sync with DMS theme changes | `dms-companion greeter daemon` | `dms-companion-greeter.service` |
 | Apply newest saved Bluetooth power before the greeter | `dms-companion bluetooth apply-saved` | `dms-companion-bluetooth-early.service` |
 | Toggle Bluetooth power and save the result | `dms-companion bluetooth toggle` | no |
 | Restore/save Bluetooth power state | `dms-companion bluetooth daemon` | `dms-companion-bluetooth.service` |

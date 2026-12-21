@@ -1,0 +1,12 @@
+[Unit]
+Description=Sync dms-greeter theme slot with DMS
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/dms-companion greeter daemon
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -5,6 +5,7 @@ usr/lib/systemd/user/dms-companion-bluetooth.service
 usr/lib/systemd/user/dms-companion-kitty.service
 usr/lib/systemd/user/dms-companion-kvantum.service
 usr/lib/systemd/user/dms-companion-papirus-icons.service
+usr/lib/systemd/user/dms-companion-greeter.service
 usr/lib/systemd/system/dms-companion-bluetooth-early.service
 usr/lib/systemd/system-preset/50-dms-companion.preset
 usr/share/man/man1/dms-companion.1

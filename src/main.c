@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <math.h>
+#include <pwd.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -658,6 +659,257 @@ static void watch_kvantum(void)
         sleep(1);
     }
     free(scheme);
+}
+
+static char *cache_path(const char *name)
+{
+    const char *root = getenv("XDG_CACHE_HOME");
+    Buffer path = {0};
+
+    if (root && *root) {
+        buffer_puts(&path, root);
+    } else {
+        const char *home = getenv("HOME");
+        buffer_puts(&path, home && *home ? home : ".");
+        buffer_puts(&path, "/.cache");
+    }
+    buffer_puts(&path, "/");
+    buffer_puts(&path, name);
+    return buffer_take(&path);
+}
+
+static char *find_on_path(const char *name)
+{
+    const char *env = getenv("PATH");
+    const char *cursor = env && *env ? env : "/usr/local/bin:/usr/bin:/bin";
+    Buffer candidate = {0};
+
+    while (cursor && *cursor) {
+        const char *end = strchr(cursor, ':');
+        size_t len = end ? (size_t)(end - cursor) : strlen(cursor);
+
+        if (len > 0 && len < PATH_MAX) {
+            buffer_free(&candidate);
+            buffer_append(&candidate, cursor, len);
+            buffer_putc(&candidate, '/');
+            buffer_puts(&candidate, name);
+            if (access(candidate.data, X_OK) == 0) {
+                return buffer_take(&candidate);
+            }
+        }
+        cursor = end ? end + 1 : NULL;
+    }
+    buffer_free(&candidate);
+    return NULL;
+}
+
+static char *greeter_json_string(const char *json, const char *key)
+{
+    Buffer needle = {0};
+    const char *hit;
+    const char *cursor;
+    const char *end;
+    char *out;
+
+    buffer_putc(&needle, '"');
+    buffer_puts(&needle, key);
+    buffer_puts(&needle, "\"");
+    hit = strstr(json, needle.data);
+    buffer_free(&needle);
+    if (!hit) {
+        return NULL;
+    }
+    cursor = hit + strlen(key) + 2;
+    cursor = strchr(cursor, ':');
+    if (!cursor) {
+        return NULL;
+    }
+    cursor++;
+    while (*cursor == ' ' || *cursor == '\t') {
+        cursor++;
+    }
+    if (*cursor != '"') {
+        return NULL;
+    }
+    cursor++;
+    end = strchr(cursor, '"');
+    if (!end || end == cursor) {
+        return NULL;
+    }
+    out = xmalloc((size_t)(end - cursor) + 1);
+    memcpy(out, cursor, (size_t)(end - cursor));
+    out[end - cursor] = '\0';
+    return out;
+}
+
+static char *greeter_expand_home(const char *path)
+{
+    const char *home = getenv("HOME");
+    Buffer out = {0};
+    char *copy;
+
+    if (path[0] == '~' && path[1] == '/' && home && *home) {
+        buffer_puts(&out, home);
+        buffer_puts(&out, path + 1);
+        return buffer_take(&out);
+    }
+    copy = xmalloc(strlen(path) + 1);
+    strcpy(copy, path);
+    return copy;
+}
+
+static void greeter_key_path(Buffer *key, const char *path)
+{
+    struct stat st;
+    char stamp[96];
+
+    if (!path || lstat(path, &st) != 0) {
+        buffer_puts(key, "-|" );
+        return;
+    }
+    snprintf(stamp, sizeof(stamp), "%lld:%lld:%llu:%lld|",
+             (long long)st.st_mtime, (long long)st.st_ctime,
+             (unsigned long long)st.st_ino, (long long)st.st_size);
+    buffer_puts(key, stamp);
+}
+
+static void greeter_key_dir(Buffer *key, const char *path)
+{
+    DIR *dir = opendir(path);
+    struct stat st;
+    struct dirent *entry;
+    long count = 0;
+    long newest = 0;
+    char stamp[64];
+    char child[PATH_MAX];
+
+    if (!dir) {
+        buffer_puts(key, "d-|");
+        return;
+    }
+    if (stat(path, &st) == 0) {
+        newest = (long)st.st_mtime;
+    }
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_name[0] == '.') {
+            continue;
+        }
+        if (snprintf(child, sizeof(child), "%s/%s", path, entry->d_name) >=
+            (int)sizeof(child)) {
+            continue;
+        }
+        if (stat(child, &st) == 0) {
+            count++;
+            if ((long)st.st_mtime > newest) {
+                newest = (long)st.st_mtime;
+            }
+        }
+    }
+    closedir(dir);
+    snprintf(stamp, sizeof(stamp), "d%ld:%ld|", count, newest);
+    buffer_puts(key, stamp);
+}
+
+static char *greeter_state_key(void)
+{
+    Buffer key = {0};
+    char *settings = config_path("dms/settings.json");
+    char *session = state_path("dms/session.json");
+    char *colors_state = state_path("dms/dms-colors.json");
+    char *colors_cache = cache_path("dms-colors.json");
+    char *video = cache_path("dms/video-wallpaper");
+    char *face = home_path(".face");
+    char *face_icon = home_path(".face.icon");
+    char *custom = NULL;
+    char *icon = NULL;
+    char *text;
+    struct passwd *pw = getpwuid(getuid());
+    char *paths[10];
+    size_t count = 0;
+
+    text = read_state(settings);
+    custom = greeter_json_string(text, "customThemeFile");
+    free(text);
+    if (custom) {
+        char *expanded = greeter_expand_home(custom);
+        free(custom);
+        custom = expanded;
+    }
+    if (pw && pw->pw_name) {
+        Buffer icon_path = {0};
+        buffer_puts(&icon_path, "/var/lib/AccountsService/icons/");
+        buffer_puts(&icon_path, pw->pw_name);
+        icon = buffer_take(&icon_path);
+    }
+
+    paths[count++] = settings;
+    paths[count++] = session;
+    paths[count++] = colors_state;
+    paths[count++] = colors_cache;
+    paths[count++] = custom;
+    paths[count++] = face;
+    paths[count++] = face_icon;
+    paths[count++] = icon;
+
+    buffer_puts(&key, "v1|");
+    for (size_t i = 0; i < count; i++) {
+        greeter_key_path(&key, paths[i]);
+    }
+    greeter_key_dir(&key, video);
+
+    free(settings);
+    free(session);
+    free(colors_state);
+    free(colors_cache);
+    free(video);
+    free(face);
+    free(face_icon);
+    free(custom);
+    free(icon);
+    return buffer_take(&key);
+}
+
+static int greeter_sync_profile(const char *binary)
+{
+    const char *argv[] = {binary, "sync", "--profile", NULL};
+    Buffer out = {0};
+    Buffer err = {0};
+    int rc = run_command(argv, NULL, &out, &err);
+
+    if (out.data && *out.data) {
+        fputs(out.data, stdout);
+    }
+    if (rc != 0 && err.data && *err.data) {
+        fputs(err.data, stderr);
+    }
+    buffer_free(&out);
+    buffer_free(&err);
+    return rc == 0 ? 0 : 1;
+}
+
+static void watch_greeter(void)
+{
+    char *binary = find_on_path("dms-greeter");
+    char *last_key = NULL;
+
+    while (!stopped) {
+        char *key = binary ? greeter_state_key() : NULL;
+
+        if (key && (!last_key || strcmp(last_key, key) != 0)) {
+            free(last_key);
+            last_key = key;
+            key = NULL;
+            greeter_sync_profile(binary);
+        } else {
+            free(key);
+        }
+        if (!binary) {
+            binary = find_on_path("dms-greeter");
+        }
+        sleep(2);
+    }
+    free(binary);
+    free(last_key);
 }
 
 static char *path_join(const char *root, const char *name)
@@ -4828,6 +5080,9 @@ static void usage(FILE *stream)
           "  kvantum apply             Select the Kvantum theme for the DMS mode\n"
           "  kvantum daemon            Watch DMS colors and switch Kvantum theme\n"
           "\n"
+          "  greeter sync              Refresh your dms-greeter theme slot once\n"
+          "  greeter daemon            Watch DMS theme files and resync the slot\n"
+          "\n"
           "  panel status              Print panel config and DMS bar status\n"
           "  panel reload              Re-apply saved panel config to DMS bar IPC\n"
           "  panel enable              Autohide in every condition and apply it to DMS\n"
@@ -4954,6 +5209,24 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[2], "daemon") == 0) {
             watch_kvantum();
+            return 0;
+        }
+    }
+    if (strcmp(argv[1], "greeter") == 0) {
+        if (strcmp(argv[2], "sync") == 0) {
+            char *binary = find_on_path("dms-greeter");
+            int rc;
+
+            if (!binary) {
+                fputs("dms-companion: dms-greeter not found in PATH\n", stderr);
+                return 1;
+            }
+            rc = greeter_sync_profile(binary);
+            free(binary);
+            return rc;
+        }
+        if (strcmp(argv[2], "daemon") == 0) {
+            watch_greeter();
             return 0;
         }
     }

@@ -8,7 +8,7 @@ _dms_companion() {
 
     if [ "$COMP_CWORD" -eq 1 ]; then
         COMPREPLY=( $(compgen -W \
-            'workspace flatpak-icons papirus-icons libreoffice-icons bluetooth kitty kvantum panel shell --help' -- "$cur") )
+            'workspace flatpak-icons papirus-icons libreoffice-icons bluetooth kitty kvantum greeter panel shell --help' -- "$cur") )
         return 0
     fi
 
@@ -34,6 +34,9 @@ _dms_companion() {
             ;;
         kvantum)
             COMPREPLY=( $(compgen -W 'apply daemon' -- "$cur") )
+            ;;
+        greeter)
+            COMPREPLY=( $(compgen -W 'sync daemon' -- "$cur") )
             ;;
         panel)
             COMPREPLY=( $(compgen -W 'status reload enable disable fullscreen delay target reveal-corners reveal-corner-size reveal-ignore suppress' -- "$cur") )
