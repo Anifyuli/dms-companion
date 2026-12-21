@@ -81,7 +81,21 @@ six systemd user daemons and one system unit that restores Bluetooth power
 before the greeter starts.
 
 %prep
-%autosetup -n %{name}-%{version}
+# Supports both tarball builds (Copr/local rpmbuild) and OBS scmsync checkouts
+# (where source files are extracted into SOURCES without Source0 tarball).
+%setup -q -T -c -n %{name}-%{version}
+if [ -f "%{SOURCE0}" ]; then
+  tar -xzf "%{SOURCE0}" --strip-components=1
+else
+  shopt -s dotglob nullglob
+  for f in "%{_sourcedir}"/*; do
+    base="$(basename "$f")"
+    case "$base" in
+      *.spec|*.obscpio|*.obsinfo|_scmsync.obsinfo) ;;
+      *) cp -a "$f" . ;;
+    esac
+  done
+fi
 
 %build
 %make_build

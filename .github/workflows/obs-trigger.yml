@@ -1,0 +1,28 @@
+name: Trigger OBS build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  trigger-obs:
+    name: Trigger OBS runservice
+    runs-on: ubuntu-latest
+    # OBS_RUNSERVICE_TOKEN is stored as an environment secret.
+    # Set this to the GitHub Environment name that contains the secret.
+    environment: obs
+    steps:
+      - name: Trigger OBS runservice
+        env:
+          OBS_RUNSERVICE_TOKEN: ${{ secrets.OBS_RUNSERVICE_TOKEN }}
+        run: |
+          test -n "${OBS_RUNSERVICE_TOKEN}" || {
+            echo "OBS_RUNSERVICE_TOKEN is missing (check Environment name/secret)." >&2
+            exit 1
+          }
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Token ${OBS_RUNSERVICE_TOKEN}" \
+            "https://api.opensuse.org/trigger/runservice?project=home:shukaku&package=dms-companion"
+          echo "OBS runservice triggered."
