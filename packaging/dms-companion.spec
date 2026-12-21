@@ -12,12 +12,9 @@ Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitt
 
 License:        MIT
 URL:            https://github.com/Anifyuli/dms-companion
-# Source0 is only declared for tarball builds (Copr passes -Ddms_tarball_source).
-# OBS scmsync feeds loose sources, where a declared-but-missing tarball fails
-# rpm's source verification; %prep falls back to copying SOURCES files.
-%if %{defined dms_tarball_source}
-Source0:        %{name}-%{version}.tar.gz
-%endif
+# OBS scmsync spec: sources arrive as loose files in SOURCES, so there is no
+# Source0 tarball. Tarball builds (Copr, local rpmbuild) use the root
+# dms-companion.spec instead.
 
 BuildRequires:  gcc
 BuildRequires:  make
@@ -86,21 +83,17 @@ six systemd user daemons and one system unit that restores Bluetooth power
 before the greeter starts.
 
 %prep
-# Supports both tarball builds (Copr/local rpmbuild) and OBS scmsync checkouts
-# (where source files are extracted into SOURCES without Source0 tarball).
+# OBS scmsync layout: loose source files sit in SOURCES next to obs metadata;
+# copy everything except spec/obs files into the build dir.
 %setup -q -T -c -n %{name}-%{version}
-if [ -f "%{SOURCE0}" ]; then
-  tar -xzf "%{SOURCE0}" --strip-components=1
-else
-  shopt -s dotglob nullglob
-  for f in "%{_sourcedir}"/*; do
-    base="$(basename "$f")"
-    case "$base" in
-      *.spec|*.obscpio|*.obsinfo|_scmsync.obsinfo) ;;
-      *) cp -a "$f" . ;;
-    esac
-  done
-fi
+shopt -s dotglob nullglob
+for f in "%{_sourcedir}"/*; do
+  base="$(basename "$f")"
+  case "$base" in
+    *.spec|*.obscpio|*.obsinfo|_scmsync.obsinfo) ;;
+    *) cp -a "$f" . ;;
+  esac
+done
 
 %build
 %make_build
