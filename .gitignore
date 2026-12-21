@@ -4,3 +4,18 @@ __pycache__/
 *.rpm
 build/
 dist/
+
+# Debian build artifacts
+debian/.debhelper/
+debian/tmp/
+debian/files
+debian/*.log
+debian/*.debhelper
+debian/debhelper-build-stamp
+debian/dms-companion/
+debian/dms-companion-gui/
+debian/dms-companion-gui-splash/
+*.deb
+*.dsc
+*.buildinfo
+*.changes

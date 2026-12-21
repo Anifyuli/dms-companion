@@ -3,6 +3,7 @@ Section: utils
 Priority: optional
 Maintainer: Anifyuliansyah <anifyuli007@outlook.co.id>
 Build-Depends: debhelper-compat (= 13),
+               dh-strip-nondeterminism,
                gcc,
                g++,
                make,
