@@ -3,7 +3,7 @@ CXX ?= c++
 CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Wpedantic
 CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -Wpedantic
 PREFIX ?= /usr
-VERSION ?= 0.8.2
+VERSION ?= 0.8.3
 
 BUILD := build
 BIN := $(BUILD)/dms-companion
@@ -14,8 +14,14 @@ GUI_MOC := $(GUI_BUILD)/moc_companionbridge.cpp
 GUI_QRC := $(GUI_BUILD)/qml.qrc.cpp
 GUI_QML := $(wildcard gui/qml/*.qml)
 GUI_ASSETS := gui/assets/dms-companion-gui-256.png gui/assets/dms-companion-gui-512.png gui/assets/dms-companion-gui.svg $(wildcard gui/assets/icons/*.svg) $(wildcard gui/assets/flags/*.svg)
-MOC ?= /usr/lib64/qt6/libexec/moc
-RCC ?= /usr/lib64/qt6/libexec/rcc
+MOC ?= $(shell command -v moc-qt6 moc 2>/dev/null | head -n1)
+RCC ?= $(shell command -v rcc-qt6 rcc 2>/dev/null | head -n1)
+ifeq ($(MOC),)
+MOC := $(firstword $(wildcard /usr/lib/qt6/libexec/moc /usr/lib64/qt6/libexec/moc /usr/lib/*/qt6/libexec/moc))
+endif
+ifeq ($(RCC),)
+RCC := $(firstword $(wildcard /usr/lib/qt6/libexec/rcc /usr/lib64/qt6/libexec/rcc /usr/lib/*/qt6/libexec/rcc))
+endif
 PKG_CONFIG ?= pkg-config
 GUI_QT_MODULES ?= Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6Network
 LOCAL_QT_PC ?=

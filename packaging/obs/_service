@@ -1,0 +1,25 @@
+<services>
+  <service name="obs_scm">
+    <param name="scm">git</param>
+    <param name="url">https://github.com/Anifyuli/dms-companion.git</param>
+    <param name="revision">main</param>
+    <param name="versionformat">@PARENT_TAG@</param>
+    <param name="versionrewrite-pattern">v(.*)</param>
+    <param name="changesgenerate">enable</param>
+  </service>
+  <service name="tar" mode="buildtime"/>
+  <service name="recompress" mode="buildtime">
+    <param name="file">*.tar</param>
+    <param name="compression">xz</param>
+  </service>
+  <service name="set_version" mode="buildtime"/>
+  <service name="extract_file" mode="buildtime">
+    <param name="archive">*.tar.xz</param>
+    <param name="files">*/packaging/dms-companion.spec</param>
+    <param name="outfilename">dms-companion.spec</param>
+  </service>
+  <service name="extract_file" mode="buildtime">
+    <param name="archive">*.tar.xz</param>
+    <param name="files">*/debian/*</param>
+  </service>
+</services>

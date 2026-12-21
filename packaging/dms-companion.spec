@@ -6,7 +6,7 @@
 %{!?dms_splash_host:%global dms_splash_host !*}
 
 Name:           dms-companion
-Version: 0.8.1
+Version: 0.8.2
 Release:        1%{?dist}
 Summary:        C CLI and user daemons for DMS, Niri, Flatpak, LibreOffice, Kitty, Kvantum and Papirus
 
@@ -153,6 +153,12 @@ fi
 %endif
 
 %changelog
+* Mon Dec 21 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.2-1
+- Resolve DMS 2.2 embedded shell under XDG_RUNTIME_DIR/dms-shell and re-point stale overlay symlinks
+- Rebase keyutils shell patch for split glyph maps
+- bluetooth key: adaptive hardware-key handler following EC rfkill toggles
+- Unprivileged rfkill unblock with pkexec fallback
+
 * Sun Dec 20 2026 Anifyuliansyah <anifyuli007@outlook.co.id> - 0.8.1-1
 - GUI: colorize sidebar/page icons per DMS Settings tones (fix missing sidebar tone pass-through)
 - GUI: colorize Overview/Actions/Panel/Splash/Shortcuts/Binds/LibreOffice/Status rows

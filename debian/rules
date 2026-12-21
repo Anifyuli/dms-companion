@@ -4,7 +4,9 @@
 	dh $@
 
 override_dh_auto_build:
-	$(MAKE) gui
+	# Debian Qt6 tools live under /usr/lib/qt6/libexec; PATH helps direct moc/rcc lookups.
+	PATH="/usr/lib/qt6/libexec:$$PATH" $(MAKE)
+	PATH="/usr/lib/qt6/libexec:$$PATH" $(MAKE) gui MOC=/usr/lib/qt6/libexec/moc RCC=/usr/lib/qt6/libexec/rcc
 
 override_dh_auto_install:
 	$(MAKE) install DESTDIR=$(CURDIR)/debian/tmp PREFIX=/usr

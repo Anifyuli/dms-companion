@@ -1,5 +1,5 @@
 pkgname=('dms-companion' 'dms-companion-gui' 'dms-companion-gui-splash')
-pkgver=0.8.1
+pkgver=0.8.2
 pkgrel=1
 pkgdesc='C CLI and user daemons for DMS, Flatpak, LibreOffice, Kitty, Kvantum, Papirus and Bluetooth sync'
 arch=('x86_64' 'aarch64')
